@@ -62,469 +62,387 @@ rule TRELLIX_ARC_Sodinokobi : RANSOMWARE {
 	condition:
 		all of them
 }
-rule VOLEXITY_Susp_Any_Jarischf_User_Path : FILE MEMORY {
+rule VOLEXITY_Webshell_Aspx_Regeorgtunnel : FILE MEMORY {
     meta:
-		description = "Detects paths embedded in samples in released projects written by Ferdinand Jarisch, a pentester in AISEC. These tools are sometimes used by attackers in real world intrusions."
+		description = "A variation of the reGeorgtunnel open-source webshell."
 		author = "threatintel@volexity.com"
-		id = "062a6fdb-c516-5643-9c7c-deff32eeb95e"
-		date = "2024-04-10"
-		modified = "2024-04-15"
-		reference = "TIB-20240412"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-04-12 Palo Alto Networks GlobalProtect/indicators/rules.yar#L59-L81"
+		id = "b8aa27c9-a28a-5051-8f81-1184f28842ed"
+		date = "2021-03-02"
+		modified = "2024-10-18"
+		reference = "https://github.com/sensepost/reGeorg/blob/master/tunnel.aspx"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-03-02 - Operation Exchange Marauder/indicators/yara.yar#L26-L56"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "161fd76c83e557269bee39a57baa2ccbbac679f59d9adff1e1b73b0f4bb277a6"
-		logic_hash = "574d5b1fadb91c39251600e7d73d4993d4b16565bd1427a0e8d6ed4e7905ab54"
-		score = 50
+		hash = "406b680edc9a1bb0e2c7c451c56904857848b5f15570401450b73b232ff38928"
+		logic_hash = "ea3d0532cb609682922469e8272dc8061efca3b3ae27df738ef2646e30404c6f"
+		score = 75
 		quality = 80
 		tags = "FILE, MEMORY"
-		os = "all"
+		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "high"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10424
+		rule_id = 4979
 		version = 4
 
 	strings:
-		$proj_1 = "/home/jarischf/"
+		$s1 = "System.Net.Sockets"
+		$s2 = "System.Text.Encoding.Default.GetString(Convert.FromBase64String(StrTr(Request.Headers.Get"
+		$t1 = ".Split('|')"
+		$t2 = "Request.Headers.Get"
+		$t3 = ".Substring("
+		$t4 = "new Socket("
+		$t5 = "IPAddress ip;"
 
 	condition:
-		any of ( $proj_* )
+		all of ( $s* ) or all of ( $t* )
 }
-rule VOLEXITY_Hacktool_Golang_Reversessh_Fahrj : FILE MEMORY {
+rule VOLEXITY_Apt_Webshell_Aspx_Sportsball : FILE MEMORY {
     meta:
-		description = "Detects a reverse SSH utility available on GitHub. Attackers may use this tool or similar tools in post-exploitation activity."
+		description = "The SPORTSBALL webshell, observed in targeted Microsoft Exchange attacks in 2021. SPORTSBALL was later discovered to be a variant of HYPERSHELL, a publicly available webshell."
 		author = "threatintel@volexity.com"
-		id = "332e323f-cb16-5aa2-8b66-f3d6d50d94f2"
-		date = "2024-04-10"
-		modified = "2024-04-12"
-		reference = "TIB-20240412"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-04-12 Palo Alto Networks GlobalProtect/indicators/rules.yar#L82-L116"
+		id = "25b23a4c-8fc7-5d6f-b4b5-46fe2c1546d8"
+		date = "2021-03-01"
+		modified = "2025-07-24"
+		reference = "https://github.com/misterch0c/APT34/blob/e62f3d14ec78bea5c98d3c895162ca1e47676c18/Webshells_and_Panel/HyperShell/HyperShell/Shell/simple.aspx"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-03-02 - Operation Exchange Marauder/indicators/yara.yar#L57-L89"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "161fd76c83e557269bee39a57baa2ccbbac679f59d9adff1e1b73b0f4bb277a6"
-		logic_hash = "38b40cc7fc1e601da2c7a825f1c2eff209093875a5829ddd2f4c5ad438d660f8"
+		hash = "2fa06333188795110bba14a482020699a96f76fb1ceb80cbfa2df9d3008b5b0a"
+		logic_hash = "5ec5e52922e97a3080d397b69b2f42f09daa995271e218ea085fa2ec4e3abad2"
 		score = 75
-		quality = 55
+		quality = 80
 		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10423
-		version = 5
-
-	strings:
-		$fun_1 = "createLocalPortForwardingCallback"
-		$fun_2 = "createReversePortForwardingCallback"
-		$fun_3 = "createPasswordHandler"
-		$fun_4 = "createPublicKeyHandler"
-		$fun_5 = "createSFTPHandler"
-		$fun_6 = "dialHomeAndListen"
-		$fun_7 = "createExtraInfoHandler"
-		$fun_8 = "createSSHSessionHandler"
-		$fun_9 = "createReversePortForwardingCallback"
-		$proj_1 = "github.com/Fahrj/reverse-ssh"
-
-	condition:
-		any of ( $proj_* ) or 4 of ( $fun_* )
-}
-rule VOLEXITY_Apt_Malware_Any_Reloadext_Plugin : STORMBAMBOO FILE MEMORY {
-    meta:
-		description = "Detection for RELOADEXT, a Google Chrome extension malware."
-		author = "threatintel@volexity.com"
-		id = "6c6c8bee-2a13-5645-89ef-779f00264fd9"
-		date = "2024-02-23"
-		modified = "2024-08-02"
-		reference = "TIB-20240227"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L4-L36"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "9d0928b3cc21ee5e1f2868f692421165f46b5014a901636c2a2b32a4c500f761"
-		logic_hash = "2b11f8fc5b6260ebf00bde83585cd7469709a4979ca579cdf065724bc15052fc"
-		score = 75
-		quality = 80
-		tags = "STORMBAMBOO, FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10282
-		version = 4
-
-	strings:
-		$man1 = "Reload page with Internet Explorer compatible mode."
-		$man2 = "\"http://*/*\""
-		$code1 = ";chrome["
-		$code2 = "XMLHttpRequest(),_"
-		$code3 = "0x400*0x400"
-
-	condition:
-		all of ( $man* ) or ( #code1 > 8 and #code2 >= 2 and #code3 >= 2 )
-}
-rule VOLEXITY_Apt_Malware_Win_Pocostick_Jul23 : STORMBAMBOO FILE MEMORY {
-    meta:
-		description = "Detects the July 2023 POCOSTICK variant. These strings are only visible in memory after several rounds of shellcode decryption."
-		author = "threatintel@volexity.com"
-		id = "9632a7fc-06da-58b4-b95c-b46aeb9dd41d"
-		date = "2023-07-24"
-		modified = "2024-08-02"
-		reference = "TIB-20231221"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L206-L235"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "ec3e787c369ac4b28447e7cacc44d70a595e39d47f842bacb07d19b12cab6aad"
-		logic_hash = "19487db733c7f793be2a1287df32a165e46f6af0e940b13b389f4d675b5100c4"
-		score = 75
-		quality = 80
-		tags = "STORMBAMBOO, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 9542
-		version = 3
-
-	strings:
-		$str1 = "Folder PATH listing form volume" wide
-		$str2 = "Volume serial number is 0000-1111" wide
-		$str3 = "Type:Error" wide
-		$str4 = "Type:Desktop" wide
-		$str5 = "Type:Laptop" wide
-		$str6 = "Type:Vitual" wide
-		$str7 = ".unicode.tmp" wide
-		$str8 = "EveryOne" wide
-
-	condition:
-		6 of them
-}
-rule VOLEXITY_Apt_Malware_Py_Dustpan_Pyloader : STORMBAMBOO FILE MEMORY {
-    meta:
-		description = "Detects Python script used by KPlayer to update, modified by attackers to download a malicious payload."
-		author = "threatintel@volexity.com"
-		id = "446d2eef-c60a-50ed-9ff1-df86b6210dff"
-		date = "2023-07-21"
-		modified = "2024-08-02"
-		reference = "TIB-20231221"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L236-L270"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		logic_hash = "bb3a70dad28181534e27abbbd618165652c137264bfd3726ae4480c642493a3b"
-		score = 75
-		quality = 80
-		tags = "STORMBAMBOO, FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 9530
-		version = 4
-
-	strings:
-		$s_1 = "def count_md5(src)"
-		$s_2 = "urllib.request.urlretrieve(image_url,main)"
-		$s_3 = "m1 != '4c8a326899272d2fe30e818181f6f67f'"
-		$s_4 = "os.path.split(os.path.realpath(__file__))[0]"
-		$s_5 = "r_v = os.system('curl '+ini_url+cc)"
-		$s_6 = "b41ef5f591226a0d5adce99cb2e629d8"
-		$s_7 = "1df495e7c85e59ad0de1b9e50912f8d0"
-		$s_8 = "tasklist | findstr mediainfo.exe"
-		$url_1 = "http://dl1.5kplayer.com/youtube/youtube_dl.png"
-		$url_2 = "http://dl1.5kplayer.com/youtube/youtube.ini?fire="
-		$path_1 = "C:\\\\ProgramData\\\\Digiarty\\\\mediainfo.exe"
-
-	condition:
-		3 of ( $s_* ) or any of ( $url_* ) or $path_1
-}
-rule VOLEXITY_Apt_Webshell_Aspx_Glasstoken : UTA0178 FILE MEMORY {
-    meta:
-		description = "Detection for a custom webshell seen on Exchange server. The webshell contains two functions, the first is to act as a Tunnel, using code borrowed from reGeorg, the second is custom code to execute arbitrary .NET code."
-		author = "threatintel@volexity.com"
-		id = "2f07748a-a52f-5ac7-9d3e-50fd3ecea271"
-		date = "2023-12-12"
-		modified = "2024-09-30"
-		reference = "TIB-20231215"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L26-L52"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "26cbb54b1feb75fe008e36285334d747428f80aacdb57badf294e597f3e9430d"
-		logic_hash = "6b8183ac1e87a86c58760db51f767ed278cc0c838ed89e7435af7d0373e58b26"
-		score = 75
-		quality = 55
-		tags = "UTA0178, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 9994
+		rule_id = 4968
 		version = 6
 
 	strings:
-		$s1 = "=Convert.FromBase64String(System.Text.Encoding.Default.GetString(" ascii
-		$re = /Assembly\.Load\(errors\)\.CreateInstance\("[a-z0-9A-Z]{4,12}"\).GetHashCode\(\);/
+		$uniq1 = "HttpCookie newcook = new HttpCookie(\"fqrspt\", HttpContext.Current.Request.Form"
+		$uniq2 = "ZN2aDAB4rXsszEvCLrzgcvQ4oi5J1TuiRULlQbYwldE="
+		$s1 = "Result.InnerText = string.Empty;"
+		$s2 = "newcook.Expires = DateTime.Now.AddDays("
+		$s3 = "System.Diagnostics.Process process = new System.Diagnostics.Process();"
+		$s4 = "process.StandardInput.WriteLine(HttpContext.Current.Request.Form[\""
+		$s5 = "else if (!string.IsNullOrEmpty(HttpContext.Current.Request.Form[\""
+		$s6 = "<input type=\"submit\" value=\"Upload\" />"
 
 	condition:
-		for any i in ( 0 .. math.min ( #s1 , 100 ) ) : ( $re in ( @s1 [ i ] .. @s1 [ i ] + 512 ) )
+		any of ( $uniq* ) or all of ( $s* )
 }
-rule VOLEXITY_Webshell_Aspx_Regeorg : FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Rb_Rokrat_Loader : INKYPINE FILE MEMORY {
     meta:
-		description = "Detects the reGeorg webshell based on common strings in the webshell. May also detect other webshells which borrow code from ReGeorg."
+		description = "Ruby loader seen loading the ROKRAT malware family."
 		author = "threatintel@volexity.com"
-		id = "02365a30-769e-5c47-8d36-a79608ffd121"
-		date = "2018-08-29"
-		modified = "2024-01-09"
-		reference = "TIB-20231215"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L53-L86"
+		id = "69d09560-a769-55d3-a442-e37f10453cde"
+		date = "2021-06-22"
+		modified = "2024-08-22"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-24 - InkySquid Part 2/indicators/yara.yar#L1-L32"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "9d901f1a494ffa98d967ee6ee30a46402c12a807ce425d5f51252eb69941d988"
-		logic_hash = "4fed023e85a32052917f6db1e2e155c91586538938c03acc59f200a8264888ca"
+		hash = "5bc52f6c1c0d0131cee30b4f192ce738ad70bcb56e84180f464a5125d1a784b2"
+		logic_hash = "30ae14fd55a3ab60e791064f69377f3b9de9b871adfd055f435df657f89f8007"
 		score = 75
 		quality = 80
-		tags = "FILE, MEMORY"
+		tags = "INKYPINE, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 410
+		rule_id = 5598
 		version = 7
 
 	strings:
-		$a1 = "every office needs a tool like Georg" ascii
-		$a2 = "cmd = Request.QueryString.Get(\"cmd\")" ascii
-		$a3 = "exKak.Message" ascii
-		$proxy1 = "if (rkey != \"Content-Length\" && rkey != \"Transfer-Encoding\")"
-		$proxy_b1 = "StreamReader repBody = new StreamReader(response.GetResponseStream(), Encoding.GetEncoding(\"UTF-8\"));" ascii
-		$proxy_b2 = "string rbody = repBody.ReadToEnd();" ascii
-		$proxy_b3 = "Response.AddHeader(\"Content-Length\", rbody.Length.ToString());" ascii
+		$magic1 = "'https://update.microsoft.com/driverupdate?id=" ascii wide
+		$magic2 = "sVHZv1mCNYDO0AzI';" ascii wide
+		$magic3 = "firoffset..scupd.size" ascii wide
+		$magic4 = /alias UrlFilter[0-9]{2,5} eval;"/
+		$s1 = "clRnbp9GU6oTZsRGZpZ"
+		$s2 = "RmlkZGxlOjpQb2ludGVy"
+		$s3 = "yVGdul2bQpjOlxGZklmR"
+		$s4 = "XZ05WavBlO6UGbkRWaG"
 
 	condition:
-		any of ( $a* ) or $proxy1 or all of ( $proxy_b* )
+		any of ( $magic* ) or any of ( $s* )
 }
-rule VOLEXITY_Hacktool_Py_Pysoxy : FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Win_Decrok : INKYPINE FILE MEMORY {
     meta:
-		description = "SOCKS5 proxy tool used to relay connections."
+		description = "The DECROK malware family, which uses the victim's hostname to decrypt and execute an embedded payload."
 		author = "threatintel@volexity.com"
-		id = "88094b55-784d-5245-9c40-b1eebf0e6e72"
-		date = "2024-01-09"
-		modified = "2024-01-09"
-		reference = "TIB-20240109"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L87-L114"
+		id = "46be1793-6419-54fe-a78b-5d087e02626e"
+		date = "2021-06-23"
+		modified = "2023-09-28"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-24 - InkySquid Part 2/indicators/yara.yar#L62-L90"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "e192932d834292478c9b1032543c53edfc2b252fdf7e27e4c438f4b249544eeb"
-		logic_hash = "f73e9d3c2f64c013218469209f3b69fc868efafc151a7de979dde089bfdb24b2"
+		hash = "6a452d088d60113f623b852f33f8f9acf0d4197af29781f889613fed38f57855"
+		logic_hash = "a551700943d5abc95af00fc4fefd416ace8d59037852c6bc5caf1d6bd09afd63"
 		score = 75
 		quality = 80
-		tags = "FILE, MEMORY"
-		os = "all"
+		tags = "INKYPINE, FILE, MEMORY"
+		os = "win"
+		os_arch = "x86"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 5606
+		version = 4
+
+	strings:
+		$v1 = {C7 ?? ?? ?? 01 23 45 67 [2-20] C7 ?? ?? ?? 89 AB CD EF C7 ?? ?? ?? FE DC BA 98}
+		$av1 = "Select * From AntiVirusProduct" wide
+		$av2 = "root\\SecurityCenter2" wide
+		$func1 = "CreateThread"
+		$format = "%02x"
+
+	condition:
+		all of them and $func1 in ( @format .. @format + 10 )
+}
+rule VOLEXITY_Apt_Malware_Win_Bluelight : INKYPINE FILE MEMORY {
+    meta:
+		description = "The BLUELIGHT malware family. Leverages Microsoft OneDrive for network communications."
+		author = "threatintel@volexity.com"
+		id = "5bfdc74b-592e-5f3d-9fb8-bbbbd0f6f0f6"
+		date = "2021-04-23"
+		modified = "2025-02-18"
+		reference = "https://www.volexity.com/blog/2021/08/24/north-korean-bluelight-special-inkysquid-deploys-rokrat/"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-17 - InkySquid Part 1/indicators/yara.yar#L78-L120"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "7c40019c1d4cef2ffdd1dd8f388aaba537440b1bffee41789c900122d075a86d"
+		hash = "94b71ee0861cc7cfbbae53ad2e411a76f296fd5684edf6b25ebe79bf6a2a600a"
+		hash = "485246b411ef5ea9e903397a5490d106946a8323aaf79e6041bdf94763a0c028"
+		logic_hash = "45490dfc793bb95f153c0194989b25e0b2641fa9b9f6763d5733eab6483ffead"
+		score = 75
+		quality = 80
+		tags = "INKYPINE, FILE, MEMORY"
+		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10065
-		version = 3
+		rule_id = 5284
+		version = 12
 
 	strings:
-		$s1 = "proxy_loop" ascii
-		$s2 = "connect_to_dst" ascii
-		$s3 = "request_client" ascii
-		$s4 = "subnegotiation_client" ascii
-		$s5 = "bind_port" ascii
+		$pdb1 = "\\Development\\BACKDOOR\\ncov\\"
+		$pdb2 = "Release\\bluelight.pdb" nocase ascii
+		$pdb3 = "D:\\Development\\GOLD-BACKDOOR\\Release\\FirstBackdoor.pdb"
+		$pdb4 = "GOLD-BACKDOOR\\Release\\"
+		$msg0 = "https://ipinfo.io" fullword
+		$msg1 = "country" fullword
+		$msg5 = "\"UserName\":\"" fullword
+		$msg7 = "\"ComName\":\"" fullword
+		$msg8 = "\"OS\":\"" fullword
+		$msg9 = "\"OnlineIP\":\"" fullword
+		$msg10 = "\"LocalIP\":\"" fullword
+		$msg11 = "\"Time\":\"" fullword
+		$msg12 = "\"Compiled\":\"" fullword
+		$msg13 = "\"Process Level\":\"" fullword
+		$msg14 = "\"AntiVirus\":\"" fullword
+		$msg15 = "\"VM\":\"" fullword
+
+	condition:
+		any of ( $pdb* ) or all of ( $msg* )
+}
+rule VOLEXITY_Malware_Win_Backwash_Cpp : WHEELEDASH FILE MEMORY {
+    meta:
+		description = "CPP loader for the Backwash malware."
+		author = "threatintel@volexity.com"
+		id = "8a1c4ff1-1827-5e6f-b838-664d8c3be840"
+		date = "2021-11-17"
+		modified = "2023-11-13"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L3-L26"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "0cf93de64aa4dba6cec99aa5989fc9c5049bc46ca5f3cb327b49d62f3646a852"
+		logic_hash = "c8ed2d3103aa85363acd7f5573aeb936a5ab5a3bacbcf1f04e6b298299f24dae"
+		score = 75
+		quality = 80
+		tags = "WHEELEDASH, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6147
+		version = 2
+
+	strings:
+		$s1 = "cor1dbg.dll" wide
+		$s2 = "XEReverseShell.exe" wide
+		$s3 = "XOJUMAN=" wide
+
+	condition:
+		2 of them
+}
+rule VOLEXITY_Malware_Win_Iis_Shellsave : WHEELEDASH FILE MEMORY {
+    meta:
+		description = "Detects an AutoIT backdoor designed to run on IIS servers and to install a webshell."
+		author = "threatintel@volexity.com"
+		id = "a89defa5-4b22-5650-a0c0-f4b3cf3377a7"
+		date = "2021-11-17"
+		modified = "2023-08-17"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L27-L49"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "21683e02e11c166d0cf616ff9a1a4405598db7f4adfc87b205082ae94f83c742"
+		logic_hash = "f34d6f4ecaa4cde5965f6b0deac55c7133a2be96f5c466f34775be6e7f730493"
+		score = 75
+		quality = 80
+		tags = "WHEELEDASH, FILE, MEMORY"
+		scan_context = "file,memory"
+		severity = "high"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6146
+		version = 4
+
+	strings:
+		$s1 = "getdownloadshell" ascii
+		$s2 = "deleteisme" ascii
+		$s3 = "sitepapplication" ascii
+		$s4 = "getapplicationpool" ascii
 
 	condition:
 		all of them
 }
-rule VOLEXITY_Malware_Golang_Discordc2_Bmdyy_1 : FILE MEMORY {
+rule VOLEXITY_Malware_Win_Backwash_Iis_Scout : WHEELEDASH FILE MEMORY {
     meta:
-		description = "Detects a opensource malware available on github using strings in the binary. The DISGOMOJI malware family used by TransparentJasmine is based on this malware."
+		description = "Simple backdoor which collects information about the IIS server it is installed on. It appears to the attacker refers to this components as 'XValidate' - i.e. to validate infected machines."
 		author = "threatintel@volexity.com"
-		id = "6816d264-4311-5e90-948b-2e27cdf0b720"
-		date = "2024-03-28"
-		modified = "2024-07-05"
-		reference = "TIB-20240229"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-06-13 DISGOMOJI/indicators/rules.yar#L216-L243"
+		id = "1f768b39-21a0-574d-9043-5104540003f7"
+		date = "2021-11-17"
+		modified = "2023-08-17"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L50-L78"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "de32e96d1f151cc787841c12fad88d0a2276a93d202fc19f93631462512fffaf"
-		logic_hash = "22b3e5109d0738552fbc310344b2651ab3297e324bc883d5332c1e8a7a1df29b"
+		hash = "6f44a9c13459533a1f3e0b0e698820611a18113c851f763797090b8be64fd9d5"
+		logic_hash = "18c4e338905ff299d75534006037e63a8f9b191f062cc97b0592245518015f88"
 		score = 75
 		quality = 80
-		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
+		tags = "WHEELEDASH, FILE, MEMORY"
 		scan_context = "file,memory"
 		severity = "high"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10390
+		rule_id = 6145
 		version = 3
 
 	strings:
-		$s1 = "File is bigger than 8MB" wide ascii
-		$s2 = "Uploaded file to" wide ascii
-		$s3 = "sess-%d" wide ascii
-		$s4 = "Session *%s* opened" wide ascii
-		$s5 = "%s%d_%dx%d.png" wide ascii
+		$s1 = "SOAPRequest" ascii
+		$s2 = "requestServer" ascii
+		$s3 = "getFiles" ascii
+		$s4 = "APP_POOL_CONFIG" wide
+		$s5 = "<virtualDirectory" wide
+		$s6 = "stringinstr" ascii
+		$s7 = "504f5354" wide
+		$s8 = "XValidate" ascii
+		$s9 = "XEReverseShell" ascii
+		$s10 = "XERsvData" ascii
 
 	condition:
-		4 of them
+		6 of them
 }
-rule VOLEXITY_Malware_Golang_Discordc2_Bmdyy : FILE MEMORY {
+rule VOLEXITY_Malware_Win_Backwash_Iis : WHEELEDASH FILE MEMORY {
     meta:
-		description = "Detects a opensource malware available on github using strings in the binary. DISGOMOJI used by TransparentJasmine is based on this malware."
+		description = "Variant of the BACKWASH malware family with IIS worm functionality."
 		author = "threatintel@volexity.com"
-		id = "1ddbf476-ba2d-5cbb-ad95-38e0ae8db71b"
-		date = "2024-02-22"
-		modified = "2024-07-05"
-		reference = "https://github.com/bmdyy/discord-c2"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-06-13 DISGOMOJI/indicators/rules.yar#L244-L267"
+		id = "08a86a58-32af-5c82-90d2-d6603dae8d63"
+		date = "2020-09-04"
+		modified = "2023-08-17"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L181-L208"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "d9f29a626857fa251393f056e454dfc02de53288ebe89a282bad38d03f614529"
-		logic_hash = "38b860a43b9937351f74b01983888f18ad101cbe66560feb7455d46b713eba0f"
+		hash = "98e39573a3d355d7fdf3439d9418fdbf4e42c2e03051b5313d5c84f3df485627"
+		logic_hash = "95a7f9e0afb031b49cd0da66b5a887d26ad2e06cce625bc45739b4a80e96ce9c"
+		score = 75
+		quality = 80
+		tags = "WHEELEDASH, FILE, MEMORY"
+		scan_context = "file,memory"
+		severity = "high"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 231
+		version = 6
+
+	strings:
+		$a1 = "GetShell" ascii
+		$a2 = "smallShell" ascii
+		$a3 = "createSmallShell" ascii
+		$a4 = "getSites" ascii
+		$a5 = "getFiles " ascii
+		$b1 = "action=saveshell&domain=" ascii wide
+		$b2 = "&shell=backsession.aspx" ascii wide
+
+	condition:
+		all of ( $a* ) or any of ( $b* )
+}
+rule VOLEXITY_Apt_Malware_Win_Flipflop_Ldr : COZYLARCH FILE MEMORY {
+    meta:
+		description = "A loader for the CobaltStrike malware family, which ultimately takes the first and second bytes of an embedded file, and flips them prior to executing the resulting payload."
+		author = "threatintel@volexity.com"
+		id = "58696a6f-55a9-5212-9372-a539cc327e6b"
+		date = "2021-05-25"
+		modified = "2025-05-21"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-05-27 - Suspected APT29 Operation Launches Election Fraud Themed Phishing Campaigns/indicators/yara.yar#L3-L26"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "ee42ddacbd202008bcc1312e548e1d9ac670dd3d86c999606a3a01d464a2a330"
+		logic_hash = "a79d2b0700ae14f7a2af23c8f7df3df3564402b1137478008ccabefea0f543ad"
+		score = 75
+		quality = 80
+		tags = "COZYLARCH, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 5443
+		version = 6
+
+	strings:
+		$s1 = "irnjadle"
+		$s2 = "BADCFEHGJILKNMPORQTSVUXWZY"
+		$s3 = "iMrcsofo taBesC yrtpgoarhpciP orived r1v0."
+
+	condition:
+		all of ( $s* )
+}
+rule VOLEXITY_Malware_Win_Cobaltstrike_D : FILE MEMORY {
+    meta:
+		description = "The CobaltStrike malware family, variant D."
+		author = "threatintel@volexity.com"
+		id = "89a2459b-314b-513e-bd1a-8c4239a30338"
+		date = "2021-05-25"
+		modified = "2024-11-22"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-05-27 - Suspected APT29 Operation Launches Election Fraud Themed Phishing Campaigns/indicators/yara.yar#L27-L54"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "b041efb8ba2a88a3d172f480efa098d72eef13e42af6aa5fb838e6ccab500a7c"
+		logic_hash = "751b6832f2952d369cb616b28ac009d7bfcc4d92bf2db36d87d69bc1e9fa6c75"
 		score = 75
 		quality = 80
 		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10264
-		version = 12
-
-	strings:
-		$s1 = "**IP**: %s\n**User**: %s\n**Hostname**: %s\n**OS**: %s\n**CWD**" wide ascii
-
-	condition:
-		$s1
-}
-rule VOLEXITY_Apt_Malware_Vbs_Basicstar_A : CHARMINGCYPRESS FILE MEMORY {
-    meta:
-		description = "VBS backdoor which bares architectural similarity to the POWERSTAR malware family."
-		author = "threatintel@volexity.com"
-		id = "e790defe-2bd5-5629-8420-ce8091483589"
-		date = "2024-01-04"
-		modified = "2025-05-21"
-		reference = "TIB-20240111"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L69-L99"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "c6f91e5585c2cbbb8d06b7f239e30b271f04393df4fb81815f6556fa4c793bb0"
-		logic_hash = "977bb42553bb6585c8d0e1e89675644720ca9abf294eccd797e20d4bca516810"
-		score = 75
-		quality = 80
-		tags = "CHARMINGCYPRESS, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		report2 = "TIB-20240126"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 10037
-		version = 8
-
-	strings:
-		$s1 = "Base64Encode(EncSess)" ascii wide
-		$s2 = "StrReverse(PlainSess)" ascii wide
-		$s3 = "ComDecode, \"Module\"" ascii wide
-		$s4 = "ComDecode, \"SetNewConfig\"" ascii wide
-		$s5 = "ComDecode, \"kill\"" ascii wide
-		$magic = "cmd /C start /MIN curl --ssl-no-revoke -s -d " ascii wide
-
-	condition:
-		3 of ( $s* ) or $magic
-}
-rule VOLEXITY_Apt_Malware_Ps1_Powerless_B : CHARMINGCYPRESS FILE MEMORY {
-    meta:
-		description = "Detects POWERLESS malware."
-		author = "threatintel@volexity.com"
-		id = "e62703b5-32fb-5ceb-9f21-f52a4871f3d9"
-		date = "2023-10-25"
-		modified = "2024-01-29"
-		reference = "TIB-20231027"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L100-L157"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "62de7abb39cf4c47ff120c7d765749696a03f4fa4e3e84c08712bb0484306ae1"
-		logic_hash = "eb9d199c1f7c2a42d711c1a44ab13526787169c18a77ce988568525baca043ef"
-		score = 75
-		quality = 78
-		tags = "CHARMINGCYPRESS, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 9794
+		rule_id = 5445
 		version = 5
 
 	strings:
-		$fun_1 = "function verifyClickStorke"
-		$fun_2 = "function ConvertTo-SHA256"
-		$fun_3 = "function Convert-Tobase" fullword
-		$fun_4 = "function Convert-Frombase" fullword
-		$fun_5 = "function Send-Httppacket"
-		$fun_6 = "function Generat-FetchCommand"
-		$fun_7 = "function Create-Fetchkey"
-		$fun_8 = "function Run-Uploader"
-		$fun_9 = "function Run-Shot" fullword
-		$fun_10 = "function ShotThis("
-		$fun_11 = "function File-Manager"
-		$fun_12 = "function zip-files"
-		$fun_13 = "function Run-Stealer"
-		$fun_14 = "function Run-Downloader"
-		$fun_15 = "function Run-Stro" fullword
-		$fun_16 = "function Run-Tele" fullword
-		$fun_17 = "function Run-Voice"
-		$s_1 = "if($commandtype -eq \"klg\")"
-		$s_2 = "$desrilizedrecievedcommand"
-		$s_3 = "$getAsyncKeyProto = @"
-		$s_4 = "$Global:BotId ="
-		$s_5 = "$targetCLSID = (Get-ScheduledTask | Where-Object TaskName -eq"
-		$s_6 = "$burl = \"$Global:HostAddress/"
-		$s_7 = "$hashString = [System.BitConverter]::ToString($hash).Replace('-','').ToLower()"
-		$s_8 = "$Global:UID = ((gwmi win32_computersystemproduct).uuid -replace '[^0-9a-z]').substring("
-		$s_9 = "$rawpacket = \"{`\"MId`\":`\"$Global:MachineID`\",`\"BotId`\":`\"$basebotid`\"}\""
-		$s_12 = "Runned Without any Error"
-		$s_13 = "$commandresponse = (Invoke-Expression $instruction -ErrorAction Stop) | Out-String"
-		$s_14 = "Operation started successfuly"
-		$s_15 = "$t_path = (Get-WmiObject Win32_Process -Filter \"name = '$process'\" | Select-Object CommandLine).CommandLine"
-		$s_16 = "?{ $_.DisplayName -match \"Telegram Desktop\" } | %{$app_path += $_.InstallLocation }"
-		$s_17 = "$chlids = get-ChildItem $t -Recurse -Exclude \"$t\\tdata\\user_data\""
-		$s_18 = "if($FirsttimeFlag -eq $True)"
-		$s_19 = "Update-Conf -interval $inter -url $url -next_url $next -conf_path $conf_path -key $config_key"
+		$s1 = "%s (admin)" fullword
+		$s2 = {48 54 54 50 2F 31 2E 31 20 32 30 30 20 4F 4B 0D 0A 43 6F 6E 74 65 6E 74 2D 54 79 70 65 3A 20 61 70 70 6C 69 63 61 74 69 6F 6E 2F 6F 63 74 65 74 2D 73 74 72 65 61 6D 0D 0A 43 6F 6E 74 65 6E 74 2D 4C 65 6E 67 74 68 3A 20 25 64 0D 0A 0D 0A 00}
+		$s3 = "%02d/%02d/%02d %02d:%02d:%02d" fullword
+		$s4 = "%s as %s\\%s: %d" fullword
+		$s5 = "%s&%s=%s" fullword
+		$s6 = "rijndael" fullword
+		$s7 = "(null)"
 
 	condition:
-		3 of ( $fun_* ) or any of ( $s_* )
-}
-rule VOLEXITY_Apt_Malware_Ps1_Powerstar_Generic : CHARMINGCYPRESS FILE MEMORY {
-    meta:
-		description = "Detects POWERSTAR modules based on common HTTP functions used across modules."
-		author = "threatintel@volexity.com"
-		id = "71a3e99d-e1c8-5ac1-abbc-2ba5cba80799"
-		date = "2023-06-02"
-		modified = "2024-01-26"
-		reference = "TIB-20240126"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L324-L352"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		logic_hash = "4da02190ffd16304eccbc0d12dfcc5637a6b785af0e3dc3dfcafcfe114597eb2"
-		score = 75
-		quality = 80
-		tags = "CHARMINGCYPRESS, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 9356
-		version = 3
-
-	strings:
-		$http1 = "Send_Upload" ascii wide
-		$http2 = "Send_Post_Data" ascii wide
-		$json1 = "{\"OS\":\"" ascii wide
-		$json2 = "{\"ComputerName\":\"' + $env:COMPUTERNAME + '\"}" ascii wide
-		$json3 = "{\"Token\"" ascii wide
-		$json4 = "{\"num\":\"" ascii wide
-
-	condition:
-		all of ( $http* ) or all of ( $json* )
+		6 of ( $s* )
 }
 rule VOLEXITY_Apt_Malware_Win_Deepdata_Module : BRAZENBAMBOO FILE MEMORY {
     meta:
@@ -662,6 +580,470 @@ rule VOLEXITY_Apt_Malware_Win_Lightspy_Orchestrator_Decoded_C2_Strings : BRAZENB
 	condition:
 		3 of ( $s* ) or 5 of ( $ctrl* )
 }
+rule VOLEXITY_Apt_Malware_Any_Reloadext_Plugin : STORMBAMBOO FILE MEMORY {
+    meta:
+		description = "Detection for RELOADEXT, a Google Chrome extension malware."
+		author = "threatintel@volexity.com"
+		id = "6c6c8bee-2a13-5645-89ef-779f00264fd9"
+		date = "2024-02-23"
+		modified = "2024-08-02"
+		reference = "TIB-20240227"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L4-L36"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "9d0928b3cc21ee5e1f2868f692421165f46b5014a901636c2a2b32a4c500f761"
+		logic_hash = "2b11f8fc5b6260ebf00bde83585cd7469709a4979ca579cdf065724bc15052fc"
+		score = 75
+		quality = 80
+		tags = "STORMBAMBOO, FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10282
+		version = 4
+
+	strings:
+		$man1 = "Reload page with Internet Explorer compatible mode."
+		$man2 = "\"http://*/*\""
+		$code1 = ";chrome["
+		$code2 = "XMLHttpRequest(),_"
+		$code3 = "0x400*0x400"
+
+	condition:
+		all of ( $man* ) or ( #code1 > 8 and #code2 >= 2 and #code3 >= 2 )
+}
+rule VOLEXITY_Apt_Malware_Win_Pocostick_Jul23 : STORMBAMBOO FILE MEMORY {
+    meta:
+		description = "Detects the July 2023 POCOSTICK variant. These strings are only visible in memory after several rounds of shellcode decryption."
+		author = "threatintel@volexity.com"
+		id = "9632a7fc-06da-58b4-b95c-b46aeb9dd41d"
+		date = "2023-07-24"
+		modified = "2024-08-02"
+		reference = "TIB-20231221"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L206-L235"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "ec3e787c369ac4b28447e7cacc44d70a595e39d47f842bacb07d19b12cab6aad"
+		logic_hash = "19487db733c7f793be2a1287df32a165e46f6af0e940b13b389f4d675b5100c4"
+		score = 75
+		quality = 80
+		tags = "STORMBAMBOO, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 9542
+		version = 3
+
+	strings:
+		$str1 = "Folder PATH listing form volume" wide
+		$str2 = "Volume serial number is 0000-1111" wide
+		$str3 = "Type:Error" wide
+		$str4 = "Type:Desktop" wide
+		$str5 = "Type:Laptop" wide
+		$str6 = "Type:Vitual" wide
+		$str7 = ".unicode.tmp" wide
+		$str8 = "EveryOne" wide
+
+	condition:
+		6 of them
+}
+rule VOLEXITY_Apt_Malware_Py_Dustpan_Pyloader : STORMBAMBOO FILE MEMORY {
+    meta:
+		description = "Detects Python script used by KPlayer to update, modified by attackers to download a malicious payload."
+		author = "threatintel@volexity.com"
+		id = "446d2eef-c60a-50ed-9ff1-df86b6210dff"
+		date = "2023-07-21"
+		modified = "2024-08-02"
+		reference = "TIB-20231221"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-08-02 StormBamboo/rules.yar#L236-L270"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		logic_hash = "bb3a70dad28181534e27abbbd618165652c137264bfd3726ae4480c642493a3b"
+		score = 75
+		quality = 80
+		tags = "STORMBAMBOO, FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 9530
+		version = 4
+
+	strings:
+		$s_1 = "def count_md5(src)"
+		$s_2 = "urllib.request.urlretrieve(image_url,main)"
+		$s_3 = "m1 != '4c8a326899272d2fe30e818181f6f67f'"
+		$s_4 = "os.path.split(os.path.realpath(__file__))[0]"
+		$s_5 = "r_v = os.system('curl '+ini_url+cc)"
+		$s_6 = "b41ef5f591226a0d5adce99cb2e629d8"
+		$s_7 = "1df495e7c85e59ad0de1b9e50912f8d0"
+		$s_8 = "tasklist | findstr mediainfo.exe"
+		$url_1 = "http://dl1.5kplayer.com/youtube/youtube_dl.png"
+		$url_2 = "http://dl1.5kplayer.com/youtube/youtube.ini?fire="
+		$path_1 = "C:\\\\ProgramData\\\\Digiarty\\\\mediainfo.exe"
+
+	condition:
+		3 of ( $s_* ) or any of ( $url_* ) or $path_1
+}
+rule VOLEXITY_Malware_Golang_Discordc2_Bmdyy_1 : FILE MEMORY {
+    meta:
+		description = "Detects a opensource malware available on github using strings in the binary. The DISGOMOJI malware family used by TransparentJasmine is based on this malware."
+		author = "threatintel@volexity.com"
+		id = "6816d264-4311-5e90-948b-2e27cdf0b720"
+		date = "2024-03-28"
+		modified = "2024-07-05"
+		reference = "TIB-20240229"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-06-13 DISGOMOJI/indicators/rules.yar#L216-L243"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "de32e96d1f151cc787841c12fad88d0a2276a93d202fc19f93631462512fffaf"
+		logic_hash = "22b3e5109d0738552fbc310344b2651ab3297e324bc883d5332c1e8a7a1df29b"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "high"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10390
+		version = 3
+
+	strings:
+		$s1 = "File is bigger than 8MB" wide ascii
+		$s2 = "Uploaded file to" wide ascii
+		$s3 = "sess-%d" wide ascii
+		$s4 = "Session *%s* opened" wide ascii
+		$s5 = "%s%d_%dx%d.png" wide ascii
+
+	condition:
+		4 of them
+}
+rule VOLEXITY_Malware_Golang_Discordc2_Bmdyy : FILE MEMORY {
+    meta:
+		description = "Detects a opensource malware available on github using strings in the binary. DISGOMOJI used by TransparentJasmine is based on this malware."
+		author = "threatintel@volexity.com"
+		id = "1ddbf476-ba2d-5cbb-ad95-38e0ae8db71b"
+		date = "2024-02-22"
+		modified = "2024-07-05"
+		reference = "https://github.com/bmdyy/discord-c2"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-06-13 DISGOMOJI/indicators/rules.yar#L244-L267"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "d9f29a626857fa251393f056e454dfc02de53288ebe89a282bad38d03f614529"
+		logic_hash = "38b860a43b9937351f74b01983888f18ad101cbe66560feb7455d46b713eba0f"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10264
+		version = 12
+
+	strings:
+		$s1 = "**IP**: %s\n**User**: %s\n**Hostname**: %s\n**OS**: %s\n**CWD**" wide ascii
+
+	condition:
+		$s1
+}
+rule VOLEXITY_Susp_Any_Jarischf_User_Path : FILE MEMORY {
+    meta:
+		description = "Detects paths embedded in samples in released projects written by Ferdinand Jarisch, a pentester in AISEC. These tools are sometimes used by attackers in real world intrusions."
+		author = "threatintel@volexity.com"
+		id = "062a6fdb-c516-5643-9c7c-deff32eeb95e"
+		date = "2024-04-10"
+		modified = "2024-04-15"
+		reference = "TIB-20240412"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-04-12 Palo Alto Networks GlobalProtect/indicators/rules.yar#L59-L81"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "161fd76c83e557269bee39a57baa2ccbbac679f59d9adff1e1b73b0f4bb277a6"
+		logic_hash = "574d5b1fadb91c39251600e7d73d4993d4b16565bd1427a0e8d6ed4e7905ab54"
+		score = 50
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "high"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10424
+		version = 4
+
+	strings:
+		$proj_1 = "/home/jarischf/"
+
+	condition:
+		any of ( $proj_* )
+}
+rule VOLEXITY_Hacktool_Golang_Reversessh_Fahrj : FILE MEMORY {
+    meta:
+		description = "Detects a reverse SSH utility available on GitHub. Attackers may use this tool or similar tools in post-exploitation activity."
+		author = "threatintel@volexity.com"
+		id = "332e323f-cb16-5aa2-8b66-f3d6d50d94f2"
+		date = "2024-04-10"
+		modified = "2024-04-12"
+		reference = "TIB-20240412"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-04-12 Palo Alto Networks GlobalProtect/indicators/rules.yar#L82-L116"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "161fd76c83e557269bee39a57baa2ccbbac679f59d9adff1e1b73b0f4bb277a6"
+		logic_hash = "38b40cc7fc1e601da2c7a825f1c2eff209093875a5829ddd2f4c5ad438d660f8"
+		score = 75
+		quality = 55
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10423
+		version = 5
+
+	strings:
+		$fun_1 = "createLocalPortForwardingCallback"
+		$fun_2 = "createReversePortForwardingCallback"
+		$fun_3 = "createPasswordHandler"
+		$fun_4 = "createPublicKeyHandler"
+		$fun_5 = "createSFTPHandler"
+		$fun_6 = "dialHomeAndListen"
+		$fun_7 = "createExtraInfoHandler"
+		$fun_8 = "createSSHSessionHandler"
+		$fun_9 = "createReversePortForwardingCallback"
+		$proj_1 = "github.com/Fahrj/reverse-ssh"
+
+	condition:
+		any of ( $proj_* ) or 4 of ( $fun_* )
+}
+rule VOLEXITY_Apt_Webshell_Aspx_Glasstoken : UTA0178 FILE MEMORY {
+    meta:
+		description = "Detection for a custom webshell seen on Exchange server. The webshell contains two functions, the first is to act as a Tunnel, using code borrowed from reGeorg, the second is custom code to execute arbitrary .NET code."
+		author = "threatintel@volexity.com"
+		id = "2f07748a-a52f-5ac7-9d3e-50fd3ecea271"
+		date = "2023-12-12"
+		modified = "2024-09-30"
+		reference = "TIB-20231215"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L26-L52"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "26cbb54b1feb75fe008e36285334d747428f80aacdb57badf294e597f3e9430d"
+		logic_hash = "6b8183ac1e87a86c58760db51f767ed278cc0c838ed89e7435af7d0373e58b26"
+		score = 75
+		quality = 55
+		tags = "UTA0178, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 9994
+		version = 6
+
+	strings:
+		$s1 = "=Convert.FromBase64String(System.Text.Encoding.Default.GetString(" ascii
+		$re = /Assembly\.Load\(errors\)\.CreateInstance\("[a-z0-9A-Z]{4,12}"\).GetHashCode\(\);/
+
+	condition:
+		for any i in ( 0 .. math.min ( #s1 , 100 ) ) : ( $re in ( @s1 [ i ] .. @s1 [ i ] + 512 ) )
+}
+rule VOLEXITY_Webshell_Aspx_Regeorg : FILE MEMORY {
+    meta:
+		description = "Detects the reGeorg webshell based on common strings in the webshell. May also detect other webshells which borrow code from ReGeorg."
+		author = "threatintel@volexity.com"
+		id = "02365a30-769e-5c47-8d36-a79608ffd121"
+		date = "2018-08-29"
+		modified = "2024-01-09"
+		reference = "TIB-20231215"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L53-L86"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "9d901f1a494ffa98d967ee6ee30a46402c12a807ce425d5f51252eb69941d988"
+		logic_hash = "4fed023e85a32052917f6db1e2e155c91586538938c03acc59f200a8264888ca"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 410
+		version = 7
+
+	strings:
+		$a1 = "every office needs a tool like Georg" ascii
+		$a2 = "cmd = Request.QueryString.Get(\"cmd\")" ascii
+		$a3 = "exKak.Message" ascii
+		$proxy1 = "if (rkey != \"Content-Length\" && rkey != \"Transfer-Encoding\")"
+		$proxy_b1 = "StreamReader repBody = new StreamReader(response.GetResponseStream(), Encoding.GetEncoding(\"UTF-8\"));" ascii
+		$proxy_b2 = "string rbody = repBody.ReadToEnd();" ascii
+		$proxy_b3 = "Response.AddHeader(\"Content-Length\", rbody.Length.ToString());" ascii
+
+	condition:
+		any of ( $a* ) or $proxy1 or all of ( $proxy_b* )
+}
+rule VOLEXITY_Hacktool_Py_Pysoxy : FILE MEMORY {
+    meta:
+		description = "SOCKS5 proxy tool used to relay connections."
+		author = "threatintel@volexity.com"
+		id = "88094b55-784d-5245-9c40-b1eebf0e6e72"
+		date = "2024-01-09"
+		modified = "2024-01-09"
+		reference = "TIB-20240109"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-01-10 Ivanti Connect Secure/indicators/yara.yar#L87-L114"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "e192932d834292478c9b1032543c53edfc2b252fdf7e27e4c438f4b249544eeb"
+		logic_hash = "f73e9d3c2f64c013218469209f3b69fc868efafc151a7de979dde089bfdb24b2"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10065
+		version = 3
+
+	strings:
+		$s1 = "proxy_loop" ascii
+		$s2 = "connect_to_dst" ascii
+		$s3 = "request_client" ascii
+		$s4 = "subnegotiation_client" ascii
+		$s5 = "bind_port" ascii
+
+	condition:
+		all of them
+}
+rule VOLEXITY_Apt_Malware_Vbs_Basicstar_A : CHARMINGCYPRESS FILE MEMORY {
+    meta:
+		description = "VBS backdoor which bares architectural similarity to the POWERSTAR malware family."
+		author = "threatintel@volexity.com"
+		id = "e790defe-2bd5-5629-8420-ce8091483589"
+		date = "2024-01-04"
+		modified = "2025-05-21"
+		reference = "TIB-20240111"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L69-L99"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "c6f91e5585c2cbbb8d06b7f239e30b271f04393df4fb81815f6556fa4c793bb0"
+		logic_hash = "977bb42553bb6585c8d0e1e89675644720ca9abf294eccd797e20d4bca516810"
+		score = 75
+		quality = 80
+		tags = "CHARMINGCYPRESS, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		report2 = "TIB-20240126"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 10037
+		version = 8
+
+	strings:
+		$s1 = "Base64Encode(EncSess)" ascii wide
+		$s2 = "StrReverse(PlainSess)" ascii wide
+		$s3 = "ComDecode, \"Module\"" ascii wide
+		$s4 = "ComDecode, \"SetNewConfig\"" ascii wide
+		$s5 = "ComDecode, \"kill\"" ascii wide
+		$magic = "cmd /C start /MIN curl --ssl-no-revoke -s -d " ascii wide
+
+	condition:
+		3 of ( $s* ) or $magic
+}
+rule VOLEXITY_Apt_Malware_Ps1_Powerless_B : CHARMINGCYPRESS FILE MEMORY {
+    meta:
+		description = "Detects POWERLESS malware."
+		author = "threatintel@volexity.com"
+		id = "e62703b5-32fb-5ceb-9f21-f52a4871f3d9"
+		date = "2023-10-25"
+		modified = "2024-01-29"
+		reference = "TIB-20231027"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L100-L157"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "62de7abb39cf4c47ff120c7d765749696a03f4fa4e3e84c08712bb0484306ae1"
+		logic_hash = "eb9d199c1f7c2a42d711c1a44ab13526787169c18a77ce988568525baca043ef"
+		score = 75
+		quality = 78
+		tags = "CHARMINGCYPRESS, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 9794
+		version = 5
+
+	strings:
+		$fun_1 = "function verifyClickStorke"
+		$fun_2 = "function ConvertTo-SHA256"
+		$fun_3 = "function Convert-Tobase" fullword
+		$fun_4 = "function Convert-Frombase" fullword
+		$fun_5 = "function Send-Httppacket"
+		$fun_6 = "function Generat-FetchCommand"
+		$fun_7 = "function Create-Fetchkey"
+		$fun_8 = "function Run-Uploader"
+		$fun_9 = "function Run-Shot" fullword
+		$fun_10 = "function ShotThis("
+		$fun_11 = "function File-Manager"
+		$fun_12 = "function zip-files"
+		$fun_13 = "function Run-Stealer"
+		$fun_14 = "function Run-Downloader"
+		$fun_15 = "function Run-Stro" fullword
+		$fun_16 = "function Run-Tele" fullword
+		$fun_17 = "function Run-Voice"
+		$s_1 = "if($commandtype -eq \"klg\")"
+		$s_2 = "$desrilizedrecievedcommand"
+		$s_3 = "$getAsyncKeyProto = @"
+		$s_4 = "$Global:BotId ="
+		$s_5 = "$targetCLSID = (Get-ScheduledTask | Where-Object TaskName -eq"
+		$s_6 = "$burl = \"$Global:HostAddress/"
+		$s_7 = "$hashString = [System.BitConverter]::ToString($hash).Replace('-','').ToLower()"
+		$s_8 = "$Global:UID = ((gwmi win32_computersystemproduct).uuid -replace '[^0-9a-z]').substring("
+		$s_9 = "$rawpacket = \"{`\"MId`\":`\"$Global:MachineID`\",`\"BotId`\":`\"$basebotid`\"}\""
+		$s_12 = "Runned Without any Error"
+		$s_13 = "$commandresponse = (Invoke-Expression $instruction -ErrorAction Stop) | Out-String"
+		$s_14 = "Operation started successfuly"
+		$s_15 = "$t_path = (Get-WmiObject Win32_Process -Filter \"name = '$process'\" | Select-Object CommandLine).CommandLine"
+		$s_16 = "?{ $_.DisplayName -match \"Telegram Desktop\" } | %{$app_path += $_.InstallLocation }"
+		$s_17 = "$chlids = get-ChildItem $t -Recurse -Exclude \"$t\\tdata\\user_data\""
+		$s_18 = "if($FirsttimeFlag -eq $True)"
+		$s_19 = "Update-Conf -interval $inter -url $url -next_url $next -conf_path $conf_path -key $config_key"
+
+	condition:
+		3 of ( $fun_* ) or any of ( $s_* )
+}
+rule VOLEXITY_Apt_Malware_Ps1_Powerstar_Generic : CHARMINGCYPRESS FILE MEMORY {
+    meta:
+		description = "Detects POWERSTAR modules based on common HTTP functions used across modules."
+		author = "threatintel@volexity.com"
+		id = "71a3e99d-e1c8-5ac1-abbc-2ba5cba80799"
+		date = "2023-06-02"
+		modified = "2024-01-26"
+		reference = "TIB-20240126"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2024/2024-02-13 CharmingCypress/rules.yar#L324-L352"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		logic_hash = "4da02190ffd16304eccbc0d12dfcc5637a6b785af0e3dc3dfcafcfe114597eb2"
+		score = 75
+		quality = 80
+		tags = "CHARMINGCYPRESS, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 9356
+		version = 3
+
+	strings:
+		$http1 = "Send_Upload" ascii wide
+		$http2 = "Send_Post_Data" ascii wide
+		$json1 = "{\"OS\":\"" ascii wide
+		$json2 = "{\"ComputerName\":\"' + $env:COMPUTERNAME + '\"}" ascii wide
+		$json3 = "{\"Token\"" ascii wide
+		$json4 = "{\"num\":\"" ascii wide
+
+	condition:
+		all of ( $http* ) or all of ( $json* )
+}
 rule VOLEXITY_Apt_Malware_Golang_Govershell_Strings_UTA0388 : UTA0388 FILE MEMORY {
     meta:
 		description = "This rule detects multiple variants of the GOVERSHELL malware family employed by UTA0388 via unique strings. The implant is side-loaded by a legitimate executable and uses various network protocol to communicate with the C2 server."
@@ -724,263 +1106,382 @@ rule VOLEXITY_Apt_Malware_Golang_Govershell_Strings_UTA0388 : UTA0388 FILE MEMOR
 	condition:
 		4 of ( $a* ) or 5 of ( $s* ) or 3 of ( $b* )
 }
-rule VOLEXITY_Apt_Malware_Js_Longtale : LONGTALE JUNGLEBAMBOO FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Win_Applejeus_Oct22 : LAZYPINE FILE MEMORY {
     meta:
-		description = "Detection for LONGTALE, a chrome extension malware."
+		description = "Detects AppleJeus DLL samples."
 		author = "threatintel@volexity.com"
-		id = "b97eaf48-8c4e-5fea-af7c-d1f559d334af"
-		date = "2026-09-08"
-		modified = "2026-09-08"
+		id = "f88e2253-e296-57d8-a627-6cb4ccff7a92"
+		date = "2022-11-03"
+		modified = "2025-05-21"
 		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L1-L37"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L1-L22"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "5eb5645511b00e4f4d73125654eeb3a3930fcf09c65685dc7f03f725331492e3"
-		logic_hash = "194266bc6710943a421f1e3a65cf5345b061edd3777a9f555fa435fef41e7baa"
+		hash = "82e67114d632795edf29ce1d50a4c1c444846d9e16cd121ce26e63c8dc4a1629"
+		logic_hash = "46f3325a7e8e33896862b1971f561f4871670842aecd46bcc7a5a1af869ecdc4"
 		score = 75
 		quality = 80
-		tags = "LONGTALE, JUNGLEBAMBOO, FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		report1 = "TIB-20260908B"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13428
-		version = 2
-
-	strings:
-		$f1 = "getPublicIP" ascii
-		$f2 = "captureCookies" ascii
-		$f3 = "recordFetch" ascii
-		$f4 = "injectRecorder" ascii
-		$f5 = "captureVisibleTab" ascii
-		$f6 = "buildIngestPayload" ascii
-		$case1 = "SET_KEYWORDS"
-		$case2 = "GET_KEYWORDS"
-		$case3 = "SCREENSHOT_NOW"
-		$case4 = "FETCH_HISTORY"
-		$case5 = "CAPTURE_STORAGE"
-		$case6 = "CAPTURE_COOKIES"
-		$case7 = "TOGGLE_RECORDING"
-
-	condition:
-		all of ( $f* ) or all of ( $case* )
-}
-rule VOLEXITY_Apt_Malware_Win_Superstomp : JUNGLEBAMBOO SUPERSTOMP FILE MEMORY {
-    meta:
-		description = "Detection for the SUPERSTOMP malware used by JungleBamboo."
-		author = "threatintel@volexity.com"
-		id = "7719e855-70d7-56a9-9888-9d6f6a9afc2f"
-		date = "2026-09-08"
-		modified = "2026-09-08"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L38-L73"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "5eb5645511b00e4f4d73125654eeb3a3930fcf09c65685dc7f03f725331492e3"
-		logic_hash = "b1e4c1f0bf614dae29ca534205792efe24605a2807e3a9c67f8c6e99aa153bfa"
-		score = 75
-		quality = 80
-		tags = "JUNGLEBAMBOO, SUPERSTOMP, FILE, MEMORY"
+		tags = "LAZYPINE, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
-		report1 = "TIB-20260908B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13427
+		rule_id = 8495
 		version = 3
 
 	strings:
-		$stomp_ua = "stomp/1.0" wide
-		$stomp_pem = "stomp_ext_key.pem" wide
-		$stomp_spki = "stomp_ext_key.spki" wide
-		$stomp_bak = "stomp.bak" wide
-		$xor_key = { 5a c3 17 8e f0 2b 96 41 7d 0a e8 33 b5 64 1f da }
-		$browser_secpref = "Secure Preferences" wide
-		$browser_extsettings = "extensions.settings." ascii
-		$browser_devmode = "extensions.ui.developer_mode" ascii
-		$browser_taskkill = "cmd.exe /c taskkill /F /IM " wide
-		$browser_restore = "--restore-last-session" wide
+		$s1 = "HijackingLib.dll" ascii
 
 	condition:
-		3 of ( $stomp* ) or $xor_key or all of ( $browser* )
+		$s1
 }
-rule VOLEXITY_Apt_Malware_Js_Vm_Loader_Bug_Sep26 : CVE_2026_85046 FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Win_Applejeus_B_Oct22 : LAZYPINE FILE MEMORY {
     meta:
-		description = "Detects the VM-obfuscated JavaScript loader used in a Chrome -> Win 0-day exploit campaign."
+		description = "Detects unpacked AppleJeus samples."
 		author = "threatintel@volexity.com"
-		id = "03f9e9ac-26b9-54c1-87b7-279fef0bc0ff"
-		date = "2026-09-03"
-		modified = "2026-09-09"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L651-L704"
+		id = "8586dc64-225b-5f28-a6d6-b9b6e8f1c815"
+		date = "2022-11-03"
+		modified = "2025-05-21"
+		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L24-L54"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "337b48c1cd6dd6e7b8073327082a60e149517fa084ba17b180e041fffa3b130d"
-		logic_hash = "6aa6508e063d1230f19e31d2da1bac9fe37c12a29227719f762cf48fd8dfff3a"
+		hash = "9352625b3e6a3c998e328e11ad43efb5602fe669aed9c9388af5f55fadfedc78"
+		logic_hash = "76f3c9692ea96d3cadbbcad03477ab6c53445935352cb215152b9b5483666d43"
 		score = 75
-		quality = 53
-		tags = "CVE_2026_85046, FILE, MEMORY"
+		quality = 80
+		tags = "LAZYPINE, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
-		report2 = "TIB-20260908"
-		report1 = "TIB-20260908B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13417
-		version = 4
+		rule_id = 8497
+		version = 5
 
 	strings:
-		$vm_identifier_runtime = /vmT_[0-9a-f]{6}/ ascii
-		$vm_identifier_entry = /vmN_[0-9a-f]{6}/ ascii
-		$vm_internal_property = /_\$[A-Za-z0-9]{6}/ ascii
-		$vm_global_resolver = "typeof globalThis!=='undefined'?globalThis:typeof window!=='undefined'?window:typeof global!=='undefined'?global:typeof self!=='undefined'?self:void 0x0" ascii
-		$magic_string_mask = "0x9e3779b1" ascii nocase
-		$magic_flags_xor = "0x9459cffb" ascii nocase
-		$magic_slot_1 = "0xdbca3d28" ascii nocase
-		$magic_slot_2 = "0x4de7321d" ascii nocase
-		$magic_slot_3 = "0x7990561b" ascii nocase
-		$magic_layout = "0xe4ed" ascii nocase
-		$runtime_error_1 = "Unexpected\\x20yield\\x20in\\x20async\\x20context" ascii
-		$runtime_error_2 = "Unexpected\\x20signal\\x20in\\x20generator" ascii
-		$runtime_error_3 = "Unexpected\\x20signal\\x20in\\x20async\\x20generator" ascii
-		$runtime_error_4 = "Iterator\\x20result\\x20is\\x20not\\x20an\\x20object" ascii
-		$config_url = "CONFIG_URL" ascii
-		$config_daily_limit = "CONFIG_DAILY_LIMIT" ascii
+		$key1 = "AppX7y4nbzq37zn4ks9k7amqjywdat7d"
+		$key2 = "Gd2n5frvG2eZ1KOe"
+		$str1 = "Windows %d(%d)-%s"
+		$str2 = "&act=check"
 
 	condition:
-		$vm_global_resolver and all of ( $vm_identifier_* ) and #vm_internal_property > 20 and 5 of ( $magic_* ) and 2 of ( $runtime_error_* ) and all of ( $config_* )
+		( any of ( $key* ) and 1 of ( $str* ) ) or all of ( $str* )
 }
-rule VOLEXITY_Apt_Malware_Win_CLEANGULP_Memoryonly : CLEANGULP MEMORY {
+rule VOLEXITY_Apt_Malware_Win_Applejeus_C_Oct22 : LAZYPINE MEMORY {
     meta:
-		description = "CLEANGULP: Detects decoded runtime strings associated with command-and-control, tasking, and persistence."
+		description = "Detects unpacked AppleJeus samples."
 		author = "threatintel@volexity.com"
-		id = "e1c0e877-2d11-567c-8e9f-c40ef9d8f784"
-		date = "2026-09-16"
-		modified = "2026-09-16"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-21 Chrome-part-2/rules.yar#L1-L29"
+		id = "c9cbddde-220c-5e26-8760-85c29b98bfeb"
+		date = "2022-11-03"
+		modified = "2023-09-28"
+		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L57-L84"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		logic_hash = "dd65a0a286689427b296b4468147231e9ff17aa2ba1e6ce582f53db50b5b543f"
+		hash = "a0db8f8f13a27df1eacbc01505f311f6b14cf9b84fbc7e84cb764a13f001dbbb"
+		logic_hash = "a9e635d9353c8e5c4992beba79299fb889a7a3d5bc3eaf191f8bb7f51258a6c6"
 		score = 75
 		quality = 80
-		tags = "CLEANGULP, MEMORY"
+		tags = "LAZYPINE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "memory"
-		severity = "high"
+		severity = "critical"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13450
-		version = 1
+		rule_id = 8519
+		version = 3
 
 	strings:
-		$protocol_pre_register = "%s/beacon/pre-register" ascii
-		$protocol_register = "%s/beacon/register" ascii
-		$protocol_registration = "{\"uuid\":\"%s\",\"username\":\"%s\",\"computer\":\"%s\",\"internal_ip\":\"%s\",\"process\":\"%s\",\"pid\":%d,\"arch\":\"%s\",\"is_admin\":%s}" ascii
-		$protocol_file_transfer = "{\"task_id\":\"%s\",\"filename\":\"%s\",\"data\":\"%s\",\"size\":%ld,\"chunk\":%d,\"total_chunks\":%d,\"file_transfer\":true}" ascii
-		$capability_help = "Available: shell, ps, ls, upload, download, sleep, exit, help, bof" ascii
-		$capability_upload = "[-] Usage: upload <server_filename>:<target_path>" ascii
-		$capability_bof = "[-] Usage: bof <encoded_bof>:<encoded_args>" ascii
+		$str1 = "%sd.e%sc \"%s > %s 2>&1\"" wide
+		$str2 = "tuid"
+		$str4 = "payload"
+		$str5 = "fconn"
+		$str6 = "Mozilla_%lu"
 
 	condition:
-		2 of ( $protocol* ) or 2 of ( $capability* )
+		5 of ( $str* )
 }
-rule VOLEXITY_Apt_Webshell_Java_Orangetail_B : UTA0533 ORANGETAIL FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Win_Applejeus_D_Oct22 : LAZYPINE FILE MEMORY {
     meta:
-		description = "Detection for the accept logic of ORANGETAIL, a custom Java webshell used by UTA0533."
+		description = "Detected AppleJeus unpacked samples."
 		author = "threatintel@volexity.com"
-		id = "e9f19175-ea33-5eea-8663-91fc805306bb"
-		date = "2026-07-06"
-		modified = "2026-07-14"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L1-L25"
+		id = "80d2821b-a437-573e-9e9d-bf79f9422cc9"
+		date = "2022-11-10"
+		modified = "2025-05-21"
+		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L87-L112"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "1e1e68bbb899450a57274a8b12082ed4e2040a2aae77014f20431689d2b4edee"
-		hash = "ea9154e374e4f77bc2cf54282e23543573980342a85bc888cb23f20b8bbba081"
-		logic_hash = "e5ed25fb820dc4a18c374936c36d4321e2aba72d8b640cdb0d81abd764786918"
+		hash = "a241b6611afba8bb1de69044115483adb74f66ab4a80f7423e13c652422cb379"
+		logic_hash = "23c0642e5be15a75a39d089cd52f2f14d633f7af6889140b9ec6e53c5c023974"
 		score = 75
 		quality = 80
-		tags = "UTA0533, ORANGETAIL, FILE, MEMORY"
-		os = "all"
+		tags = "LAZYPINE, FILE, MEMORY"
+		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
-		report1 = "TIB-20260714B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13240
-		version = 6
+		rule_id = 8534
+		version = 3
 
 	strings:
-		$s1 = ".equals($1.getHeader(\"User-Agent\"))) {  javax.servlet.jsp.JspFactory" ascii
-		$s2 = " $2.setStatus(404);  $2.setContentLength(0);  $2.flushBuffer();  return;" ascii
+		$reg = "Software\\Bitcoin\\Bitcoin-Qt"
+		$pattern = "%s=%d&%s=%s&%s=%s&%s=%d"
+		$exec = " \"%s\", RaitingSetupUI "
+		$http = "Accept: */*" wide
 
 	condition:
 		all of them
 }
-rule VOLEXITY_Apt_Webshell_Java_Orangetail : UTA0533 ORANGETAIL FILE MEMORY {
+rule VOLEXITY_Webshell_Jsp_Regeorg : FILE MEMORY {
     meta:
-		description = "Detection for ORANGETAIL, a custom Java webshell used by UTA0533."
+		description = "Detects the reGeorg webshells' JSP version."
 		author = "threatintel@volexity.com"
-		id = "5bbffb5f-0917-57e4-a7d4-f5c770b5d253"
-		date = "2026-07-06"
-		modified = "2026-07-14"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L26-L53"
+		id = "205ee383-4298-5469-a509-4ce3eaf9dd0e"
+		date = "2022-03-08"
+		modified = "2024-09-20"
+		reference = "https://github.com/SecWiki/WebShell-2/blob/master/reGeorg-master/tunnel.jsp"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-08-10 Mass exploitation of (Un)authenticated Zimbra RCE CVE-2022-27925/yara.yar#L57-L86"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "ea9154e374e4f77bc2cf54282e23543573980342a85bc888cb23f20b8bbba081"
-		logic_hash = "1a495df2bc13b1c2c61315d76d66b150452b923afa5847121429fa8ae9788a7b"
+		hash = "f9b20324f4239a8c82042d8207e35776d6777b6305974964cd9ccc09d431b845"
+		logic_hash = "cecb71605d9112d509823c26e40e1cf9cd6db581db448db5c9ffc63a2bfe529e"
 		score = 75
 		quality = 80
-		tags = "UTA0533, ORANGETAIL, FILE, MEMORY"
-		os = "all"
+		tags = "FILE, MEMORY"
+		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
-		report1 = "TIB-20260714B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13239
+		rule_id = 6575
 		version = 5
 
 	strings:
-		$s1 = "agentmain called args="
-		$s2 = "tryInject="
-		$s3 = "agentmain ex:"
-		$s4 = "javassist="
-		$s5 = "tryInject exception"
-		$s6 = "found loaded class:"
+		$magic = "socketChannel.connect(new InetSocketAddress(target, port))" ascii
+		$a1 = ".connect(new InetSocketAddress" ascii
+		$a2 = ".configureBlocking(false)" ascii
+		$a3 = ".setHeader(" ascii
+		$a4 = ".getHeader(" ascii
+		$a5 = ".flip();" ascii
 
 	condition:
-		4 of ( $s* )
+		$magic or all of ( $a* )
 }
-rule VOLEXITY_Apt_Malware_Any_Uta0533_Ua : UTA0533 FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Js_Sharpext : SHARPPINE FILE MEMORY {
     meta:
-		description = "Identify any blob containing a bogus user-agent used in different components of an attack attributed to UTA0533."
+		description = "A malicious Chrome browser extension used by the SharpPine threat actor to steal Gmail data from a victim."
 		author = "threatintel@volexity.com"
-		id = "c13dafb2-b2c3-5988-91dd-0345ef60086c"
-		date = "2026-07-06"
-		modified = "2026-07-14"
+		id = "61b5176a-ff73-5fce-bc70-c9e09bb5afed"
+		date = "2021-09-14"
+		modified = "2025-05-21"
 		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L54-L76"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-07-28 SharpTongue SharpTongue Deploys Clever Mail-Stealing Browser Extension SHARPEXT/yara.yar#L1-L52"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "8c470301dcb7278f73e622f1950073567b34011c64b60cdfbb0f89803923a5a3"
-		logic_hash = "d4c0322080e853f5c5d495af05d43eaf3d375af6905e795cef718dec639a7092"
+		hash = "1c9664513fe226beb53268b58b11dacc35b80a12c50c22b76382304badf4eb00"
+		hash = "6025c66c2eaae30c0349731beb8a95f8a5ba1180c5481e9a49d474f4e1bb76a4"
+		hash = "6594b75939bcdab4253172f0fa9066c8aee2fa4911bd5a03421aeb7edcd9c90c"
+		logic_hash = "0ed58c8646582ee36aeac650fac02d1e4962d45c0f6a24783c021d9267bed192"
 		score = 75
 		quality = 80
-		tags = "UTA0533, FILE, MEMORY"
+		tags = "SHARPPINE, FILE, MEMORY"
 		os = "all"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
-		report1 = "TIB-20260714B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 13237
-		version = 3
+		rule_id = 5916
+		version = 5
 
 	strings:
-		$s1 = "Mozilla/6.0 (Windows NT 11.0; Win64; x64) AppleWebKit/1537.136 (KHTML, like Gecko) Chrome/149.0.0.1 Safari/1537.136" ascii
+		$s1 = "\"mode=attach&name=\"" ascii
+		$s2 = "\"mode=new&mid=\"" ascii
+		$s3 = "\"mode=attlist\"" ascii
+		$s4 = "\"mode=list\"" ascii
+		$s5 = "\"mode=domain\"" ascii
+		$s6 = "\"mode=black\"" ascii
+		$s7 = "\"mode=newD&d=\"" ascii
+		$mark1 = "chrome.runtime.onMessage.addListener" ascii
+		$mark2 = "chrome.webNavigation.onCompleted.addListener" ascii
+		$enc1 = "function BSue(string){" ascii
+		$enc2 = "function BSE(input){" ascii
+		$enc3 = "function bin2hex(byteArray)" ascii
+		$xhr1 = ".send(\"mode=cd1" ascii
+		$xhr2 = ".send(\"mode=black" ascii
+		$xhr3 = ".send(\"mode=domain" ascii
+		$xhr4 = ".send(\"mode=list" ascii
+		$manifest1 = "\"description\":\"advanced font\"," ascii
+		$manifest2 = "\"scripts\":[\"bg.js\"]" ascii
+		$manifest3 = "\"devtools_page\":\"dev.html\"" ascii
+
+	condition:
+		(5 of ( $s* ) and all of ( $mark* ) ) or all of ( $enc* ) or 3 of ( $xhr* ) or 2 of ( $manifest* )
+}
+rule VOLEXITY_Webshell_Jsp_Converge : FILE MEMORY CVE_2022_26134 {
+    meta:
+		description = "Detects CONVERGE - a file upload webshell observed in incident involving compromise of Confluence server via CVE-2022-26134."
+		author = "threatintel@volexity.com"
+		id = "2a74678e-cb00-567c-a2e0-2e095f3e5ee8"
+		date = "2022-06-01"
+		modified = "2024-09-20"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-02 Active Exploitation Of Confluence 0-day/indicators/yara.yar#L1-L21"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		logic_hash = "bb48516342eddd48c35e6db0eb74f95e116dc723503552b99ba721b5bdb391e5"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY, CVE-2022-26134"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6788
+		version = 5
+
+	strings:
+		$s1 = "if (request.getParameter(\"name\")!=null && request.getParameter(\"name\").length()!=0){" ascii
 
 	condition:
 		$s1
+}
+rule VOLEXITY_Webshell_Java_Realcmd : FILE MEMORY {
+    meta:
+		description = "Detects the RealCMD webshell, one of the payloads for BEHINDER."
+		author = "threatintel@volexity.com"
+		id = "60b30ccc-bcfa-51e6-a3f5-88037d19213e"
+		date = "2022-06-01"
+		modified = "2024-07-30"
+		reference = "https://github.com/Freakboy/Behinder/blob/master/src/main/java/vip/youwe/sheller/payload/java/RealCMD.java"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-02 Active Exploitation Of Confluence 0-day/indicators/yara.yar#L61-L84"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "a9a30455d6f3a0a8cd0274ae954aa41674b6fd52877fafc84a9cb833fd8858f6"
+		logic_hash = "e09f2a23674fd73296dd4d1fabf1a2c812bfe69ff02abc96a4be35af6a18e512"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6786
+		version = 4
+
+	strings:
+		$fn1 = "runCmd" wide ascii fullword
+		$fn2 = "RealCMD" ascii wide fullword
+		$fn3 = "buildJson" ascii wide fullword
+
+	condition:
+		all of ( $fn* )
+}
+rule VOLEXITY_Apt_Malware_Win_Gimmick_Dotnet_Base : STORMBAMBOO FILE MEMORY {
+    meta:
+		description = "Detects the base version of GIMMICK written in .NET."
+		author = "threatintel@volexity.com"
+		id = "be42d85f-3143-51d3-b148-95d0ae666771"
+		date = "2020-03-16"
+		modified = "2024-08-19"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-03-22 GIMMICK/indicators/yara.yar#L60-L86"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "b554bfe4c2da7d0ac42d1b4f28f4aae854331fd6d2b3af22af961f6919740234"
+		logic_hash = "39a38ea189d5e840f9334cb7ec8f390444139b39c6f426906a8845f9a1ada9f7"
+		score = 75
+		quality = 80
+		tags = "STORMBAMBOO, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6628
+		version = 3
+
+	strings:
+		$other1 = "srcStr is null" wide
+		$other2 = "srcBs is null " wide
+		$other3 = "Key cannot be null" wide
+		$other4 = "Faild to get target constructor, targetType=" wide
+		$other5 = "hexMoudule(public key) cannot be null or empty." wide
+		$other6 = "https://oauth2.googleapis.com/token" wide
+
+	condition:
+		5 of ( $other* )
+}
+rule VOLEXITY_Malware_Golang_Pantegana : FILE MEMORY {
+    meta:
+		description = "Detects PANTEGANA, a Golang backdoor used by a range of threat actors due to its public availability."
+		author = "threatintel@volexity.com"
+		id = "b6154165-68e0-5986-a0cf-5631d369c230"
+		date = "2022-03-30"
+		modified = "2025-03-21"
+		reference = "https://github.com/elleven11/pantegana"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-15 DriftingCloud - Zero-Day Sophos Firewall Exploitation and an Insidious Breach/indicators/yara.yar#L90-L120"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "8297c99391aae918f154077c61ea94a99c7a339166e7981d9912b7fdc2e0d4f0"
+		logic_hash = "791a664a6b4b98051cbfacb451099de085cbab74d73771709377ab68a5a23d2b"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "high"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6631
+		version = 3
+
+	strings:
+		$s1 = "RunFingerprinter" ascii
+		$s2 = "SendSysInfo" ascii
+		$s3 = "ExecAndGetOutput" ascii
+		$s4 = "RequestCommand" ascii
+		$s5 = "bindataRead" ascii
+		$s6 = "RunClient" ascii
+		$magic = "github.com/elleven11/pantegana" ascii
+
+	condition:
+		5 of ( $s* ) or $magic
+}
+rule VOLEXITY_Malware_Any_Pupyrat_B : FILE MEMORY {
+    meta:
+		description = "Detects the PUPYRAT malware family, a cross-platform RAT written in Python."
+		author = "threatintel@volexity.com"
+		id = "ec8d0448-f47d-5c6e-bcf9-8f40ae83a96f"
+		date = "2022-04-07"
+		modified = "2025-03-21"
+		reference = "https://github.com/n1nj4sec/pupy"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-15 DriftingCloud - Zero-Day Sophos Firewall Exploitation and an Insidious Breach/indicators/yara.yar#L121-L158"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "7474a6008b99e45686678f216af7d6357bb70a054c6d9b05e1817c8d80d536b4"
+		logic_hash = "f5b5f35ee783ff1163072591c6d48a85894729156935650a0fd166ae22a2ea00"
+		score = 75
+		quality = 80
+		tags = "FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 6689
+		version = 4
+
+	strings:
+		$elf1 = "LD_PRELOAD=%s HOOK_EXIT=%d CLEANUP=%d exec %s 1>/dev/null 2>/dev/null" ascii
+		$elf2 = "reflective_inject_dll" fullword ascii
+		$elf3 = "ld_preload_inject_dll" fullword ascii
+		$pupy1 = "_pupy.error" ascii
+		$pupy2 = "pupy://" ascii
+		$s1 = "Args not passed" ascii
+		$s2 = "Too many args" ascii
+		$s3 = "Can't execute" ascii
+		$s4 = "mexec:stdin" ascii
+		$s5 = "mexec:stdout" ascii
+		$s6 = "mexec:stderr" ascii
+		$s7 = "LZMA error" ascii
+
+	condition:
+		any of ( $elf* ) or all of ( $pupy* ) or all of ( $s* )
 }
 rule VOLEXITY_Apt_Malware_Any_Dotnet_Aot_Plenet : VERDANTBAMBOO PLENET FILE MEMORY {
     meta:
@@ -1140,806 +1641,263 @@ rule VOLEXITY_Apt_Malware_Py_Agentpsd : VERDANTBAMBOO AGENTPSD MEMORY {
 	condition:
 		2 of ( $s* ) or 4 of ( $func* )
 }
-rule VOLEXITY_Apt_Malware_Win_Bluelight : INKYPINE FILE MEMORY {
+rule VOLEXITY_Apt_Webshell_Java_Orangetail_B : UTA0533 ORANGETAIL FILE MEMORY {
     meta:
-		description = "The BLUELIGHT malware family. Leverages Microsoft OneDrive for network communications."
+		description = "Detection for the accept logic of ORANGETAIL, a custom Java webshell used by UTA0533."
 		author = "threatintel@volexity.com"
-		id = "5bfdc74b-592e-5f3d-9fb8-bbbbd0f6f0f6"
-		date = "2021-04-23"
-		modified = "2025-02-18"
-		reference = "https://www.volexity.com/blog/2021/08/24/north-korean-bluelight-special-inkysquid-deploys-rokrat/"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-17 - InkySquid Part 1/indicators/yara.yar#L78-L120"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "7c40019c1d4cef2ffdd1dd8f388aaba537440b1bffee41789c900122d075a86d"
-		hash = "94b71ee0861cc7cfbbae53ad2e411a76f296fd5684edf6b25ebe79bf6a2a600a"
-		hash = "485246b411ef5ea9e903397a5490d106946a8323aaf79e6041bdf94763a0c028"
-		logic_hash = "45490dfc793bb95f153c0194989b25e0b2641fa9b9f6763d5733eab6483ffead"
-		score = 75
-		quality = 80
-		tags = "INKYPINE, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5284
-		version = 12
-
-	strings:
-		$pdb1 = "\\Development\\BACKDOOR\\ncov\\"
-		$pdb2 = "Release\\bluelight.pdb" nocase ascii
-		$pdb3 = "D:\\Development\\GOLD-BACKDOOR\\Release\\FirstBackdoor.pdb"
-		$pdb4 = "GOLD-BACKDOOR\\Release\\"
-		$msg0 = "https://ipinfo.io" fullword
-		$msg1 = "country" fullword
-		$msg5 = "\"UserName\":\"" fullword
-		$msg7 = "\"ComName\":\"" fullword
-		$msg8 = "\"OS\":\"" fullword
-		$msg9 = "\"OnlineIP\":\"" fullword
-		$msg10 = "\"LocalIP\":\"" fullword
-		$msg11 = "\"Time\":\"" fullword
-		$msg12 = "\"Compiled\":\"" fullword
-		$msg13 = "\"Process Level\":\"" fullword
-		$msg14 = "\"AntiVirus\":\"" fullword
-		$msg15 = "\"VM\":\"" fullword
-
-	condition:
-		any of ( $pdb* ) or all of ( $msg* )
-}
-rule VOLEXITY_Apt_Malware_Win_Flipflop_Ldr : COZYLARCH FILE MEMORY {
-    meta:
-		description = "A loader for the CobaltStrike malware family, which ultimately takes the first and second bytes of an embedded file, and flips them prior to executing the resulting payload."
-		author = "threatintel@volexity.com"
-		id = "58696a6f-55a9-5212-9372-a539cc327e6b"
-		date = "2021-05-25"
-		modified = "2025-05-21"
+		id = "e9f19175-ea33-5eea-8663-91fc805306bb"
+		date = "2026-07-06"
+		modified = "2026-07-14"
 		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-05-27 - Suspected APT29 Operation Launches Election Fraud Themed Phishing Campaigns/indicators/yara.yar#L3-L26"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L1-L25"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "ee42ddacbd202008bcc1312e548e1d9ac670dd3d86c999606a3a01d464a2a330"
-		logic_hash = "a79d2b0700ae14f7a2af23c8f7df3df3564402b1137478008ccabefea0f543ad"
+		hash = "1e1e68bbb899450a57274a8b12082ed4e2040a2aae77014f20431689d2b4edee"
+		hash = "ea9154e374e4f77bc2cf54282e23543573980342a85bc888cb23f20b8bbba081"
+		logic_hash = "e5ed25fb820dc4a18c374936c36d4321e2aba72d8b640cdb0d81abd764786918"
 		score = 75
 		quality = 80
-		tags = "COZYLARCH, FILE, MEMORY"
-		os = "win"
+		tags = "UTA0533, ORANGETAIL, FILE, MEMORY"
+		os = "all"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
+		report1 = "TIB-20260714B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5443
+		rule_id = 13240
 		version = 6
 
 	strings:
-		$s1 = "irnjadle"
-		$s2 = "BADCFEHGJILKNMPORQTSVUXWZY"
-		$s3 = "iMrcsofo taBesC yrtpgoarhpciP orived r1v0."
-
-	condition:
-		all of ( $s* )
-}
-rule VOLEXITY_Malware_Win_Cobaltstrike_D : FILE MEMORY {
-    meta:
-		description = "The CobaltStrike malware family, variant D."
-		author = "threatintel@volexity.com"
-		id = "89a2459b-314b-513e-bd1a-8c4239a30338"
-		date = "2021-05-25"
-		modified = "2024-11-22"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-05-27 - Suspected APT29 Operation Launches Election Fraud Themed Phishing Campaigns/indicators/yara.yar#L27-L54"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "b041efb8ba2a88a3d172f480efa098d72eef13e42af6aa5fb838e6ccab500a7c"
-		logic_hash = "751b6832f2952d369cb616b28ac009d7bfcc4d92bf2db36d87d69bc1e9fa6c75"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5445
-		version = 5
-
-	strings:
-		$s1 = "%s (admin)" fullword
-		$s2 = {48 54 54 50 2F 31 2E 31 20 32 30 30 20 4F 4B 0D 0A 43 6F 6E 74 65 6E 74 2D 54 79 70 65 3A 20 61 70 70 6C 69 63 61 74 69 6F 6E 2F 6F 63 74 65 74 2D 73 74 72 65 61 6D 0D 0A 43 6F 6E 74 65 6E 74 2D 4C 65 6E 67 74 68 3A 20 25 64 0D 0A 0D 0A 00}
-		$s3 = "%02d/%02d/%02d %02d:%02d:%02d" fullword
-		$s4 = "%s as %s\\%s: %d" fullword
-		$s5 = "%s&%s=%s" fullword
-		$s6 = "rijndael" fullword
-		$s7 = "(null)"
-
-	condition:
-		6 of ( $s* )
-}
-rule VOLEXITY_Webshell_Aspx_Regeorgtunnel : FILE MEMORY {
-    meta:
-		description = "A variation of the reGeorgtunnel open-source webshell."
-		author = "threatintel@volexity.com"
-		id = "b8aa27c9-a28a-5051-8f81-1184f28842ed"
-		date = "2021-03-02"
-		modified = "2024-10-18"
-		reference = "https://github.com/sensepost/reGeorg/blob/master/tunnel.aspx"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-03-02 - Operation Exchange Marauder/indicators/yara.yar#L26-L56"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "406b680edc9a1bb0e2c7c451c56904857848b5f15570401450b73b232ff38928"
-		logic_hash = "ea3d0532cb609682922469e8272dc8061efca3b3ae27df738ef2646e30404c6f"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "high"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 4979
-		version = 4
-
-	strings:
-		$s1 = "System.Net.Sockets"
-		$s2 = "System.Text.Encoding.Default.GetString(Convert.FromBase64String(StrTr(Request.Headers.Get"
-		$t1 = ".Split('|')"
-		$t2 = "Request.Headers.Get"
-		$t3 = ".Substring("
-		$t4 = "new Socket("
-		$t5 = "IPAddress ip;"
-
-	condition:
-		all of ( $s* ) or all of ( $t* )
-}
-rule VOLEXITY_Apt_Webshell_Aspx_Sportsball : FILE MEMORY {
-    meta:
-		description = "The SPORTSBALL webshell, observed in targeted Microsoft Exchange attacks in 2021. SPORTSBALL was later discovered to be a variant of HYPERSHELL, a publicly available webshell."
-		author = "threatintel@volexity.com"
-		id = "25b23a4c-8fc7-5d6f-b4b5-46fe2c1546d8"
-		date = "2021-03-01"
-		modified = "2025-07-24"
-		reference = "https://github.com/misterch0c/APT34/blob/e62f3d14ec78bea5c98d3c895162ca1e47676c18/Webshells_and_Panel/HyperShell/HyperShell/Shell/simple.aspx"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-03-02 - Operation Exchange Marauder/indicators/yara.yar#L57-L89"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "2fa06333188795110bba14a482020699a96f76fb1ceb80cbfa2df9d3008b5b0a"
-		logic_hash = "5ec5e52922e97a3080d397b69b2f42f09daa995271e218ea085fa2ec4e3abad2"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 4968
-		version = 6
-
-	strings:
-		$uniq1 = "HttpCookie newcook = new HttpCookie(\"fqrspt\", HttpContext.Current.Request.Form"
-		$uniq2 = "ZN2aDAB4rXsszEvCLrzgcvQ4oi5J1TuiRULlQbYwldE="
-		$s1 = "Result.InnerText = string.Empty;"
-		$s2 = "newcook.Expires = DateTime.Now.AddDays("
-		$s3 = "System.Diagnostics.Process process = new System.Diagnostics.Process();"
-		$s4 = "process.StandardInput.WriteLine(HttpContext.Current.Request.Form[\""
-		$s5 = "else if (!string.IsNullOrEmpty(HttpContext.Current.Request.Form[\""
-		$s6 = "<input type=\"submit\" value=\"Upload\" />"
-
-	condition:
-		any of ( $uniq* ) or all of ( $s* )
-}
-rule VOLEXITY_Malware_Win_Backwash_Cpp : WHEELEDASH FILE MEMORY {
-    meta:
-		description = "CPP loader for the Backwash malware."
-		author = "threatintel@volexity.com"
-		id = "8a1c4ff1-1827-5e6f-b838-664d8c3be840"
-		date = "2021-11-17"
-		modified = "2023-11-13"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L3-L26"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "0cf93de64aa4dba6cec99aa5989fc9c5049bc46ca5f3cb327b49d62f3646a852"
-		logic_hash = "c8ed2d3103aa85363acd7f5573aeb936a5ab5a3bacbcf1f04e6b298299f24dae"
-		score = 75
-		quality = 80
-		tags = "WHEELEDASH, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6147
-		version = 2
-
-	strings:
-		$s1 = "cor1dbg.dll" wide
-		$s2 = "XEReverseShell.exe" wide
-		$s3 = "XOJUMAN=" wide
-
-	condition:
-		2 of them
-}
-rule VOLEXITY_Malware_Win_Iis_Shellsave : WHEELEDASH FILE MEMORY {
-    meta:
-		description = "Detects an AutoIT backdoor designed to run on IIS servers and to install a webshell."
-		author = "threatintel@volexity.com"
-		id = "a89defa5-4b22-5650-a0c0-f4b3cf3377a7"
-		date = "2021-11-17"
-		modified = "2023-08-17"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L27-L49"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "21683e02e11c166d0cf616ff9a1a4405598db7f4adfc87b205082ae94f83c742"
-		logic_hash = "f34d6f4ecaa4cde5965f6b0deac55c7133a2be96f5c466f34775be6e7f730493"
-		score = 75
-		quality = 80
-		tags = "WHEELEDASH, FILE, MEMORY"
-		scan_context = "file,memory"
-		severity = "high"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6146
-		version = 4
-
-	strings:
-		$s1 = "getdownloadshell" ascii
-		$s2 = "deleteisme" ascii
-		$s3 = "sitepapplication" ascii
-		$s4 = "getapplicationpool" ascii
+		$s1 = ".equals($1.getHeader(\"User-Agent\"))) {  javax.servlet.jsp.JspFactory" ascii
+		$s2 = " $2.setStatus(404);  $2.setContentLength(0);  $2.flushBuffer();  return;" ascii
 
 	condition:
 		all of them
 }
-rule VOLEXITY_Malware_Win_Backwash_Iis_Scout : WHEELEDASH FILE MEMORY {
+rule VOLEXITY_Apt_Webshell_Java_Orangetail : UTA0533 ORANGETAIL FILE MEMORY {
     meta:
-		description = "Simple backdoor which collects information about the IIS server it is installed on. It appears to the attacker refers to this components as 'XValidate' - i.e. to validate infected machines."
+		description = "Detection for ORANGETAIL, a custom Java webshell used by UTA0533."
 		author = "threatintel@volexity.com"
-		id = "1f768b39-21a0-574d-9043-5104540003f7"
-		date = "2021-11-17"
-		modified = "2023-08-17"
+		id = "5bbffb5f-0917-57e4-a7d4-f5c770b5d253"
+		date = "2026-07-06"
+		modified = "2026-07-14"
 		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L50-L78"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L26-L53"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "6f44a9c13459533a1f3e0b0e698820611a18113c851f763797090b8be64fd9d5"
-		logic_hash = "18c4e338905ff299d75534006037e63a8f9b191f062cc97b0592245518015f88"
+		hash = "ea9154e374e4f77bc2cf54282e23543573980342a85bc888cb23f20b8bbba081"
+		logic_hash = "1a495df2bc13b1c2c61315d76d66b150452b923afa5847121429fa8ae9788a7b"
 		score = 75
 		quality = 80
-		tags = "WHEELEDASH, FILE, MEMORY"
-		scan_context = "file,memory"
-		severity = "high"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6145
-		version = 3
-
-	strings:
-		$s1 = "SOAPRequest" ascii
-		$s2 = "requestServer" ascii
-		$s3 = "getFiles" ascii
-		$s4 = "APP_POOL_CONFIG" wide
-		$s5 = "<virtualDirectory" wide
-		$s6 = "stringinstr" ascii
-		$s7 = "504f5354" wide
-		$s8 = "XValidate" ascii
-		$s9 = "XEReverseShell" ascii
-		$s10 = "XERsvData" ascii
-
-	condition:
-		6 of them
-}
-rule VOLEXITY_Malware_Win_Backwash_Iis : WHEELEDASH FILE MEMORY {
-    meta:
-		description = "Variant of the BACKWASH malware family with IIS worm functionality."
-		author = "threatintel@volexity.com"
-		id = "08a86a58-32af-5c82-90d2-d6603dae8d63"
-		date = "2020-09-04"
-		modified = "2023-08-17"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-12-06 - XEGroup/indicators/yara.yar#L181-L208"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "98e39573a3d355d7fdf3439d9418fdbf4e42c2e03051b5313d5c84f3df485627"
-		logic_hash = "95a7f9e0afb031b49cd0da66b5a887d26ad2e06cce625bc45739b4a80e96ce9c"
-		score = 75
-		quality = 80
-		tags = "WHEELEDASH, FILE, MEMORY"
-		scan_context = "file,memory"
-		severity = "high"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 231
-		version = 6
-
-	strings:
-		$a1 = "GetShell" ascii
-		$a2 = "smallShell" ascii
-		$a3 = "createSmallShell" ascii
-		$a4 = "getSites" ascii
-		$a5 = "getFiles " ascii
-		$b1 = "action=saveshell&domain=" ascii wide
-		$b2 = "&shell=backsession.aspx" ascii wide
-
-	condition:
-		all of ( $a* ) or any of ( $b* )
-}
-rule VOLEXITY_Apt_Malware_Rb_Rokrat_Loader : INKYPINE FILE MEMORY {
-    meta:
-		description = "Ruby loader seen loading the ROKRAT malware family."
-		author = "threatintel@volexity.com"
-		id = "69d09560-a769-55d3-a442-e37f10453cde"
-		date = "2021-06-22"
-		modified = "2024-08-22"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-24 - InkySquid Part 2/indicators/yara.yar#L1-L32"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "5bc52f6c1c0d0131cee30b4f192ce738ad70bcb56e84180f464a5125d1a784b2"
-		logic_hash = "30ae14fd55a3ab60e791064f69377f3b9de9b871adfd055f435df657f89f8007"
-		score = 75
-		quality = 80
-		tags = "INKYPINE, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5598
-		version = 7
-
-	strings:
-		$magic1 = "'https://update.microsoft.com/driverupdate?id=" ascii wide
-		$magic2 = "sVHZv1mCNYDO0AzI';" ascii wide
-		$magic3 = "firoffset..scupd.size" ascii wide
-		$magic4 = /alias UrlFilter[0-9]{2,5} eval;"/
-		$s1 = "clRnbp9GU6oTZsRGZpZ"
-		$s2 = "RmlkZGxlOjpQb2ludGVy"
-		$s3 = "yVGdul2bQpjOlxGZklmR"
-		$s4 = "XZ05WavBlO6UGbkRWaG"
-
-	condition:
-		any of ( $magic* ) or any of ( $s* )
-}
-rule VOLEXITY_Apt_Malware_Win_Decrok : INKYPINE FILE MEMORY {
-    meta:
-		description = "The DECROK malware family, which uses the victim's hostname to decrypt and execute an embedded payload."
-		author = "threatintel@volexity.com"
-		id = "46be1793-6419-54fe-a78b-5d087e02626e"
-		date = "2021-06-23"
-		modified = "2023-09-28"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2021/2021-08-24 - InkySquid Part 2/indicators/yara.yar#L62-L90"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "6a452d088d60113f623b852f33f8f9acf0d4197af29781f889613fed38f57855"
-		logic_hash = "a551700943d5abc95af00fc4fefd416ace8d59037852c6bc5caf1d6bd09afd63"
-		score = 75
-		quality = 80
-		tags = "INKYPINE, FILE, MEMORY"
-		os = "win"
-		os_arch = "x86"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5606
-		version = 4
-
-	strings:
-		$v1 = {C7 ?? ?? ?? 01 23 45 67 [2-20] C7 ?? ?? ?? 89 AB CD EF C7 ?? ?? ?? FE DC BA 98}
-		$av1 = "Select * From AntiVirusProduct" wide
-		$av2 = "root\\SecurityCenter2" wide
-		$func1 = "CreateThread"
-		$format = "%02x"
-
-	condition:
-		all of them and $func1 in ( @format .. @format + 10 )
-}
-rule VOLEXITY_Webshell_Jsp_Regeorg : FILE MEMORY {
-    meta:
-		description = "Detects the reGeorg webshells' JSP version."
-		author = "threatintel@volexity.com"
-		id = "205ee383-4298-5469-a509-4ce3eaf9dd0e"
-		date = "2022-03-08"
-		modified = "2024-09-20"
-		reference = "https://github.com/SecWiki/WebShell-2/blob/master/reGeorg-master/tunnel.jsp"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-08-10 Mass exploitation of (Un)authenticated Zimbra RCE CVE-2022-27925/yara.yar#L57-L86"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "f9b20324f4239a8c82042d8207e35776d6777b6305974964cd9ccc09d431b845"
-		logic_hash = "cecb71605d9112d509823c26e40e1cf9cd6db581db448db5c9ffc63a2bfe529e"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6575
-		version = 5
-
-	strings:
-		$magic = "socketChannel.connect(new InetSocketAddress(target, port))" ascii
-		$a1 = ".connect(new InetSocketAddress" ascii
-		$a2 = ".configureBlocking(false)" ascii
-		$a3 = ".setHeader(" ascii
-		$a4 = ".getHeader(" ascii
-		$a5 = ".flip();" ascii
-
-	condition:
-		$magic or all of ( $a* )
-}
-rule VOLEXITY_Webshell_Jsp_Converge : FILE MEMORY CVE_2022_26134 {
-    meta:
-		description = "Detects CONVERGE - a file upload webshell observed in incident involving compromise of Confluence server via CVE-2022-26134."
-		author = "threatintel@volexity.com"
-		id = "2a74678e-cb00-567c-a2e0-2e095f3e5ee8"
-		date = "2022-06-01"
-		modified = "2024-09-20"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-02 Active Exploitation Of Confluence 0-day/indicators/yara.yar#L1-L21"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		logic_hash = "bb48516342eddd48c35e6db0eb74f95e116dc723503552b99ba721b5bdb391e5"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY, CVE-2022-26134"
+		tags = "UTA0533, ORANGETAIL, FILE, MEMORY"
 		os = "all"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
+		report1 = "TIB-20260714B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6788
+		rule_id = 13239
 		version = 5
 
 	strings:
-		$s1 = "if (request.getParameter(\"name\")!=null && request.getParameter(\"name\").length()!=0){" ascii
+		$s1 = "agentmain called args="
+		$s2 = "tryInject="
+		$s3 = "agentmain ex:"
+		$s4 = "javassist="
+		$s5 = "tryInject exception"
+		$s6 = "found loaded class:"
+
+	condition:
+		4 of ( $s* )
+}
+rule VOLEXITY_Apt_Malware_Any_Uta0533_Ua : UTA0533 FILE MEMORY {
+    meta:
+		description = "Identify any blob containing a bogus user-agent used in different components of an attack attributed to UTA0533."
+		author = "threatintel@volexity.com"
+		id = "c13dafb2-b2c3-5988-91dd-0345ef60086c"
+		date = "2026-07-06"
+		modified = "2026-07-14"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-07-17 SonicWall/rules.yar#L54-L76"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "8c470301dcb7278f73e622f1950073567b34011c64b60cdfbb0f89803923a5a3"
+		logic_hash = "d4c0322080e853f5c5d495af05d43eaf3d375af6905e795cef718dec639a7092"
+		score = 75
+		quality = 80
+		tags = "UTA0533, FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		report1 = "TIB-20260714B"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 13237
+		version = 3
+
+	strings:
+		$s1 = "Mozilla/6.0 (Windows NT 11.0; Win64; x64) AppleWebKit/1537.136 (KHTML, like Gecko) Chrome/149.0.0.1 Safari/1537.136" ascii
 
 	condition:
 		$s1
 }
-rule VOLEXITY_Webshell_Java_Realcmd : FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Win_CLEANGULP_Memoryonly : CLEANGULP MEMORY {
     meta:
-		description = "Detects the RealCMD webshell, one of the payloads for BEHINDER."
+		description = "CLEANGULP: Detects decoded runtime strings associated with command-and-control, tasking, and persistence."
 		author = "threatintel@volexity.com"
-		id = "60b30ccc-bcfa-51e6-a3f5-88037d19213e"
-		date = "2022-06-01"
-		modified = "2024-07-30"
-		reference = "https://github.com/Freakboy/Behinder/blob/master/src/main/java/vip/youwe/sheller/payload/java/RealCMD.java"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-02 Active Exploitation Of Confluence 0-day/indicators/yara.yar#L61-L84"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "a9a30455d6f3a0a8cd0274ae954aa41674b6fd52877fafc84a9cb833fd8858f6"
-		logic_hash = "e09f2a23674fd73296dd4d1fabf1a2c812bfe69ff02abc96a4be35af6a18e512"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6786
-		version = 4
-
-	strings:
-		$fn1 = "runCmd" wide ascii fullword
-		$fn2 = "RealCMD" ascii wide fullword
-		$fn3 = "buildJson" ascii wide fullword
-
-	condition:
-		all of ( $fn* )
-}
-rule VOLEXITY_Apt_Malware_Win_Gimmick_Dotnet_Base : STORMBAMBOO FILE MEMORY {
-    meta:
-		description = "Detects the base version of GIMMICK written in .NET."
-		author = "threatintel@volexity.com"
-		id = "be42d85f-3143-51d3-b148-95d0ae666771"
-		date = "2020-03-16"
-		modified = "2024-08-19"
+		id = "e1c0e877-2d11-567c-8e9f-c40ef9d8f784"
+		date = "2026-09-16"
+		modified = "2026-09-16"
 		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-03-22 GIMMICK/indicators/yara.yar#L60-L86"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-21 Chrome-part-2/rules.yar#L1-L29"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "b554bfe4c2da7d0ac42d1b4f28f4aae854331fd6d2b3af22af961f6919740234"
-		logic_hash = "39a38ea189d5e840f9334cb7ec8f390444139b39c6f426906a8845f9a1ada9f7"
+		logic_hash = "dd65a0a286689427b296b4468147231e9ff17aa2ba1e6ce582f53db50b5b543f"
 		score = 75
 		quality = 80
-		tags = "STORMBAMBOO, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6628
-		version = 3
-
-	strings:
-		$other1 = "srcStr is null" wide
-		$other2 = "srcBs is null " wide
-		$other3 = "Key cannot be null" wide
-		$other4 = "Faild to get target constructor, targetType=" wide
-		$other5 = "hexMoudule(public key) cannot be null or empty." wide
-		$other6 = "https://oauth2.googleapis.com/token" wide
-
-	condition:
-		5 of ( $other* )
-}
-rule VOLEXITY_Apt_Malware_Js_Sharpext : SHARPPINE FILE MEMORY {
-    meta:
-		description = "A malicious Chrome browser extension used by the SharpPine threat actor to steal Gmail data from a victim."
-		author = "threatintel@volexity.com"
-		id = "61b5176a-ff73-5fce-bc70-c9e09bb5afed"
-		date = "2021-09-14"
-		modified = "2025-05-21"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-07-28 SharpTongue SharpTongue Deploys Clever Mail-Stealing Browser Extension SHARPEXT/yara.yar#L1-L52"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "1c9664513fe226beb53268b58b11dacc35b80a12c50c22b76382304badf4eb00"
-		hash = "6025c66c2eaae30c0349731beb8a95f8a5ba1180c5481e9a49d474f4e1bb76a4"
-		hash = "6594b75939bcdab4253172f0fa9066c8aee2fa4911bd5a03421aeb7edcd9c90c"
-		logic_hash = "0ed58c8646582ee36aeac650fac02d1e4962d45c0f6a24783c021d9267bed192"
-		score = 75
-		quality = 80
-		tags = "SHARPPINE, FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 5916
-		version = 5
-
-	strings:
-		$s1 = "\"mode=attach&name=\"" ascii
-		$s2 = "\"mode=new&mid=\"" ascii
-		$s3 = "\"mode=attlist\"" ascii
-		$s4 = "\"mode=list\"" ascii
-		$s5 = "\"mode=domain\"" ascii
-		$s6 = "\"mode=black\"" ascii
-		$s7 = "\"mode=newD&d=\"" ascii
-		$mark1 = "chrome.runtime.onMessage.addListener" ascii
-		$mark2 = "chrome.webNavigation.onCompleted.addListener" ascii
-		$enc1 = "function BSue(string){" ascii
-		$enc2 = "function BSE(input){" ascii
-		$enc3 = "function bin2hex(byteArray)" ascii
-		$xhr1 = ".send(\"mode=cd1" ascii
-		$xhr2 = ".send(\"mode=black" ascii
-		$xhr3 = ".send(\"mode=domain" ascii
-		$xhr4 = ".send(\"mode=list" ascii
-		$manifest1 = "\"description\":\"advanced font\"," ascii
-		$manifest2 = "\"scripts\":[\"bg.js\"]" ascii
-		$manifest3 = "\"devtools_page\":\"dev.html\"" ascii
-
-	condition:
-		(5 of ( $s* ) and all of ( $mark* ) ) or all of ( $enc* ) or 3 of ( $xhr* ) or 2 of ( $manifest* )
-}
-rule VOLEXITY_Malware_Golang_Pantegana : FILE MEMORY {
-    meta:
-		description = "Detects PANTEGANA, a Golang backdoor used by a range of threat actors due to its public availability."
-		author = "threatintel@volexity.com"
-		id = "b6154165-68e0-5986-a0cf-5631d369c230"
-		date = "2022-03-30"
-		modified = "2025-03-21"
-		reference = "https://github.com/elleven11/pantegana"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-15 DriftingCloud - Zero-Day Sophos Firewall Exploitation and an Insidious Breach/indicators/yara.yar#L90-L120"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "8297c99391aae918f154077c61ea94a99c7a339166e7981d9912b7fdc2e0d4f0"
-		logic_hash = "791a664a6b4b98051cbfacb451099de085cbab74d73771709377ab68a5a23d2b"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "high"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6631
-		version = 3
-
-	strings:
-		$s1 = "RunFingerprinter" ascii
-		$s2 = "SendSysInfo" ascii
-		$s3 = "ExecAndGetOutput" ascii
-		$s4 = "RequestCommand" ascii
-		$s5 = "bindataRead" ascii
-		$s6 = "RunClient" ascii
-		$magic = "github.com/elleven11/pantegana" ascii
-
-	condition:
-		5 of ( $s* ) or $magic
-}
-rule VOLEXITY_Malware_Any_Pupyrat_B : FILE MEMORY {
-    meta:
-		description = "Detects the PUPYRAT malware family, a cross-platform RAT written in Python."
-		author = "threatintel@volexity.com"
-		id = "ec8d0448-f47d-5c6e-bcf9-8f40ae83a96f"
-		date = "2022-04-07"
-		modified = "2025-03-21"
-		reference = "https://github.com/n1nj4sec/pupy"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-06-15 DriftingCloud - Zero-Day Sophos Firewall Exploitation and an Insidious Breach/indicators/yara.yar#L121-L158"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "7474a6008b99e45686678f216af7d6357bb70a054c6d9b05e1817c8d80d536b4"
-		logic_hash = "f5b5f35ee783ff1163072591c6d48a85894729156935650a0fd166ae22a2ea00"
-		score = 75
-		quality = 80
-		tags = "FILE, MEMORY"
-		os = "all"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 6689
-		version = 4
-
-	strings:
-		$elf1 = "LD_PRELOAD=%s HOOK_EXIT=%d CLEANUP=%d exec %s 1>/dev/null 2>/dev/null" ascii
-		$elf2 = "reflective_inject_dll" fullword ascii
-		$elf3 = "ld_preload_inject_dll" fullword ascii
-		$pupy1 = "_pupy.error" ascii
-		$pupy2 = "pupy://" ascii
-		$s1 = "Args not passed" ascii
-		$s2 = "Too many args" ascii
-		$s3 = "Can't execute" ascii
-		$s4 = "mexec:stdin" ascii
-		$s5 = "mexec:stdout" ascii
-		$s6 = "mexec:stderr" ascii
-		$s7 = "LZMA error" ascii
-
-	condition:
-		any of ( $elf* ) or all of ( $pupy* ) or all of ( $s* )
-}
-rule VOLEXITY_Apt_Malware_Win_Applejeus_Oct22 : LAZYPINE FILE MEMORY {
-    meta:
-		description = "Detects AppleJeus DLL samples."
-		author = "threatintel@volexity.com"
-		id = "f88e2253-e296-57d8-a627-6cb4ccff7a92"
-		date = "2022-11-03"
-		modified = "2025-05-21"
-		reference = "https://github.com/volexity/threat-intel"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L1-L22"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "82e67114d632795edf29ce1d50a4c1c444846d9e16cd121ce26e63c8dc4a1629"
-		logic_hash = "46f3325a7e8e33896862b1971f561f4871670842aecd46bcc7a5a1af869ecdc4"
-		score = 75
-		quality = 80
-		tags = "LAZYPINE, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 8495
-		version = 3
-
-	strings:
-		$s1 = "HijackingLib.dll" ascii
-
-	condition:
-		$s1
-}
-rule VOLEXITY_Apt_Malware_Win_Applejeus_B_Oct22 : LAZYPINE FILE MEMORY {
-    meta:
-		description = "Detects unpacked AppleJeus samples."
-		author = "threatintel@volexity.com"
-		id = "8586dc64-225b-5f28-a6d6-b9b6e8f1c815"
-		date = "2022-11-03"
-		modified = "2025-05-21"
-		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L24-L54"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "9352625b3e6a3c998e328e11ad43efb5602fe669aed9c9388af5f55fadfedc78"
-		logic_hash = "76f3c9692ea96d3cadbbcad03477ab6c53445935352cb215152b9b5483666d43"
-		score = 75
-		quality = 80
-		tags = "LAZYPINE, FILE, MEMORY"
-		os = "win"
-		os_arch = "all"
-		scan_context = "file,memory"
-		severity = "critical"
-		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 8497
-		version = 5
-
-	strings:
-		$key1 = "AppX7y4nbzq37zn4ks9k7amqjywdat7d"
-		$key2 = "Gd2n5frvG2eZ1KOe"
-		$str1 = "Windows %d(%d)-%s"
-		$str2 = "&act=check"
-
-	condition:
-		( any of ( $key* ) and 1 of ( $str* ) ) or all of ( $str* )
-}
-rule VOLEXITY_Apt_Malware_Win_Applejeus_C_Oct22 : LAZYPINE MEMORY {
-    meta:
-		description = "Detects unpacked AppleJeus samples."
-		author = "threatintel@volexity.com"
-		id = "c9cbddde-220c-5e26-8760-85c29b98bfeb"
-		date = "2022-11-03"
-		modified = "2023-09-28"
-		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L57-L84"
-		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "a0db8f8f13a27df1eacbc01505f311f6b14cf9b84fbc7e84cb764a13f001dbbb"
-		logic_hash = "a9e635d9353c8e5c4992beba79299fb889a7a3d5bc3eaf191f8bb7f51258a6c6"
-		score = 75
-		quality = 80
-		tags = "LAZYPINE, MEMORY"
+		tags = "CLEANGULP, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "memory"
-		severity = "critical"
+		severity = "high"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 8519
-		version = 3
+		rule_id = 13450
+		version = 1
 
 	strings:
-		$str1 = "%sd.e%sc \"%s > %s 2>&1\"" wide
-		$str2 = "tuid"
-		$str4 = "payload"
-		$str5 = "fconn"
-		$str6 = "Mozilla_%lu"
+		$protocol_pre_register = "%s/beacon/pre-register" ascii
+		$protocol_register = "%s/beacon/register" ascii
+		$protocol_registration = "{\"uuid\":\"%s\",\"username\":\"%s\",\"computer\":\"%s\",\"internal_ip\":\"%s\",\"process\":\"%s\",\"pid\":%d,\"arch\":\"%s\",\"is_admin\":%s}" ascii
+		$protocol_file_transfer = "{\"task_id\":\"%s\",\"filename\":\"%s\",\"data\":\"%s\",\"size\":%ld,\"chunk\":%d,\"total_chunks\":%d,\"file_transfer\":true}" ascii
+		$capability_help = "Available: shell, ps, ls, upload, download, sleep, exit, help, bof" ascii
+		$capability_upload = "[-] Usage: upload <server_filename>:<target_path>" ascii
+		$capability_bof = "[-] Usage: bof <encoded_bof>:<encoded_args>" ascii
 
 	condition:
-		5 of ( $str* )
+		2 of ( $protocol* ) or 2 of ( $capability* )
 }
-rule VOLEXITY_Apt_Malware_Win_Applejeus_D_Oct22 : LAZYPINE FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Js_Longtale : LONGTALE JUNGLEBAMBOO FILE MEMORY {
     meta:
-		description = "Detected AppleJeus unpacked samples."
+		description = "Detection for LONGTALE, a chrome extension malware."
 		author = "threatintel@volexity.com"
-		id = "80d2821b-a437-573e-9e9d-bf79f9422cc9"
-		date = "2022-11-10"
-		modified = "2025-05-21"
-		reference = "https://www.volexity.com/blog/2022/12/01/buyer-beware-fake-cryptocurrency-applications-serving-as-front-for-applejeus-malware/"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2022/2022-12-01 Buyer Beware - Fake Cryptocurrency Applications Serving as Front for AppleJeus Malware/yara.yar#L87-L112"
+		id = "b97eaf48-8c4e-5fea-af7c-d1f559d334af"
+		date = "2026-09-08"
+		modified = "2026-09-08"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L1-L37"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "a241b6611afba8bb1de69044115483adb74f66ab4a80f7423e13c652422cb379"
-		logic_hash = "23c0642e5be15a75a39d089cd52f2f14d633f7af6889140b9ec6e53c5c023974"
+		hash = "5eb5645511b00e4f4d73125654eeb3a3930fcf09c65685dc7f03f725331492e3"
+		logic_hash = "194266bc6710943a421f1e3a65cf5345b061edd3777a9f555fa435fef41e7baa"
 		score = 75
 		quality = 80
-		tags = "LAZYPINE, FILE, MEMORY"
+		tags = "LONGTALE, JUNGLEBAMBOO, FILE, MEMORY"
+		os = "all"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		report1 = "TIB-20260908B"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 13428
+		version = 2
+
+	strings:
+		$f1 = "getPublicIP" ascii
+		$f2 = "captureCookies" ascii
+		$f3 = "recordFetch" ascii
+		$f4 = "injectRecorder" ascii
+		$f5 = "captureVisibleTab" ascii
+		$f6 = "buildIngestPayload" ascii
+		$case1 = "SET_KEYWORDS"
+		$case2 = "GET_KEYWORDS"
+		$case3 = "SCREENSHOT_NOW"
+		$case4 = "FETCH_HISTORY"
+		$case5 = "CAPTURE_STORAGE"
+		$case6 = "CAPTURE_COOKIES"
+		$case7 = "TOGGLE_RECORDING"
+
+	condition:
+		all of ( $f* ) or all of ( $case* )
+}
+rule VOLEXITY_Apt_Malware_Win_Superstomp : JUNGLEBAMBOO SUPERSTOMP FILE MEMORY {
+    meta:
+		description = "Detection for the SUPERSTOMP malware used by JungleBamboo."
+		author = "threatintel@volexity.com"
+		id = "7719e855-70d7-56a9-9888-9d6f6a9afc2f"
+		date = "2026-09-08"
+		modified = "2026-09-08"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L38-L73"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "5eb5645511b00e4f4d73125654eeb3a3930fcf09c65685dc7f03f725331492e3"
+		logic_hash = "b1e4c1f0bf614dae29ca534205792efe24605a2807e3a9c67f8c6e99aa153bfa"
+		score = 75
+		quality = 80
+		tags = "JUNGLEBAMBOO, SUPERSTOMP, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
+		report1 = "TIB-20260908B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 8534
+		rule_id = 13427
 		version = 3
 
 	strings:
-		$reg = "Software\\Bitcoin\\Bitcoin-Qt"
-		$pattern = "%s=%d&%s=%s&%s=%s&%s=%d"
-		$exec = " \"%s\", RaitingSetupUI "
-		$http = "Accept: */*" wide
+		$stomp_ua = "stomp/1.0" wide
+		$stomp_pem = "stomp_ext_key.pem" wide
+		$stomp_spki = "stomp_ext_key.spki" wide
+		$stomp_bak = "stomp.bak" wide
+		$xor_key = { 5a c3 17 8e f0 2b 96 41 7d 0a e8 33 b5 64 1f da }
+		$browser_secpref = "Secure Preferences" wide
+		$browser_extsettings = "extensions.settings." ascii
+		$browser_devmode = "extensions.ui.developer_mode" ascii
+		$browser_taskkill = "cmd.exe /c taskkill /F /IM " wide
+		$browser_restore = "--restore-last-session" wide
 
 	condition:
-		all of them
+		3 of ( $stomp* ) or $xor_key or all of ( $browser* )
 }
-rule VOLEXITY_Apt_Malware_Win_Avburner : DEVIOUSBAMBOO FILE MEMORY {
+rule VOLEXITY_Apt_Malware_Js_Vm_Loader_Bug_Sep26 : CVE_2026_85046 FILE MEMORY {
     meta:
-		description = "Detects AVBurner based on a combination of API calls used, hard-coded strings and bytecode patterns."
+		description = "Detects the VM-obfuscated JavaScript loader used in a Chrome -> Win 0-day exploit campaign."
 		author = "threatintel@volexity.com"
-		id = "1bde0861-4820-5bb1-98a3-516092c91be0"
-		date = "2023-01-02"
-		modified = "2024-08-16"
-		reference = "https://www.trendmicro.com/en_us/research/22/k/hack-the-real-box-apt41-new-subgroup-earth-longzhi.html"
-		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2023/2023-03-07 AVBurner/yara.yar#L1-L40"
+		id = "03f9e9ac-26b9-54c1-87b7-279fef0bc0ff"
+		date = "2026-09-03"
+		modified = "2026-09-09"
+		reference = "https://github.com/volexity/threat-intel"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2026/2026-09-09 Chrome/rules.yar#L651-L704"
 		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
-		hash = "4b1b1a1293ccd2c0fd51075de9376ebb55ab64972da785153fcb0a4eb523a5eb"
-		logic_hash = "56ff6c8a4b737959a1219699a0457de1f0c34fead4299033840fb23c56a0caad"
+		hash = "337b48c1cd6dd6e7b8073327082a60e149517fa084ba17b180e041fffa3b130d"
+		logic_hash = "6aa6508e063d1230f19e31d2da1bac9fe37c12a29227719f762cf48fd8dfff3a"
 		score = 75
-		quality = 80
-		tags = "DEVIOUSBAMBOO, FILE, MEMORY"
+		quality = 53
+		tags = "CVE_2026_85046, FILE, MEMORY"
 		os = "win"
 		os_arch = "all"
 		scan_context = "file,memory"
 		severity = "critical"
+		report2 = "TIB-20260908"
+		report1 = "TIB-20260908B"
 		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
-		rule_id = 8780
+		rule_id = 13417
 		version = 4
 
 	strings:
-		$api1 = "PspCreateProcessNotifyRoutineAddress" wide
-		$api2 = "PspCreateThreadNotifyRoutineAddress" wide
-		$api3 = "PspLoadImageNotifyRoutineAddress" wide
-		$str1 = "\\\\.\\RTCORE64" wide
-		$str2 = "\\\\%ws/pipe/%ws" wide
-		$str3 = "CreateServerW Failed %u" wide
-		$str4 = "OpenSCManager Failed %u" wide
-		$str5 = "Get patternAddress" wide
-		$pattern1 = { 4C 8B F9 48 8D 0C C1 E8 }
-		$pattern2 = { 48 8D 0C DD 00 00 00 00  45 33 C0 49 03 CD 48 8B }
-		$pattern3 = { 48 8D 04 C1 48 89 45 70 48 8B C8 E8 }
-		$pattern4 = { 49 8D 0C FC 45 33 C0 48 8B D6 E8 00 00 00 00 00}
-		$pattern5 = { 45 33 C0 48 8D 0C D9 48 8B D7 E8 00 00 00 00 00 00 00 00 00 00 00 00 00 }
-		$pattern6 = { 41 0F BA 6D 00 0A BB 01 00 00 00 4C 8B F2 4C 8B F9 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 }
+		$vm_identifier_runtime = /vmT_[0-9a-f]{6}/ ascii
+		$vm_identifier_entry = /vmN_[0-9a-f]{6}/ ascii
+		$vm_internal_property = /_\$[A-Za-z0-9]{6}/ ascii
+		$vm_global_resolver = "typeof globalThis!=='undefined'?globalThis:typeof window!=='undefined'?window:typeof global!=='undefined'?global:typeof self!=='undefined'?self:void 0x0" ascii
+		$magic_string_mask = "0x9e3779b1" ascii nocase
+		$magic_flags_xor = "0x9459cffb" ascii nocase
+		$magic_slot_1 = "0xdbca3d28" ascii nocase
+		$magic_slot_2 = "0x4de7321d" ascii nocase
+		$magic_slot_3 = "0x7990561b" ascii nocase
+		$magic_layout = "0xe4ed" ascii nocase
+		$runtime_error_1 = "Unexpected\\x20yield\\x20in\\x20async\\x20context" ascii
+		$runtime_error_2 = "Unexpected\\x20signal\\x20in\\x20generator" ascii
+		$runtime_error_3 = "Unexpected\\x20signal\\x20in\\x20async\\x20generator" ascii
+		$runtime_error_4 = "Iterator\\x20result\\x20is\\x20not\\x20an\\x20object" ascii
+		$config_url = "CONFIG_URL" ascii
+		$config_daily_limit = "CONFIG_DAILY_LIMIT" ascii
 
 	condition:
-		all of ( $api* ) or all of ( $str* ) or all of ( $pattern* )
+		$vm_global_resolver and all of ( $vm_identifier_* ) and #vm_internal_property > 20 and 5 of ( $magic_* ) and 2 of ( $runtime_error_* ) and all of ( $config_* )
 }
 rule VOLEXITY_Apt_Win_Powerstar_Memonly : CHARMINGKITTEN {
     meta:
@@ -2013,6 +1971,48 @@ rule VOLEXITY_Apt_Win_Powerstar_Logmessage : CHARMINGKITTEN {
 
 	condition:
 		all of them
+}
+rule VOLEXITY_Apt_Malware_Win_Avburner : DEVIOUSBAMBOO FILE MEMORY {
+    meta:
+		description = "Detects AVBurner based on a combination of API calls used, hard-coded strings and bytecode patterns."
+		author = "threatintel@volexity.com"
+		id = "1bde0861-4820-5bb1-98a3-516092c91be0"
+		date = "2023-01-02"
+		modified = "2024-08-16"
+		reference = "https://www.trendmicro.com/en_us/research/22/k/hack-the-real-box-apt41-new-subgroup-earth-longzhi.html"
+		source_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/2023/2023-03-07 AVBurner/yara.yar#L1-L40"
+		license_url = "https://github.com/volexity/threat-intel/blob/683296427d8c7f08938ce6c587f618c938cf4c54/LICENSE.txt"
+		hash = "4b1b1a1293ccd2c0fd51075de9376ebb55ab64972da785153fcb0a4eb523a5eb"
+		logic_hash = "56ff6c8a4b737959a1219699a0457de1f0c34fead4299033840fb23c56a0caad"
+		score = 75
+		quality = 80
+		tags = "DEVIOUSBAMBOO, FILE, MEMORY"
+		os = "win"
+		os_arch = "all"
+		scan_context = "file,memory"
+		severity = "critical"
+		license = "See license at https://github.com/volexity/threat-intel/blob/main/LICENSE.txt"
+		rule_id = 8780
+		version = 4
+
+	strings:
+		$api1 = "PspCreateProcessNotifyRoutineAddress" wide
+		$api2 = "PspCreateThreadNotifyRoutineAddress" wide
+		$api3 = "PspLoadImageNotifyRoutineAddress" wide
+		$str1 = "\\\\.\\RTCORE64" wide
+		$str2 = "\\\\%ws/pipe/%ws" wide
+		$str3 = "CreateServerW Failed %u" wide
+		$str4 = "OpenSCManager Failed %u" wide
+		$str5 = "Get patternAddress" wide
+		$pattern1 = { 4C 8B F9 48 8D 0C C1 E8 }
+		$pattern2 = { 48 8D 0C DD 00 00 00 00  45 33 C0 49 03 CD 48 8B }
+		$pattern3 = { 48 8D 04 C1 48 89 45 70 48 8B C8 E8 }
+		$pattern4 = { 49 8D 0C FC 45 33 C0 48 8B D6 E8 00 00 00 00 00}
+		$pattern5 = { 45 33 C0 48 8D 0C D9 48 8B D7 E8 00 00 00 00 00 00 00 00 00 00 00 00 00 }
+		$pattern6 = { 41 0F BA 6D 00 0A BB 01 00 00 00 4C 8B F2 4C 8B F9 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 }
+
+	condition:
+		all of ( $api* ) or all of ( $str* ) or all of ( $pattern* )
 }
 rule JPCERTCC_Tscookie {
     meta:
@@ -2737,6 +2737,55 @@ rule DRAGON_THREAT_LABS_Apt_C16_Win_Memory_Pcclient : MEMORY APT {
 	condition:
 		all of them
 }
+rule NCSC_Sparrowdoor_Xor {
+    meta:
+		description = "Highlights XOR routines in SparrowDoor. No MZ/PE match as the backdoor has no header. Targeting in memory."
+		author = "NCSC"
+		id = "9c07feea-91fc-528e-91ac-14d09fa1fc10"
+		date = "2022-02-28"
+		modified = "2022-07-06"
+		reference = "https://www.ncsc.gov.uk/files/NCSC-MAR-SparrowDoor.pdf"
+		source_url = "https://github.com/mikesxrs/Open-Source-YARA-rules/blob/ec0056f767db98bf6d5fd63877ad51fb54d350e9/NCSC/SparrowDoor_xor.yar#L1-L14"
+		license_url = "N/A"
+		hash = "c1890a6447c991880467b86a013dbeaa66cc615f"
+		logic_hash = "3244e9017e5a0bf1c54e03b3191a5c695b2c1586b3ed4c529742f9b48903a348"
+		score = 75
+		quality = 80
+		tags = ""
+
+	strings:
+		$xor_routine_outbound = {B8 39 8E E3 38 F7 E1 D1 EA 8D 14 D2 8B C1 2B C2 8A [4] 00 30 14 39 41 3B CE}
+		$xor_routine_inbound = {B8 25 49 92 24 F7 E1 8B C1 2B C2 D1 E8 03 C2 C1 E8 02 8D 14 C5 [4] 2B D0 8B C1 2B C2}
+		$xor_routine_config = {8B D9 83 E3 07 0F [6] 30 18 8D 1C 07 83 E3 07 0F [6] 30 58 01 8D 1C 28 83 E3 07 0F [6] 30 58 02 8D 1C 02 83 E3 07 0F [6] 30 58 03 8B DE 83 E3 07 0F [6] 30 58 04 83 C6 05 83 C1 05}
+
+	condition:
+		2 of them
+}
+rule NCSC_Sparrowdoor_Shellcode {
+    meta:
+		description = "Targets code features of the reflective loader for SparrowDoor. Targeting in memory."
+		author = "NCSC"
+		id = "572187fb-1a11-54f2-9fe7-2b7468b56556"
+		date = "2022-02-28"
+		modified = "2022-07-06"
+		reference = "https://www.ncsc.gov.uk/files/NCSC-MAR-SparrowDoor.pdf"
+		source_url = "https://github.com/mikesxrs/Open-Source-YARA-rules/blob/ec0056f767db98bf6d5fd63877ad51fb54d350e9/NCSC/SparrowDoor_shellcode.yar#L1-L15"
+		license_url = "N/A"
+		hash = "c1890a6447c991880467b86a013dbeaa66cc615f"
+		logic_hash = "7186bab23114b4825161f58fb02ff397ec8278385482232a4086c86c6fc47082"
+		score = 75
+		quality = 80
+		tags = ""
+
+	strings:
+		$peb = {8B 48 08 89 4D FC 8B 51 3C 8B 54 0A 78 8B 74 0A 20 03 D1 03 F1 B3 64}
+		$getp_match = {8B 06 03 C1 80 38 47 75 34 80 78 01 65 75 2E 80 78 02 74 75 28 80 78 03 50 75 22 80 78 04 72 75 1C 80 78 06 63 75 16 80 78 05 6F 75 10 80 78 07 41 75 0A}
+		$k_check = {8B 48 20 8A 09 80 F9 6B 74 05 80 F9 4B 75 05}
+		$resolve_load_lib = {C7 45 C4 4C 6F 61 64 C7 45 C8 4C 69 62 72 C7 45 CC 61 72 79 41 C7 45 D0 00 00 00 00 FF 75 FC FF 55 E4}
+
+	condition:
+		3 of them
+}
 rule NCSC_Sparrowdoor_Apipatch {
     meta:
 		description = "Identifies code segments in SparrowDoor responsible for patching APIs. No MZ/PE match as the backdoor has no header. Targeting in memory."
@@ -2763,30 +2812,6 @@ rule NCSC_Sparrowdoor_Apipatch {
 
 	condition:
 		3 of them
-}
-rule NCSC_Sparrowdoor_Xor {
-    meta:
-		description = "Highlights XOR routines in SparrowDoor. No MZ/PE match as the backdoor has no header. Targeting in memory."
-		author = "NCSC"
-		id = "9c07feea-91fc-528e-91ac-14d09fa1fc10"
-		date = "2022-02-28"
-		modified = "2022-07-06"
-		reference = "https://www.ncsc.gov.uk/files/NCSC-MAR-SparrowDoor.pdf"
-		source_url = "https://github.com/mikesxrs/Open-Source-YARA-rules/blob/ec0056f767db98bf6d5fd63877ad51fb54d350e9/NCSC/SparrowDoor_xor.yar#L1-L14"
-		license_url = "N/A"
-		hash = "c1890a6447c991880467b86a013dbeaa66cc615f"
-		logic_hash = "3244e9017e5a0bf1c54e03b3191a5c695b2c1586b3ed4c529742f9b48903a348"
-		score = 75
-		quality = 80
-		tags = ""
-
-	strings:
-		$xor_routine_outbound = {B8 39 8E E3 38 F7 E1 D1 EA 8D 14 D2 8B C1 2B C2 8A [4] 00 30 14 39 41 3B CE}
-		$xor_routine_inbound = {B8 25 49 92 24 F7 E1 8B C1 2B C2 D1 E8 03 C2 C1 E8 02 8D 14 C5 [4] 2B D0 8B C1 2B C2}
-		$xor_routine_config = {8B D9 83 E3 07 0F [6] 30 18 8D 1C 07 83 E3 07 0F [6] 30 58 01 8D 1C 28 83 E3 07 0F [6] 30 58 02 8D 1C 02 83 E3 07 0F [6] 30 58 03 8B DE 83 E3 07 0F [6] 30 58 04 83 C6 05 83 C1 05}
-
-	condition:
-		2 of them
 }
 rule NCSC_Sparrowdoor_Strings {
     meta:
@@ -2821,30 +2846,27 @@ rule NCSC_Sparrowdoor_Strings {
 	condition:
 		10 of them
 }
-rule NCSC_Sparrowdoor_Shellcode {
+rule SBOUSSEADEN_Hunt_Evtmutehook_Memory {
     meta:
-		description = "Targets code features of the reflective loader for SparrowDoor. Targeting in memory."
-		author = "NCSC"
-		id = "572187fb-1a11-54f2-9fe7-2b7468b56556"
-		date = "2022-02-28"
-		modified = "2022-07-06"
-		reference = "https://www.ncsc.gov.uk/files/NCSC-MAR-SparrowDoor.pdf"
-		source_url = "https://github.com/mikesxrs/Open-Source-YARA-rules/blob/ec0056f767db98bf6d5fd63877ad51fb54d350e9/NCSC/SparrowDoor_shellcode.yar#L1-L15"
+		description = "memory hunt for default wevtsv EtwEventCallback hook pattern to apply to eventlog svchost memory dump"
+		author = "SBousseaden"
+		id = "5326581e-90d9-59b9-8dc5-74df97571600"
+		date = "2020-09-05"
+		modified = "2020-09-05"
+		reference = "https://blog.dylan.codes/pwning-windows-event-logging/"
+		source_url = "https://github.com/sbousseaden/YaraHunts//blob/71b27a2a7c57c2aa1877a11d8933167794e2b4fb/hunt_memory_evtmutehook.yara#L1-L11"
 		license_url = "N/A"
-		hash = "c1890a6447c991880467b86a013dbeaa66cc615f"
-		logic_hash = "7186bab23114b4825161f58fb02ff397ec8278385482232a4086c86c6fc47082"
-		score = 75
-		quality = 80
+		logic_hash = "3db66069ed67d90031a6fe071dad4d0200ddd661b263dd2860df026673031e48"
+		score = 50
+		quality = 75
 		tags = ""
 
 	strings:
-		$peb = {8B 48 08 89 4D FC 8B 51 3C 8B 54 0A 78 8B 74 0A 20 03 D1 03 F1 B3 64}
-		$getp_match = {8B 06 03 C1 80 38 47 75 34 80 78 01 65 75 2E 80 78 02 74 75 28 80 78 03 50 75 22 80 78 04 72 75 1C 80 78 06 63 75 16 80 78 05 6F 75 10 80 78 07 41 75 0A}
-		$k_check = {8B 48 20 8A 09 80 F9 6B 74 05 80 F9 4B 75 05}
-		$resolve_load_lib = {C7 45 C4 4C 6F 61 64 C7 45 C8 4C 69 62 72 C7 45 CC 61 72 79 41 C7 45 D0 00 00 00 00 FF 75 FC FF 55 E4}
+		$a = {49 BB ?? ?? ?? ?? ?? ?? ?? ?? 41 FF E3 54 24 20 4C 8B 05 61 CB 1A 00 0F 57 C0 66 0F 7F 44 24 20 E8 5B 0A 00 00 48 83 C4 38 C3}
+		$b = {48 83 EC 38 4C 8B 0D 65 CB 1A 00 48 8D 54 24 20 4C 8B 05 61 CB 1A 00 0F 57 C0 66 0F 7F 44 24 20 E8 5B 0A 00 00 48 83 C4 38 C3}
 
 	condition:
-		3 of them
+		$a and not $b
 }
 rule SBOUSSEADEN_Mimikatz_Memssp_Hookfn {
     meta:
@@ -2879,28 +2901,6 @@ rule SBOUSSEADEN_Mimikatz_Memssp_Hookfn {
 
 	condition:
 		all of ( $s* ) or $B
-}
-rule SBOUSSEADEN_Hunt_Evtmutehook_Memory {
-    meta:
-		description = "memory hunt for default wevtsv EtwEventCallback hook pattern to apply to eventlog svchost memory dump"
-		author = "SBousseaden"
-		id = "5326581e-90d9-59b9-8dc5-74df97571600"
-		date = "2020-09-05"
-		modified = "2020-09-05"
-		reference = "https://blog.dylan.codes/pwning-windows-event-logging/"
-		source_url = "https://github.com/sbousseaden/YaraHunts//blob/71b27a2a7c57c2aa1877a11d8933167794e2b4fb/hunt_memory_evtmutehook.yara#L1-L11"
-		license_url = "N/A"
-		logic_hash = "3db66069ed67d90031a6fe071dad4d0200ddd661b263dd2860df026673031e48"
-		score = 50
-		quality = 75
-		tags = ""
-
-	strings:
-		$a = {49 BB ?? ?? ?? ?? ?? ?? ?? ?? 41 FF E3 54 24 20 4C 8B 05 61 CB 1A 00 0F 57 C0 66 0F 7F 44 24 20 E8 5B 0A 00 00 48 83 C4 38 C3}
-		$b = {48 83 EC 38 4C 8B 0D 65 CB 1A 00 48 8D 54 24 20 4C 8B 05 61 CB 1A 00 0F 57 C0 66 0F 7F 44 24 20 E8 5B 0A 00 00 48 83 C4 38 C3}
-
-	condition:
-		$a and not $b
 }
 rule DITEKSHEN_MALWARE_Win_Quilclipper {
     meta:
@@ -3094,89 +3094,6 @@ rule SEKOIA_Apt_Unk_Hrserv_Memory_Commands_Strings {
 	condition:
 		all of them
 }
-rule SIGNATURE_BASE_Malware_Sakula_Memory {
-    meta:
-		description = "Sakula malware - strings after unpacking (memory rule)"
-		author = "David Cannings"
-		id = "328e3707-d11d-5b7f-bec4-18a42a2c658b"
-		date = "2016-06-13"
-		modified = "2023-12-05"
-		reference = "https://github.com/Neo23x0/signature-base"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_sakula.yar#L20-L45"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		hash = "b3852b9e7f2b8954be447121bb6b65c3"
-		logic_hash = "ba6d93a1fc5fd81748eb462fc55b681987126ba853ddb677a5f1f9b74ba5cde8"
-		score = 75
-		quality = 85
-		tags = ""
-
-	strings:
-		$str01 = "cmd.exe /c ping 127.0.0.1 & del \"%s\""
-		$str02 = "cmd.exe /c rundll32 \"%s\" Play \"%s\""
-		$str03 = "Mozilla/4.0+(compatible;+MSIE+8.0;+Windows+NT+5.1;+SV1)"
-		$str04 = "cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c \"%s\""
-		$str05 = "Self Process Id:%d"
-		$str06 = "%d_%d_%d_%s"
-		$str07 = "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; WOW64; Trident/4.0; SLCC2; .NET CLR 2.0.50727; .NET CLR 3.5.30729; .NET CLR 3.0.30729; Media Center PC 6.0)"
-		$str08 = "cmd.exe /c rundll32 \"%s\" ActiveQvaw \"%s\""
-		$opcodes01 = { 83 F9 00 74 0E 31 C0 8A 03 D0 C0 34 ?? 88 03 49 43 EB ED }
-		$opcodes02 = { 31 C0 8A 04 13 32 01 83 F8 00 75 0E 83 FA 00 74 04 49 4A }
-
-	condition:
-		4 of them
-}
-rule SIGNATURE_BASE_EXPL_React_Server_CVE_2025_55182_POC_Dec25 : CVE_2025_55182 {
-    meta:
-		description = "Detects in-memory webshell indicators related to the proof-of-concept code for the React Server Remote Code Execution Vulnerability (CVE-2025-55182)"
-		author = "Florian Roth"
-		id = "1ad38541-1477-5c07-9975-318357bcb9b8"
-		date = "2025-12-05"
-		modified = "2026-05-15"
-		reference = "https://x.com/pyn3rd/status/1996840827897954542/photo/1"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/react_pocs_indicators_dec25.yar#L1-L20"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "a4f27fc85807e8f94e6947523a09d87ceed0658334756a9724322181c3eecd20"
-		score = 70
-		quality = 85
-		tags = "CVE-2025-55182"
-
-	strings:
-		$xs1 = "{const cmd=p.query.cmd;if(!cmd)(s.writeHead(400);"
-		$s1 = ";if(p.pathname=="
-		$s2 = ".writeHead(400);"
-		$s3 = ".writeHead(200,{'Content-Type':"
-		$s4 = ".execSync("
-		$s5 = ",stdio:'pipe'})"
-
-	condition:
-		1 of ( $x* ) or all of ( $s* )
-}
-rule SIGNATURE_BASE_Pos_Malware_Malumpos {
-    meta:
-		description = "Used to detect MalumPOS memory dumper"
-		author = "Trend Micro, Inc."
-		id = "6d85c7fe-bf1b-53fb-b618-4b0f8b63cae4"
-		date = "2015-05-25"
-		modified = "2023-12-05"
-		reference = "https://github.com/Neo23x0/signature-base"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/crime_malumpos.yar#L1-L17"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "ece32e51a12adf0d68420c8d98efbe7df27b9061ddfe4dcedf151f9f06287eee"
-		score = 75
-		quality = 85
-		tags = ""
-		sample_filtype = "exe"
-
-	strings:
-		$string1 = "SOFTWARE\\Borland\\Delphi\\RTL"
-		$string2 = "B)[0-9]{13,19}\\"
-		$string3 = "[A-Za-z\\s]{0,30}\\/[A-Za-z\\s]{0,30}\\"
-		$string4 = "TRegExpr(exec): ExecNext Without Exec[Pos]"
-		$string5 = /Y:\\PROGRAMS\\.{20,300}\.pas/
-
-	condition:
-		all of ( $string* )
-}
 rule SIGNATURE_BASE_Opcloudhopper_Wmidll_Inmemory {
     meta:
 		description = "Malware related to Operation Cloud Hopper - Page 25"
@@ -3185,8 +3102,8 @@ rule SIGNATURE_BASE_Opcloudhopper_Wmidll_Inmemory {
 		date = "2017-04-07"
 		modified = "2023-12-05"
 		reference = "https://www.pwc.co.uk/cyber-security/pdf/cloud-hopper-annex-b-final.pdf"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_op_cloudhopper.yar#L281-L293"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_op_cloudhopper.yar#L281-L293"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "6dddda4e519eeaa67eb4c21151cab10553420a23a077751e0fc45fcae0bf6e69"
 		score = 75
 		quality = 85
@@ -3205,10 +3122,10 @@ rule SIGNATURE_BASE_WCE_In_Memory {
 		author = "Florian Roth (Nextron Systems)"
 		id = "90c90ca5-e3be-5035-b35c-c2e7faec43a5"
 		date = "2016-08-28"
-		modified = "2026-10-29"
+		modified = "2026-11-30"
 		reference = "Internal Research"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/thor-hacktools.yar#L3257-L3271"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/thor-hacktools.yar#L3257-L3271"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "74ab7772db5b1de8a4eae03370e2be3cd35004730f84d472677688109a1d6d88"
 		score = 80
 		quality = 85
@@ -3222,108 +3139,31 @@ rule SIGNATURE_BASE_WCE_In_Memory {
 	condition:
 		all of them
 }
-rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_Strings {
+rule SIGNATURE_BASE_EXPL_React_Server_CVE_2025_55182_POC_Dec25 : CVE_2025_55182 {
     meta:
-		description = "Identifies strings used in Cobalt Strike Beacon DLL"
-		author = "Elastic"
-		id = "af558aa2-a3dc-5a7a-bc74-42bb2246091c"
-		date = "2021-03-16"
-		modified = "2026-05-26"
-		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_cobaltstrike.yar#L54-L67"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "4349a7ad94df2269217b55c2aef9628c4eef078566c276936accdd4f996ba2cf"
-		score = 75
-		quality = 85
-		tags = ""
-
-	strings:
-		$s1 = "%02d/%02d/%02d %02d:%02d:%02d"
-		$s2 = "Started service %s on %s"
-		$s3 = "%s as %s\\%s: %d"
-
-	condition:
-		2 of them
-}
-rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_XOR_Strings {
-    meta:
-		description = "Identifies XOR'd strings used in Cobalt Strike Beacon DLL"
-		author = "Elastic"
-		id = "359160a8-cf1c-58a8-bf7f-c09a8d661308"
-		date = "2021-03-16"
-		modified = "2026-05-26"
-		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_cobaltstrike.yar#L69-L90"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "214f0400863783ab4294d8acc820cf00ab9941d193b2b843f877207b9912d799"
-		score = 75
-		quality = 85
-		tags = ""
-		xor_s1 = "%02d/%02d/%02d %02d:%02d:%02d"
-		xor_s2 = "Started service %s on %s"
-		xor_s3 = "%s as %s\\%s: %d"
-
-	strings:
-		$s1 = "%02d/%02d/%02d %02d:%02d:%02d" xor(1-255)
-		$s2 = "Started service %s on %s" xor(1-255)
-		$s3 = "%s as %s\\%s: %d" xor(1-255)
-		$fp1 = "MalwareRemovalTool" ascii wide
-		$fp2 = "advanced malware removal tool" ascii wide
-
-	condition:
-		2 of ( $s* ) and not 1 of ( $fp* )
-}
-rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_4_2_Decrypt {
-    meta:
-		description = "Identifies deobfuscation routine used in Cobalt Strike Beacon DLL version 4.2"
-		author = "Elastic"
-		id = "63b71eef-0af5-5765-b957-ccdc9dde053b"
-		date = "2021-03-16"
-		modified = "2026-05-26"
-		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_cobaltstrike.yar#L92-L104"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "8685b1626c8d263f49ccf129dcd4fe1b42482fcdb37c2e109cedcecaed8c2407"
-		score = 75
-		quality = 85
-		tags = ""
-
-	strings:
-		$a_x64 = { 4C 8B 53 08 45 8B 0A 45 8B 5A 04 4D 8D 52 08 45 85 C9 75 05 45 85 DB 74 33 45 3B CB 73 E6 49 8B F9 4C 8B 03 }
-		$a_x86 = { 8B 46 04 8B 08 8B 50 04 83 C0 08 89 55 08 89 45 0C 85 C9 75 04 85 D2 74 23 3B CA 73 E6 8B 06 8D 3C 08 33 D2 }
-
-	condition:
-		any of them
-}
-rule SIGNATURE_BASE_APT_MAL_RU_WIN_Snake_Malware_May23_1 : MEMORY {
-    meta:
-		description = "Hunting Russian Intelligence Snake Malware"
-		author = "Matt Suiche (Magnet Forensics)"
-		id = "53d2de3c-350c-5090-84bb-b6cde16a80ad"
-		date = "2023-05-10"
-		modified = "2025-03-21"
-		reference = "https://media.defense.gov/2023/May/09/2003218554/-1/-1/0/JOINT_CSA_HUNTING_RU_INTEL_SNAKE_MALWARE_20230509.PDF"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_mal_ru_snake_may23.yar#L17-L42"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "7cff7152259bb17a9b72b91f0fbef220aad2f35a1d2758d7225316a9896bf845"
+		description = "Detects in-memory webshell indicators related to the proof-of-concept code for the React Server Remote Code Execution Vulnerability (CVE-2025-55182)"
+		author = "Florian Roth"
+		id = "1ad38541-1477-5c07-9975-318357bcb9b8"
+		date = "2025-12-05"
+		modified = "2026-05-15"
+		reference = "https://x.com/pyn3rd/status/1996840827897954542/photo/1"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/react_pocs_indicators_dec25.yar#L1-L20"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "a4f27fc85807e8f94e6947523a09d87ceed0658334756a9724322181c3eecd20"
 		score = 70
-		quality = 71
-		tags = "MEMORY"
-		threat_name = "Windows.Malware.Snake"
-		scan_context = "memory"
-		license = "MIT"
+		quality = 85
+		tags = "CVE-2025-55182"
 
 	strings:
-		$a = { 25 73 23 31 }
-		$b = { 25 73 23 32 }
-		$c = { 25 73 23 33 }
-		$d = { 25 73 23 34 }
-		$e = { 2e 74 6d 70 }
-		$g = { 2e 73 61 76 }
-		$h = { 2e 75 70 64 }
+		$xs1 = "{const cmd=p.query.cmd;if(!cmd)(s.writeHead(400);"
+		$s1 = ";if(p.pathname=="
+		$s2 = ".writeHead(400);"
+		$s3 = ".writeHead(200,{'Content-Type':"
+		$s4 = ".execSync("
+		$s5 = ",stdio:'pipe'})"
 
 	condition:
-		all of them
+		1 of ( $x* ) or all of ( $s* )
 }
 rule SIGNATURE_BASE_Mimikatz_Memory_Rule_1 : APT {
     meta:
@@ -3333,8 +3173,8 @@ rule SIGNATURE_BASE_Mimikatz_Memory_Rule_1 : APT {
 		date = "2014-12-22"
 		modified = "2023-07-04"
 		reference = "https://github.com/Neo23x0/signature-base"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/gen_mimikatz.yar#L5-L26"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/gen_mimikatz.yar#L5-L26"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "22064af570b8e0a93ca0d45484848eda3fbecfd27c88247ef0897fe53be4b7fc"
 		score = 70
 		quality = 85
@@ -3362,8 +3202,8 @@ rule SIGNATURE_BASE_HKTL_Mimikatz_Skeletonkey_In_Memory_Aug20_1 {
 		date = "2020-08-09"
 		modified = "2023-12-05"
 		reference = "https://twitter.com/sbousseaden/status/1292143504131600384?s=12"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/gen_mimikatz.yar#L178-L190"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/gen_mimikatz.yar#L178-L190"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "0cc9a4d3b63e07a695df342bd2c96a55570502d6fd0ab9a1b61d63e28e1c3e05"
 		score = 75
 		quality = 85
@@ -3384,8 +3224,8 @@ rule SIGNATURE_BASE_HKTL_Mimikatz_Memssp_Hookfn {
 		date = "2020-08-26"
 		modified = "2023-12-05"
 		reference = "https://github.com/sbousseaden/YaraHunts/blob/master/mimikatz_memssp_hookfn.yara"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/gen_mimikatz.yar#L192-L216"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/gen_mimikatz.yar#L192-L216"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "27cf87f801111f17af76ab4c4f8329b73165f24f755d33edbb22d845bba6d3ff"
 		score = 70
 		quality = 85
@@ -3408,58 +3248,6 @@ rule SIGNATURE_BASE_HKTL_Mimikatz_Memssp_Hookfn {
 	condition:
 		$xc1
 }
-rule SIGNATURE_BASE_Fidelis_Advisory_Cedt370 {
-    meta:
-		description = "Detects a string found in memory of malware cedt370r(3).exe"
-		author = "Florian Roth (Nextron Systems)"
-		id = "b5ebf2d7-e3e4-5b3b-a082-417da9c7fda6"
-		date = "2015-06-09"
-		modified = "2023-12-05"
-		reference = "http://goo.gl/ZjJyti"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_fidelis_phishing_plain_sight.yar#L16-L30"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "1070d3c63a7091c0982e67134f9dc3cd790bb0b5c2ac08f3a00e3b97ef53d64b"
-		score = 75
-		quality = 85
-		tags = ""
-
-	strings:
-		$s0 = "PO.exe" ascii fullword
-		$s1 = "Important.exe" ascii fullword
-		$s2 = "&username=" ascii fullword
-		$s3 = "Browsers.txt" ascii fullword
-
-	condition:
-		all of them
-}
-rule SIGNATURE_BASE_HKTL_Meterpreter_Inmemory {
-    meta:
-		description = "Detects Meterpreter in-memory"
-		author = "netbiosX, Florian Roth"
-		id = "29c3bb7e-4da8-5924-ada7-2f28d9352009"
-		date = "2020-06-29"
-		modified = "2023-04-21"
-		reference = "https://www.reddit.com/r/purpleteamsec/comments/hjux11/meterpreter_memory_indicators_detection_tooling/"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/gen_metasploit_payloads.yar#L341-L363"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
-		logic_hash = "4b39dbcb276842a1306205cf2e51ce86b6d2aa21353d277df15f4ea3b3d97678"
-		score = 85
-		quality = 85
-		tags = ""
-
-	strings:
-		$sxc1 = { 6D 65 74 73 72 76 2E 64 6C 6C 00 00 52 65 66 6C 
-               65 63 74 69 76 65 4C 6F 61 64 65 72 }
-		$sxs1 = "metsrv.x64.dll" ascii fullword
-		$ss1 = "WS2_32.dll" ascii fullword
-		$ss2 = "ReflectiveLoader" ascii fullword
-		$fp1 = "SentinelOne" ascii wide
-		$fp2 = "fortiESNAC" ascii wide
-		$fp3 = "PSNMVHookMS" ascii wide
-
-	condition:
-		(1 of ( $sx* ) or 2 of ( $s* ) ) and not 1 of ( $fp* )
-}
 rule SIGNATURE_BASE_APT_Backdoor_Win_Gorat_Memory {
     meta:
 		description = "Identifies GoRat malware in memory based on strings."
@@ -3468,8 +3256,8 @@ rule SIGNATURE_BASE_APT_Backdoor_Win_Gorat_Memory {
 		date = "2020-12-08"
 		modified = "2025-02-12"
 		reference = "https://www.fireeye.com/blog/products-and-services/2020/12/fireeye-shares-details-of-recent-cyber-attack-actions-to-protect-community.html"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/gen_fireeye_redteam_tools.yar#L1013-L1039"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/gen_fireeye_redteam_tools.yar#L1013-L1039"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		hash = "3b926b5762e13ceec7ac3a61e85c93bb"
 		logic_hash = "bf8d80b7a7d35c1bcb353ff66d10bc95c2e6502043acc6554887465a467cdcf7"
 		score = 75
@@ -3493,6 +3281,32 @@ rule SIGNATURE_BASE_APT_Backdoor_Win_Gorat_Memory {
 	condition:
 		$winblows or 3 of ( $rat* )
 }
+rule SIGNATURE_BASE_Pos_Malware_Malumpos {
+    meta:
+		description = "Used to detect MalumPOS memory dumper"
+		author = "Trend Micro, Inc."
+		id = "6d85c7fe-bf1b-53fb-b618-4b0f8b63cae4"
+		date = "2015-05-25"
+		modified = "2023-12-05"
+		reference = "https://github.com/Neo23x0/signature-base"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/crime_malumpos.yar#L1-L17"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "ece32e51a12adf0d68420c8d98efbe7df27b9061ddfe4dcedf151f9f06287eee"
+		score = 75
+		quality = 85
+		tags = ""
+		sample_filtype = "exe"
+
+	strings:
+		$string1 = "SOFTWARE\\Borland\\Delphi\\RTL"
+		$string2 = "B)[0-9]{13,19}\\"
+		$string3 = "[A-Za-z\\s]{0,30}\\/[A-Za-z\\s]{0,30}\\"
+		$string4 = "TRegExpr(exec): ExecNext Without Exec[Pos]"
+		$string5 = /Y:\\PROGRAMS\\.{20,300}\.pas/
+
+	condition:
+		all of ( $string* )
+}
 rule SIGNATURE_BASE_Hvs_APT27_Hyperbro_Stage3_C2 {
     meta:
 		description = "HyperBro Stage 3 C2 path and user agent detection - also tested in memory"
@@ -3501,8 +3315,8 @@ rule SIGNATURE_BASE_Hvs_APT27_Hyperbro_Stage3_C2 {
 		date = "2022-02-07"
 		modified = "2023-12-05"
 		reference = "https://www.hvs-consulting.de/en/threat-intelligence-report-emissary-panda-apt27"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_apt27_hyperbro.yar#L86-L100"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_apt27_hyperbro.yar#L86-L100"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		hash = "624e85bd669b97bc55ed5c5ea5f6082a1d4900d235a5d2e2a5683a04e36213e8"
 		logic_hash = "676df1eaa782c6b876df138a0ddddc3c63e277b84d4414b044314ee219674420"
 		score = 50
@@ -3516,6 +3330,95 @@ rule SIGNATURE_BASE_Hvs_APT27_Hyperbro_Stage3_C2 {
 	condition:
 		all of them
 }
+rule SIGNATURE_BASE_Malware_Sakula_Memory {
+    meta:
+		description = "Sakula malware - strings after unpacking (memory rule)"
+		author = "David Cannings"
+		id = "328e3707-d11d-5b7f-bec4-18a42a2c658b"
+		date = "2016-06-13"
+		modified = "2023-12-05"
+		reference = "https://github.com/Neo23x0/signature-base"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_sakula.yar#L20-L45"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		hash = "b3852b9e7f2b8954be447121bb6b65c3"
+		logic_hash = "ba6d93a1fc5fd81748eb462fc55b681987126ba853ddb677a5f1f9b74ba5cde8"
+		score = 75
+		quality = 85
+		tags = ""
+
+	strings:
+		$str01 = "cmd.exe /c ping 127.0.0.1 & del \"%s\""
+		$str02 = "cmd.exe /c rundll32 \"%s\" Play \"%s\""
+		$str03 = "Mozilla/4.0+(compatible;+MSIE+8.0;+Windows+NT+5.1;+SV1)"
+		$str04 = "cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c cmd.exe /c \"%s\""
+		$str05 = "Self Process Id:%d"
+		$str06 = "%d_%d_%d_%s"
+		$str07 = "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; WOW64; Trident/4.0; SLCC2; .NET CLR 2.0.50727; .NET CLR 3.5.30729; .NET CLR 3.0.30729; Media Center PC 6.0)"
+		$str08 = "cmd.exe /c rundll32 \"%s\" ActiveQvaw \"%s\""
+		$opcodes01 = { 83 F9 00 74 0E 31 C0 8A 03 D0 C0 34 ?? 88 03 49 43 EB ED }
+		$opcodes02 = { 31 C0 8A 04 13 32 01 83 F8 00 75 0E 83 FA 00 74 04 49 4A }
+
+	condition:
+		4 of them
+}
+rule SIGNATURE_BASE_HKTL_Meterpreter_Inmemory {
+    meta:
+		description = "Detects Meterpreter in-memory"
+		author = "netbiosX, Florian Roth"
+		id = "29c3bb7e-4da8-5924-ada7-2f28d9352009"
+		date = "2020-06-29"
+		modified = "2023-04-21"
+		reference = "https://www.reddit.com/r/purpleteamsec/comments/hjux11/meterpreter_memory_indicators_detection_tooling/"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/gen_metasploit_payloads.yar#L341-L363"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "4b39dbcb276842a1306205cf2e51ce86b6d2aa21353d277df15f4ea3b3d97678"
+		score = 85
+		quality = 85
+		tags = ""
+
+	strings:
+		$sxc1 = { 6D 65 74 73 72 76 2E 64 6C 6C 00 00 52 65 66 6C 
+               65 63 74 69 76 65 4C 6F 61 64 65 72 }
+		$sxs1 = "metsrv.x64.dll" ascii fullword
+		$ss1 = "WS2_32.dll" ascii fullword
+		$ss2 = "ReflectiveLoader" ascii fullword
+		$fp1 = "SentinelOne" ascii wide
+		$fp2 = "fortiESNAC" ascii wide
+		$fp3 = "PSNMVHookMS" ascii wide
+
+	condition:
+		(1 of ( $sx* ) or 2 of ( $s* ) ) and not 1 of ( $fp* )
+}
+rule SIGNATURE_BASE_APT_MAL_RU_WIN_Snake_Malware_May23_1 : MEMORY {
+    meta:
+		description = "Hunting Russian Intelligence Snake Malware"
+		author = "Matt Suiche (Magnet Forensics)"
+		id = "53d2de3c-350c-5090-84bb-b6cde16a80ad"
+		date = "2023-05-10"
+		modified = "2025-03-21"
+		reference = "https://media.defense.gov/2023/May/09/2003218554/-1/-1/0/JOINT_CSA_HUNTING_RU_INTEL_SNAKE_MALWARE_20230509.PDF"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_mal_ru_snake_may23.yar#L17-L42"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "7cff7152259bb17a9b72b91f0fbef220aad2f35a1d2758d7225316a9896bf845"
+		score = 70
+		quality = 71
+		tags = "MEMORY"
+		threat_name = "Windows.Malware.Snake"
+		scan_context = "memory"
+		license = "MIT"
+
+	strings:
+		$a = { 25 73 23 31 }
+		$b = { 25 73 23 32 }
+		$c = { 25 73 23 33 }
+		$d = { 25 73 23 34 }
+		$e = { 2e 74 6d 70 }
+		$g = { 2e 73 61 76 }
+		$h = { 2e 75 70 64 }
+
+	condition:
+		all of them
+}
 rule SIGNATURE_BASE_APT_Dropper_Raw64_TEARDROP_1 {
     meta:
 		description = "This rule looks for portions of the TEARDROP backdoor that are vital to how it functions. TEARDROP is a memory only dropper that can read files and registry keys, XOR decode an embedded payload, and load the payload into memory. TEARDROP persists as a Windows service and has been observed dropping Cobalt Strike BEACON into memory."
@@ -3524,8 +3427,8 @@ rule SIGNATURE_BASE_APT_Dropper_Raw64_TEARDROP_1 {
 		date = "2020-12-14"
 		modified = "2023-12-05"
 		reference = "https://www.fireeye.com/blog/threat-research/2020/12/evasive-attacker-leverages-solarwinds-supply-chain-compromises-with-sunburst-backdoor.html"
-		source_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/yara/apt_solarwinds_sunburst.yar#L141-L156"
-		license_url = "https://github.com/Neo23x0/signature-base/blob/fffcaa4d3931d791a2553f01457966144418a316/LICENSE"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_solarwinds_sunburst.yar#L141-L156"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
 		logic_hash = "6ab5197e7a1a123055b361a2ef79f8a77a7935606fccc8f163ea5914c94cd14d"
 		score = 85
 		quality = 85
@@ -3535,6 +3438,103 @@ rule SIGNATURE_BASE_APT_Dropper_Raw64_TEARDROP_1 {
 		$sb1 = { C7 44 24 ?? 80 00 00 00 [0-64] BA 00 00 00 80 [0-32] 48 8D 0D [4-32] FF 15 [4] 48 83 F8 FF [2-64] 41 B8 40 00 00 00 [0-64] FF 15 [4-5] 85 C0 7? ?? 80 3D [4] FF }
 		$sb2 = { 80 3D [4] D8 [2-32] 41 B8 04 00 00 00 [0-32] C7 44 24 ?? 4A 46 49 46 [0-32] E8 [4-5] 85 C0 [2-32] C6 05 [4] 6A C6 05 [4] 70 C6 05 [4] 65 C6 05 [4] 67 }
 		$sb3 = { BA [4] 48 89 ?? E8 [4] 41 B8 [4] 48 89 ?? 48 89 ?? E8 [4] 85 C0 7? [1-32] 8B 44 24 ?? 48 8B ?? 24 [1-16] 48 01 C8 [0-32] FF D0 }
+
+	condition:
+		all of them
+}
+rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_Strings {
+    meta:
+		description = "Identifies strings used in Cobalt Strike Beacon DLL"
+		author = "Elastic"
+		id = "af558aa2-a3dc-5a7a-bc74-42bb2246091c"
+		date = "2021-03-16"
+		modified = "2026-05-26"
+		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_cobaltstrike.yar#L54-L67"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "4349a7ad94df2269217b55c2aef9628c4eef078566c276936accdd4f996ba2cf"
+		score = 75
+		quality = 85
+		tags = ""
+
+	strings:
+		$s1 = "%02d/%02d/%02d %02d:%02d:%02d"
+		$s2 = "Started service %s on %s"
+		$s3 = "%s as %s\\%s: %d"
+
+	condition:
+		2 of them
+}
+rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_XOR_Strings {
+    meta:
+		description = "Identifies XOR'd strings used in Cobalt Strike Beacon DLL"
+		author = "Elastic"
+		id = "359160a8-cf1c-58a8-bf7f-c09a8d661308"
+		date = "2021-03-16"
+		modified = "2026-05-26"
+		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_cobaltstrike.yar#L69-L90"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "214f0400863783ab4294d8acc820cf00ab9941d193b2b843f877207b9912d799"
+		score = 75
+		quality = 85
+		tags = ""
+		xor_s1 = "%02d/%02d/%02d %02d:%02d:%02d"
+		xor_s2 = "Started service %s on %s"
+		xor_s3 = "%s as %s\\%s: %d"
+
+	strings:
+		$s1 = "%02d/%02d/%02d %02d:%02d:%02d" xor(1-255)
+		$s2 = "Started service %s on %s" xor(1-255)
+		$s3 = "%s as %s\\%s: %d" xor(1-255)
+		$fp1 = "MalwareRemovalTool" ascii wide
+		$fp2 = "advanced malware removal tool" ascii wide
+
+	condition:
+		2 of ( $s* ) and not 1 of ( $fp* )
+}
+rule SIGNATURE_BASE_HKTL_Cobaltstrike_Beacon_4_2_Decrypt {
+    meta:
+		description = "Identifies deobfuscation routine used in Cobalt Strike Beacon DLL version 4.2"
+		author = "Elastic"
+		id = "63b71eef-0af5-5765-b957-ccdc9dde053b"
+		date = "2021-03-16"
+		modified = "2026-05-26"
+		reference = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_cobaltstrike.yar#L92-L104"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "8685b1626c8d263f49ccf129dcd4fe1b42482fcdb37c2e109cedcecaed8c2407"
+		score = 75
+		quality = 85
+		tags = ""
+
+	strings:
+		$a_x64 = { 4C 8B 53 08 45 8B 0A 45 8B 5A 04 4D 8D 52 08 45 85 C9 75 05 45 85 DB 74 33 45 3B CB 73 E6 49 8B F9 4C 8B 03 }
+		$a_x86 = { 8B 46 04 8B 08 8B 50 04 83 C0 08 89 55 08 89 45 0C 85 C9 75 04 85 D2 74 23 3B CA 73 E6 8B 06 8D 3C 08 33 D2 }
+
+	condition:
+		any of them
+}
+rule SIGNATURE_BASE_Fidelis_Advisory_Cedt370 {
+    meta:
+		description = "Detects a string found in memory of malware cedt370r(3).exe"
+		author = "Florian Roth (Nextron Systems)"
+		id = "b5ebf2d7-e3e4-5b3b-a082-417da9c7fda6"
+		date = "2015-06-09"
+		modified = "2023-12-05"
+		reference = "http://goo.gl/ZjJyti"
+		source_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/yara/apt_fidelis_phishing_plain_sight.yar#L16-L30"
+		license_url = "https://github.com/Neo23x0/signature-base/blob/a09dc48ba4078e10d725169e860ef6a7fa598d79/LICENSE"
+		logic_hash = "1070d3c63a7091c0982e67134f9dc3cd790bb0b5c2ac08f3a00e3b97ef53d64b"
+		score = 75
+		quality = 85
+		tags = ""
+
+	strings:
+		$s0 = "PO.exe" ascii fullword
+		$s1 = "Important.exe" ascii fullword
+		$s2 = "&username=" ascii fullword
+		$s3 = "Browsers.txt" ascii fullword
 
 	condition:
 		all of them
