@@ -200,7 +200,7 @@ DR-MFT-RMM-088,COVERAGE-DR-MFT-RMM-088,MFT,File,issuser.exe,C:\Replay\issuser.ex
 DR-MFT-RMM-089,COVERAGE-DR-MFT-RMM-089,MFT,File,OOSysAgent.exe,C:\Replay\OOSysAgent.exe,True,
 DR-MFT-RMM-090,COVERAGE-DR-MFT-RMM-090,MFT,File,laplink.exe,C:\Replay\laplink.exe,True,DR-MFT-RMM-089
 DR-MFT-RMM-365,COVERAGE-DR-MFT-RMM-365,MFT,File,LavawallWin.exe,C:\Replay\LavawallWin.exe,True,
-DR-MFT-RMM-092,COVERAGE-DR-MFT-RMM-092,MFT,File,ROMFUSClient.exe,C:\Replay\ROMFUSClient.exe,True,
+DR-MFT-RMM-092,COVERAGE-DR-MFT-RMM-092,MFT,File,LMNoIpServer.exe,C:\Replay\LMNoIpServer.exe,True,
 DR-MFT-RMM-278,COVERAGE-DR-MFT-RMM-278,MFT,File,loclx.exe,C:\Replay\loclx.exe,True,
 DR-MFT-RMM-094,COVERAGE-DR-MFT-RMM-094,MFT,File,lmi_rescue.exe,C:\Replay\lmi_rescue.exe,True,
 DR-MFT-RMM-367,COVERAGE-DR-MFT-RMM-367,MFT,File,LS RMM Worker.exe,C:\Replay\LS RMM Worker.exe,True,

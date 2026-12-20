@@ -135,7 +135,7 @@ laplink_everywhere,Laplink Everywhere,Generated,DR-MFT-RMM-089,6,^OOSysAgent\.ex
 laplink_gold,Laplink Gold,Generated,DR-MFT-RMM-090,2,^laplink\.exe$|^tsircusr\.exe$,,,1
 lavawall,Lavawall,Generated,DR-MFT-RMM-365,1,^LavawallWin\.exe$,,,1
 lightrmmagent,LightRmmAgent,Excluded,DR-MFT-RMM-366,0,,,No safe Windows filename indicator,1
-litemanager,LiteManager,Generated,DR-MFT-RMM-092,4,^ROMFUSClient\.exe$|^ROMServer\.exe$|^lmnoipserver\.exe$|^romviewer\.exe$,,,2
+litemanager,Lite Manager,Generated,DR-MFT-RMM-092,4,^LMNoIpServer\.exe$|^ROMFUSClient\.exe$|^ROMServer\.exe$|^romviewer\.exe$,,,2
 localxpose,LocalXpose,Generated,DR-MFT-RMM-278,1,^loclx\.exe$,,,1
 logmein,LogMeIn,Excluded,DR-MFT-RMM-279,0,,,No safe Windows filename indicator,1
 logmein_rescue,LogMeIn rescue,Generated,DR-MFT-RMM-094,4,^lmi_rescue\.exe$|^lmi_rescue_srv\.exe$|^support-logmeinrescue.*\.exe$|^support-logmeinrescue\.exe$,,,1
@@ -271,7 +271,7 @@ servereye,ServerEye,Generated,DR-MFT-RMM-170,2,^ServiceProxyLocalSys\.exe$|^serv
 setme_pro,SetMe PRO,Generated,DR-MFT-RMM-357,2,^SetMe_Client\.exe$|^tinUnattendedModule\.exe$,,,1
 shellhub,ShellHub,Excluded,DR-MFT-RMM-327,0,,,No safe Windows filename indicator,1
 showmypc,ShowMyPC,Generated,DR-MFT-RMM-172,3,^SMPCSetup\.exe$|^showmypc.*\.exe$|^showmypc\.exe$,,,1
-simplehelp,SimpleHelp,Generated,DR-MFT-RMM-173,7,^remote access\.exe$|^simplegatewayservice\.exe$|^simplehelpcustomer\.exe$|^simpleservice\.exe$|^spsrv\.exe$|^vhost\.exe$|^windowslauncher\.exe$,,,2
+simplehelp,SimpleHelp,Generated,DR-MFT-RMM-173,7,^remote access\.exe$|^simplegatewayservice\.exe$|^simplehelpcustomer\.exe$|^simpleservice\.exe$|^spsrv\.exe$|^windowslauncher\.exe$|^vhost\.exe$,,,2
 site24x7,Site24x7,Generated,DR-MFT-RMM-174,4,^MEAgentHelper\.exe$|^MonitoringAgent\.exe$|^Site24x7PluginAgent\.exe$|^Site24x7WindowsAgentTrayIcon\.exe$,,,1
 skyfex,SkyFex,Generated,DR-MFT-RMM-171,2,^DeskRollUA\.exe$|^Deskroll\.exe$,,,1
 smartcode_web_vnc,SmartCode Web VNC,Excluded,DR-MFT-RMM-328,0,,,No safe Windows filename indicator,1
