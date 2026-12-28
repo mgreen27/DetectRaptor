@@ -25,6 +25,7 @@ Current artifacts include:
 - DetectRaptor.Windows.Detection.HijackLibsEnv
 - DetectRaptor.Windows.Detection.HijackLibsMFT
 - DetectRaptor.Windows.Detection.Powershell.ISEAutoSave
+- DetectRaptor.Windows.Detection.LolDrivers
 - DetectRaptor.Windows.Detection.LolDriversMalicious
 - DetectRaptor.Windows.Detection.LolDriversVulnerable
 - DetectRaptor.Windows.Detection.Yara.LolDrivers
@@ -58,10 +59,41 @@ Some contributing repositories:
 
 [Generate and remove lab fixtures for detection testing](detection-data-generation/README.md).
 
+## Interpreting Windows detections
+
+- **LolRMM** checks installed programs, active processes and cached DNS records
+  separately. `Event.ProcessName` is the observed process and `Name` is the
+  matched product. The query handles the older cached Controlio range.
+- **LolDrivers** compares Amcache SHA1 values with the combined malicious and
+  vulnerable lists. Use either the combined query or the category-specific
+  queries to avoid duplicate results. Shared hashes retain additional source
+  records. Refreshes reject empty categories or a drop of more than 25%
+  in distinct SHA1s per category.
+- **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
+  VQL hashing. One file may match multiple upstream records. Unsupported rule
+  formats stop generation. `CustomYara` replaces both built-in checks.
+- **Amcache** applies strict date bounds to registry key modification time.
+  A record without that timestamp is eligible only when both bounds are blank.
+- **ZoneIdentifier** reports the matching URL field and domain. The same
+  download may return a row for each of HostUrl and ReferrerUrl. HostUrl
+  must pass the configured download filter.
+- **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
+  Defender settings and PowerShell version requests by their arguments.
+  Confirm the result of a requested change independently.
+
 ## Validation
 
-Run the Eventlogs, PSReadLine, and MFT regression tests from the repository
-root:
+From the repository root, install PyYAML and requests and run the native
+regressions with a local Velociraptor executable. They use temporary files
+and synthetic Windows sources. On Linux x86-64 the script downloads a
+checksum-verified 0.77.3 binary if no executable is provided.
+
+```bash
+VELOCIRAPTOR_BIN=/path/to/velociraptor bash scripts/test_detections.sh
+```
+
+For Python-only validation, the test runner skips native cases when both
+`VELOCIRAPTOR_BIN` and the repository's `./velociraptor` are absent.
 
 ```bash
 python -m unittest discover -s tests -v

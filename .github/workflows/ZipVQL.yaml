@@ -21,11 +21,6 @@ jobs:
           pip install requests -q
           pip install pandas -q
 
-    - name: Validate detection CSVs and regressions
-      run: |
-          python scripts/replay_mft.py --check
-          python -m unittest discover -s tests -v
-
     - name: Update vql
       run: |
           mkdir -p ./vql
@@ -42,6 +37,9 @@ jobs:
           python zoneidentifier.py
           python starthunts.py
           
+    - name: Replay detections with Velociraptor
+      run: bash scripts/test_detections.sh
+
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:

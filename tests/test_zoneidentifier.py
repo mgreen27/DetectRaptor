@@ -1,0 +1,107 @@
+"""Replay Zone.Identifier matching against synthetic NTFS stream contents."""
+
+from pathlib import Path
+import re
+import sys
+import unittest
+
+import yaml
+
+from native_vql import BINARY, collect, stub
+
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT = ROOT / "vql" / "ZoneIdentifier.yaml"
+sys.path.insert(0, str(ROOT / "scripts"))
+import zoneidentifier
+
+
+def download(inode, host_url, referrer=None):
+    lines = ["[ZoneTransfer]", "ZoneId=3"]
+    if referrer:
+        lines.append("ReferrerUrl=" + referrer)
+    if host_url:
+        lines.append("HostUrl=" + host_url)
+    data = "\r\n".join(lines) + "\r\n"
+    return dict(Inode=inode, OSPath=f"fixture-{inode}", HostObject="download",
+                AdsName="Zone.Identifier", HostTimestampsSI={}, Size=len(data), AdsContent=data)
+
+
+class ZoneIdentifierTests(unittest.TestCase):
+    def test_generated_artifact_matches_source(self):
+        template = (ROOT / "templates" / "ZoneIdentifier.template").read_text()
+        table = zoneidentifier.build_lookup_table(ROOT / "csv" / "WebBrowsers.csv")
+        self.assertEqual(ARTIFACT.read_text(), template.replace("%splitme%", table))
+
+    def test_literal_names_alternatives_and_explicit_regexes(self):
+        for pattern, host in (("anydesk.com", "anydesk.com"),
+                              ("rarlab.com|win-rar.com", "win-rar.com"),
+                              (r"ghcr\.io", "ghcr.io"),
+                              ("(raw|objects).githubusercontent.com", "objects.githubusercontent.com")):
+            with self.subTest(pattern=pattern):
+                compiled = re.compile(zoneidentifier.domain_pattern(pattern))
+                self.assertRegex(host, compiled)
+                self.assertRegex("sub." + host, compiled)
+                self.assertNotRegex("not" + host, compiled)
+                self.assertNotRegex(host + ".example", compiled)
+                self.assertNotRegex(host.replace(".", "X"), compiled)
+        for pattern in (r"\.am$", r"^s\.id$", r"\d{1,3}\.\d{1,3}\.\d{1,3}"):
+            self.assertEqual(zoneidentifier.domain_pattern(pattern), pattern)
+
+
+@unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+class ZoneIdentifierReplayTests(unittest.TestCase):
+    def replay(self, downloads, **args):
+        artifact = yaml.safe_load(ARTIFACT.read_text())
+        artifact["sources"][0].pop("precondition")
+        upstream = stub("Windows.NTFS.ADSHunter",
+                        ["TargetGlob", "AdsContentRegex", "AdsNameGlob"], downloads)
+        return collect(artifact, upstream, args=args)
+
+    def test_domains_and_referrers(self):
+        rows = self.replay([
+            download(1, "https://anydesk.com/tool.exe"),
+            download(2, "https://notanydesk.com/tool.exe"),
+            download(3, "https://anydeskXcom.invalid/tool.exe"),
+            download(4, "https://anydesk.com.example/tool.exe"),
+            download(5, "https://download.example/tool.exe", "https://anydesk.com"),
+            download(6, "https://cdn.AnyDesk.com.:443/tool.EXE?source=web", "https://rclone.org/"),
+            download(7, "https://anydesk.com@download.example/tool.exe"),
+            download(8, "https://anydesk.com/readme.txt", "https://rclone.org/download.exe"),
+            download(9, None, "https://anydesk.com/tool.exe"),
+            download(10, "https://anydesk.com/download?name=tool.zip&v=1"),
+        ])
+        self.assertCountEqual(
+            [(r["Inode"], r["MatchedField"], r["MatchedDomain"]) for r in rows],
+            [(1, "HostUrl", "anydesk.com"), (5, "ReferrerUrl", "anydesk.com"),
+             (6, "HostUrl", "cdn.AnyDesk.com"), (6, "ReferrerUrl", "rclone.org"),
+             (10, "HostUrl", "anydesk.com")])
+        hit = next(r for r in rows if r["Inode"] == 5)
+        self.assertEqual(hit["AdsContent"]["HostUrl"], "https://download.example/tool.exe")
+        self.assertEqual(hit["AdsContent"]["ReferrerUrl"], "https://anydesk.com")
+
+    def test_office_and_disk_image_extensions(self):
+        extensions = ("docx", "xlsx", "xlsb", "pptx", "vhdx")
+        rows = self.replay([download(i, f"https://rclone.org/download.{ext}")
+                            for i, ext in enumerate((*extensions, "docother"))])
+        self.assertCountEqual([r["Inode"] for r in rows], range(len(extensions)))
+
+    def test_ip_rules_and_field_specific_exclusions(self):
+        rows = self.replay([
+            download(1, "https://telegr.am/tool.exe", "https://other.am/"),
+            download(2, "https://other.am/tool.exe", "https://telegr.am/"),
+            download(3, "https://telegr.am/tool.exe", "https://telegr.am/"),
+            download(4, "https://192.168.1.2/tool.exe", "https://192.0.2.1/"),
+        ])
+        self.assertCountEqual(
+            [(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
+            [(1, "ReferrerUrl", "TLD"), (2, "HostUrl", "TLD"),
+             (4, "HostUrl", "Direct Local IP address"), (4, "ReferrerUrl", "Direct IP address")])
+
+    def test_custom_regexes(self):
+        rows = self.replay([
+            download(1, "https://file.example/a.txt", "https://allowed.example/"),
+            download(2, "https://file.example/b.exe", "https://other.example/"),
+        ], HostUrlRegex=r"\.txt$", IOCs="Category,DomainRegex,AllowRegex,Comment\n"
+                r"Custom,\.example$,^allowed\.,fixture" + "\n")
+        self.assertEqual([(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
+                         [(1, "HostUrl", "Custom")])

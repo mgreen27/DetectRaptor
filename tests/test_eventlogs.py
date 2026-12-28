@@ -1,15 +1,59 @@
 import csv
 import io
+import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
+
+from native_vql import BINARY, query
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import psreadline
+
+
+# Inert command text for the rule matcher. No command is executed.
+RECOVERY = "win_vssadmin_execution"
+DEFENDER = "win_powershell_tamper_with_windows_defender"
+VERSION = "win_powershell_downgrade"
+CASES = [
+    ("security", 4688, "vssadmin.exe list shadows", None),
+    ("security", 4688, "bcdedit.exe /enum", None),
+    ("security", 4688, "bcdedit /set {default} recoveryenabled yes", None),
+    ("security", 4688, "vssadmin.exe", None),
+    ("security", 4688, "vssadmin delete shadows /all", RECOVERY),
+    ("security", 4688, r'"C:\Windows\System32\VSSADMIN.EXE" resize shadowstorage /for=C:', RECOVERY),
+    ("security", 4688, "bcdedit /set {default} recoveryenabled no", RECOVERY),
+    ("security", 4688, 'BCDEDIT.exe /set "{current}" bootstatuspolicy IgnoreAllFailures', RECOVERY),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring $false", None),
+    ("powershell", 4104, "Set-MpPreference -DisableScriptScanning:0", None),
+    ("powershell", 4104, "Set-MpPreference -DisableBlockAtFirstSeen 10", None),
+    ("powershell", 4104, "Set-MpPreference -Force; Write-Output -DisableScriptScanning 1", None),
+    ("powershell", 4104, r"Remove-MpPreference -ExclusionPath C:\Lab", None),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring $true", DEFENDER),
+    ("powershell", 4104, "Write-Output 'test'\nSet-MpPreference -DisableScriptScanning 1", DEFENDER),
+    ("powershell", 4103, 'ParameterBinding(Set-MpPreference): name="DisableRealtimeMonitoring"; value="True"', DEFENDER),
+    ("powershell", 4103, 'ParameterBinding(Set-MpPreference): name="DisableRealtimeMonitoring"; value="False"', None),
+    ("powershell", 4103, "Set-MpPreference -Force -DisableBehaviorMonitoring:$True", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableScriptScanning 1", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableBlockAtFirstSeen $true", DEFENDER),
+    ("powershell", 4104, r'Add-MpPreference -ExclusionPath "C:\Lab"', DEFENDER),
+    ("powershell", 4104, r"Set-MpPreference -ExclusionPath C:\Lab", DEFENDER),
+    ("powershell", 4104, "powershell -version 5", None),
+    ("powershell", 4103, "powershell.exe -Version 20", None),
+    ("powershell", 4104, "powershell -version 2.1", None),
+    ("powershell", 4104, "powershell -Command 'other.exe -v 2'", None),
+    ("powershell", 4104, "other.exe -Version 2.0", None),
+    ("powershell", 4104, "powershell -version 2", VERSION),
+    ("powershell", 4103, 'PowerShell.exe -NoProfile -Ver "2.0" -NoLogo', VERSION),
+    ("powershell", 4104, r'"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -v 2', VERSION),
+]
 
 
 class EventlogsDetectionTests(unittest.TestCase):
@@ -19,6 +63,49 @@ class EventlogsDetectionTests(unittest.TestCase):
                 newline="", encoding="utf-8") as handle:
             cls.rows = list(csv.DictReader(handle))
         cls.rules = {row["id"]: row for row in cls.rows}
+
+    def test_action_and_argument_matching(self):
+        for source, code, text, expected in CASES:
+            with self.subTest(text=text):
+                hits = [rule["id"] for rule in self.rows
+                        if source in rule["eventlog"].lower()
+                        and re.search(rule["eventid"], str(code))
+                        and re.search(rule["rule"], text, re.IGNORECASE)
+                        and not (rule["ignore"] and re.search(rule["ignore"], text, re.IGNORECASE))]
+                self.assertEqual(hits, [expected] if expected else [])
+
+    def test_generated_rule_tables(self):
+        for name in ("Evtx", "PSReadline", "ISEAutoSave"):
+            with self.subTest(name=name):
+                artifact = yaml.safe_load((REPO_ROOT / "vql" / (name + ".yaml")).read_text())
+                table = next(p["default"] for p in artifact["parameters"] if p["name"] == "IOCs")
+                expected = [r for r in self.rows
+                            if name == "Evtx" or "powershell" in r["eventlog"].lower()]
+                self.assertEqual(list(csv.DictReader(io.StringIO(table))), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native rule replay")
+    def test_native_action_and_argument_matching(self):
+        # Exercise both raw PowerShell input and EvtxHunter's formatted EventData.
+        with tempfile.TemporaryDirectory() as tmp:
+            cases = Path(tmp) / "cases.jsonl"
+            cases.write_text("".join(json.dumps(dict(Idx=i, Log=log, Code=str(code), Text=text))
+                                     + "\n" for i, (log, code, text, _) in enumerate(CASES)))
+            matches = query("""
+                LET rules <= SELECT * FROM parse_csv(filename=RulesPath)
+                LET samples = SELECT *,
+                    format(format='%v %v %v', args=[dict(CommandLine=Text), Null, Null]) AS Rendered
+                    FROM parse_jsonl(filename=CasesPath)
+                SELECT * FROM foreach(row=samples, query={
+                    SELECT Idx, id AS RuleID,
+                        Text =~ rule AND NOT (ignore AND Text =~ ignore) AS RawHit,
+                        Rendered =~ rule AND NOT (ignore AND Rendered =~ ignore) AS EventHit
+                    FROM rules
+                    WHERE eventlog =~ Log AND Code =~ eventid AND (RawHit OR EventHit)
+                })
+            """, RulesPath=str(REPO_ROOT / "csv" / "Eventlogs.csv"), CasesPath=str(cases))
+        self.assertCountEqual(
+            [(r["Idx"], r["RuleID"], r["RawHit"], r["EventHit"]) for r in matches],
+            [(i, expected, True, True) for i, (_, _, _, expected) in enumerate(CASES) if expected])
 
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]

@@ -1,55 +1,87 @@
-#!/usr/bin/python3
-"""
-This script builds Living Off The Land Drivers based Velociraptor artifacts
+#!/usr/bin/env python3
+"""Compile LOLDrivers' raw-file hash rules into an index for native VQL hash()."""
 
-https://www.loldrivers.io/
-
-"""
-
-from base_functions import *
-import requests
-import csv
-import json
-import gzip
 import base64
+import gzip
+import json
+from pathlib import Path
+import re
 
-#Malicious Vulnerable driver    
-# set variables
-mal_drivers = 'https://raw.githubusercontent.com/magicsword-io/LOLDrivers/refs/heads/main/detections/yara/yara-rules_mal_drivers.yar'
-vlun_drivers = 'https://raw.githubusercontent.com/magicsword-io/LOLDrivers/refs/heads/main/detections/yara/yara-rules_vuln_drivers_strict.yar'
+import requests
+import yaml
 
-template_vql = '../templates/YaraLolDrivers.template'
-output_path = '../vql/'
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "templates" / "YaraLolDrivers.template"
+OUTPUT = ROOT / "vql" / "LolDriversYara.yaml"
+SOURCE = "https://raw.githubusercontent.com/magicsword-io/LOLDrivers/refs/heads/main/detections/yara/"
+FEEDS = {
+    "malicious": "yara-rules_mal_drivers.yar",
+    "vulnerable driver": "yara-rules_vuln_drivers_strict.yar",
+}
+LENGTHS = {"SHA256": 64, "SHA1": 40, "MD5": 32}
+
+# Accept only the exact, single raw-file comparison used by the upstream
+# generator. Reject additional conditions or any unrecognised rule.
+HEADER = re.compile(r'\s*import\s+"hash"\s*(?://[^\n]*\n\s*)*')
+RULE = re.compile(
+    r'rule\s+(?P<name>LOLDrivers_\w+)\s*\{\s*meta:\s*'
+    r'source\s*=\s*"(?P<source>yaml/[\w-]+\.yaml)"\s*'
+    r'category\s*=\s*"(?P<category>[^"]+)"\s*'
+    r'digest_type\s*=\s*"raw-file-(?P<algorithm>SHA256|SHA1|MD5)"\s*'
+    r'hash\s*=\s*"(?P<digest>[0-9a-fA-F]+)"\s*condition:\s*'
+    r'hash\.(?P<function>sha256|sha1|md5)\(0,\s*filesize\)\s*==\s*"(?P=digest)"\s*\}\s*'
+)
+
+
+def parse_rules(text, category):
+    header = HEADER.match(text)
+    if not header or header.end() == len(text):
+        raise ValueError(f"Empty or unexpected {category} rules")
+    offset = header.end()
+    while offset < len(text):
+        match = RULE.match(text, offset)
+        if not match:
+            raise ValueError(f"Unsupported {category} rule at offset {offset}")
+        digest = match["digest"].lower()
+        algorithm = match["algorithm"]
+        if (match["category"] != category or match["function"] != algorithm.lower()
+                or len(digest) != LENGTHS[algorithm]):
+            raise ValueError(f"Inconsistent metadata in {match['name']}")
+        yield {
+            "Rule": match["name"],
+            "Meta": {"source": match["source"], "category": category,
+                     "digest_type": "raw-file-" + algorithm, "hash": digest},
+        }
+        offset = match.end()
+
+
+def render(feeds):
+    index = {}
+    for category in FEEDS:
+        for row in parse_rules(feeds[category], category):
+            # Different driver records can have the same digest.
+            index.setdefault(row["Meta"]["hash"], []).append(row)
+    payload = json.dumps(index, separators=(",", ":"), sort_keys=True).encode()
+    encoded = base64.b64encode(gzip.compress(payload, compresslevel=9, mtime=0)).decode()
+    template = TEMPLATE.read_text(encoding="utf-8")
+    if template.count("%digest_index%") != 1:
+        raise ValueError("Expected one LOLDrivers digest index")
+    result = template.replace("%digest_index%", encoded)
+    if yaml.safe_load(result)["name"] != "DetectRaptor.Windows.Detection.Yara.LolDrivers":
+        raise ValueError("Unexpected driver scan artifact name")
+    return result
+
+
+def main():
+    feeds = {}
+    for category, filename in FEEDS.items():
+        response = requests.get(SOURCE + filename, timeout=60)
+        response.raise_for_status()
+        feeds[category] = response.content.decode("utf-8")
+    OUTPUT.write_text(render(feeds), encoding="utf-8")
+    print(f"Wrote {OUTPUT}")
 
 
 if __name__ == "__main__":
-    print('Building LolDrivers YARA artifact')
-
-    # first download loldrivers yar and build regex csv
-    mal_yara = requests.get(mal_drivers).text
-    vuln_yara = requests.get(vlun_drivers).text
-
-    mal_yara_compressed = base64.b64encode(gzip.compress(mal_yara.encode('utf-8'))).decode('utf-8')
-    vuln_yara_compressed = base64.b64encode(gzip.compress(vuln_yara.encode('utf-8'))).decode('utf-8')
-    
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-        template = file.read()
-
-    malware_start = template.split('%malwareyara%')[0]
-    malware_end = template.split('%malwareyara%')[1]
-    vql = "{}{}{}".format(malware_start,mal_yara_compressed,malware_end)
-
-    vuln_start = vql.split('%vulnyara%')[0]
-    vuln_end = vql.split('%vulnyara%')[1]
-    vql = "{}{}{}".format(vuln_start,vuln_yara_compressed,vuln_end)
-
-    name = yaml.load(vql, Loader=yaml.BaseLoader)['name']
-    output_path = output_path +  'LolDriversYara.yaml'
-    
-    print('\tWriting to: ' + output_path)
-
-    with open(output_path, 'w') as outfile:
-      outfile.write(vql)
-
-    print('\tSHA1: ' + shasum(output_path))
+    main()

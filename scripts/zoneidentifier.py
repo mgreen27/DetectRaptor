@@ -1,32 +1,43 @@
 #!/usr/bin/python3
-"""
-This script converts a Domain IOC list to a Velociraptor 
-Zone.Identifier detection artifact.
+"""Build Zone.Identifier defaults without changing the shared browser CSV."""
 
-Simply set variables and run the script.
+import csv
+import io
+from pathlib import Path
+import re
+from textwrap import indent
 
-"""
+from base_functions import build_vql
 
-from base_functions import *
 
-# set variables
-template_vql = '../templates/ZoneIdentifier.template'
-ioc_csv = '../csv/WebBrowsers.csv'
-output_path = '../vql/'
-    
-if __name__ == "__main__":
-    print('Building Webhistory IOC artifact')
+# Accept DNS names, alternative names and simple alternative labels such as
+# (raw|objects).githubusercontent.com. Pass other expressions through as regex.
+LABEL = r'(?:[a-zA-Z0-9-]+|\([a-zA-Z0-9-]+(?:\|[a-zA-Z0-9-]+)+\))'
+HOST = rf'{LABEL}(?:\.{LABEL})+'
+HOSTS = re.compile(rf'{HOST}(?:\|{HOST})*')
 
-    # grab csv contents and split to list of lines
-    with open(ioc_csv, 'r') as file:
-      lookup_table = file.readlines()
 
-    # format lookup table txt for VQL insertion
-    lookup_table = ''.join(["        " + x for x in lookup_table])
+def domain_pattern(value):
+    """Match complete hosts and their subdomains at DNS label boundaries."""
+    hostname = value.replace(r'\.', '.')
+    if not HOSTS.fullmatch(hostname):
+        return value
+    return r'(?:^|\.)(?:' + hostname.replace('.', r'\.') + r')$'
 
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-      template = file.read()
 
-    # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+def build_lookup_table(filename):
+    output = io.StringIO()
+    with open(filename, newline='', encoding='utf-8') as source:
+        reader = csv.DictReader(source)
+        writer = csv.DictWriter(output, fieldnames=reader.fieldnames, lineterminator='\n')
+        writer.writeheader()
+        for row in reader:
+            row['DomainRegex'] = domain_pattern(row['DomainRegex'])
+            writer.writerow(row)
+    return indent(output.getvalue(), ' ' * 8)
+
+
+if __name__ == '__main__':
+    print('Building ZoneIdentifier IOC artifact')
+    template = Path('../templates/ZoneIdentifier.template').read_text(encoding='utf-8')
+    build_vql(build_lookup_table('../csv/WebBrowsers.csv'), template, '../vql/')

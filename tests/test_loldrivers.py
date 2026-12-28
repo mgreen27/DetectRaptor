@@ -1,0 +1,143 @@
+"""Regression tests for the LOLDrivers Amcache feed and generated queries."""
+
+import csv
+import io
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+import yaml
+
+from native_vql import BINARY, collect, stub
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import loldrivers
+
+
+def artifact(root, suffix=""):
+    name = "LolDrivers" + suffix
+    definition = yaml.safe_load((root / "vql" / f"{name}.yaml").read_text(encoding="utf-8"))
+    if definition["name"] != "DetectRaptor.Windows.Detection." + name:
+        raise AssertionError(f"Wrong artifact name for {name}")
+    return definition
+
+
+def embedded_rows(definition):
+    table = next(p["default"] for p in definition["parameters"] if p["name"] == "IOCs")
+    rows = list(csv.DictReader(io.StringIO(table)))
+    for row in rows:
+        row["SHA1"] = row["SHA1"].removeprefix(" ")
+    return rows
+
+
+def fixture():
+    return [
+        {"Id": "m", "Category": "malicious driver", "Tags": [],
+         "KnownVulnerableSamples": [
+             {"SHA1": "-"}, {}, {"SHA1": "x" * 40},
+             {"SHA1": "A" * 40, "ResearchEvidence": {
+                 "Product": "Fixture, Inc.", "OriginalFilename": "m.sys"}}]},
+        {"Id": "v", "Category": "vulnerable", "Tags": ["v.sys"],
+         "KnownVulnerableSamples": [{"SHA1": "b" * 40, "Product": "Legacy"}]},
+        {"Id": "shared", "Category": "vulnerable driver",
+         "KnownVulnerableSamples": [{"SHA1": "a" * 40}, {"SHA1": "1" * 40}]},
+    ]
+
+
+class LolDriversTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for directory in ("csv", "templates", "vql"):
+            (self.root / directory).mkdir()
+        shutil.copy(ROOT / "templates/LolDrivers.template", self.root / "templates")
+
+    def test_schema_changes_and_missing_samples_preserve_valid_hashes(self):
+        with redirect_stdout(io.StringIO()) as report:
+            loldrivers.build(fixture(), self.root)
+        self.assertIn("Skipped 3", report.getvalue())
+        malicious, = embedded_rows(artifact(self.root, "Malicious"))
+        self.assertEqual(malicious["Product"], "Fixture, Inc.")
+        self.assertEqual(malicious["Name"], "m.sys")
+        self.assertEqual(malicious["SHA1"], "a" * 40)
+        vulnerable = embedded_rows(artifact(self.root, "Vulnerable"))
+        self.assertIn(("v.sys", "Legacy"), [(r["Name"], r["Product"]) for r in vulnerable])
+        combined = embedded_rows(artifact(self.root))
+        self.assertEqual(len(combined), 3)
+        primary = next(row for row in combined if row["SHA1"] == "a" * 40)
+        self.assertEqual(primary["Category"], "malicious driver")
+        other, = json.loads(primary["AdditionalSources"])
+        self.assertEqual(other["Name"], "shared")
+        self.assertEqual(other["LolDriversUrl"], "https://www.loldrivers.io/drivers/shared/")
+
+    def test_failed_refresh_leaves_all_previous_outputs_intact(self):
+        def snapshot():
+            return {p: p.read_bytes() for p in self.root.glob("*/*") if p.is_file()}
+
+        with redirect_stdout(io.StringIO()):
+            loldrivers.build(fixture(), self.root)
+            previous = snapshot()
+            unknown = fixture()
+            unknown[1]["Category"] = "unexpected"
+            for bad in ([], {}, [{}], fixture()[1:], fixture()[:2], unknown):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    loldrivers.build(bad, self.root)
+                self.assertEqual(previous, snapshot())
+
+    def test_checked_in_tables_match_both_csvs_and_union(self):
+        expected = set()
+        for suffix in ("Malicious", "Vulnerable"):
+            with (ROOT / "csv" / f"drivers_{suffix.lower()}.csv").open(
+                    encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertTrue(rows)
+            self.assertEqual(len(rows), len({row["SHA1"] for row in rows}))
+            self.assertEqual(rows, embedded_rows(artifact(ROOT, suffix)))
+            for row in rows:
+                self.assertRegex(row["SHA1"], "^[0-9a-f]{40}$")
+                self.assertEqual(loldrivers.CATEGORIES[row["Category"]], suffix)
+                expected.add(row["SHA1"])
+        combined = embedded_rows(artifact(ROOT))
+        self.assertCountEqual([row["SHA1"] for row in combined], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN to replay the Amcache queries")
+    def test_native_positive_negative_and_shared_hash(self):
+        with redirect_stdout(io.StringIO()):
+            loldrivers.build(fixture(), self.root)
+        for root in (self.root, ROOT):
+            groups = {}
+            for suffix in ("Malicious", "Vulnerable"):
+                with (root / "csv" / f"drivers_{suffix.lower()}.csv").open(
+                        encoding="utf-8", newline="") as stream:
+                    groups[suffix] = {r["SHA1"] for r in csv.DictReader(stream)}
+            groups[""] = groups["Malicious"] | groups["Vulnerable"]
+            # Replay every digest plus a non-match against all three artifacts.
+            self.assertNotIn("c" * 40, groups[""])
+            rows = [
+                dict(SHA1=digest.upper() if index % 2 else digest,
+                     HivePath="test.hve", EntryKey=digest, KeyMTime=1700000000,
+                     EntryType="InventoryDriverBinary")
+                for index, digest in enumerate(sorted(groups[""] | {"c" * 40}))
+            ]
+            source = stub("Windows.Detection.Amcache", ["AMCacheGlob", "KeyPathGlob"], rows)
+            for suffix, group in groups.items():
+                with self.subTest(root=root, suffix=suffix):
+                    definition = artifact(root, suffix)
+                    definition["sources"][0].pop("precondition")
+                    hits = collect(definition, source)
+                    self.assertCountEqual(
+                        [(hit["EntryKey"], hit["SHA1"]) for hit in hits],
+                        [(digest, digest.upper()) for digest in group],
+                    )
+                    for hit in hits:
+                        self.assertEqual(hit["HivePath"], "test.hve")
+                    if root == self.root and suffix == "":
+                        shared = next(hit for hit in hits if hit["EntryKey"] == "a" * 40)
+                        self.assertEqual(shared["AdditionalSources"][0]["Name"], "shared")

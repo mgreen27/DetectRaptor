@@ -1,0 +1,2 @@
+# The Python CSV writer emits CRLF records, including for multiline descriptions.
+csv/lolrmm.csv whitespace=cr-at-eol

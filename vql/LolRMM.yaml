@@ -33,7 +33,10 @@ sources:
                 ToolName='DetectRaptorLolRMM',
                 IsExecutable='N' )
       
-      LET lolrmm_csv <= SELECT Name, Description, LolRMMLink, PathRegex, DomainRegex 
+      -- Servers may still cache a Controlio launcher pattern with an invalid range.
+      LET lolrmm_csv <= SELECT Name, Description, LolRMMLink,
+            regex_replace(source=PathRegex, re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]') AS PathRegex,
+            DomainRegex
         FROM parse_csv(filename=lolrmm[0].OSPath)
         
       LET AllNameRegex <= join(array=filter(list=lolrmm_csv.Name, regex="^[^$]"),sep='|')
@@ -41,7 +44,7 @@ sources:
                 
       LET program_hits = SELECT * FROM Artifact.Windows.Sys.Programs()
         WHERE DisplayName =~ AllNameRegex
-            OR ProcessName =~ AllPathRegex
+            OR InstallLocation =~ AllPathRegex
         
       SELECT * FROM foreach(row=program_hits, 
                 query={
@@ -89,7 +92,7 @@ sources:
                             ) as HitRegex,
                     dict(
                         Pid=Pid,
-                        ProcessName=Name,
+                        ProcessName=ProcessName,
                         Exe=Exe,
                         CommandLine=CommandLine,
                         VersionInformation=VersionInformation,

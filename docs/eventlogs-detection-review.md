@@ -1,16 +1,16 @@
 # DetectRaptor Eventlogs detection review
 
-> Scope: `/Users/matt/git/DetectRaptor/csv/Eventlogs.csv`, `DetectRaptor.Windows.Detection.Evtx`, and `DetectRaptor.Windows.Detection.Powershell.PSReadline`.
+The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Eventlogs.csv).
 
 ## Snapshot
 
-- Source CSV: `/Users/matt/git/DetectRaptor/csv/Eventlogs.csv`
 - CSV rows: **25**
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- Checked-in `vql/*.yaml` files are intentionally left unchanged; the commit workflow regenerates them.
-- CSV SHA-256: `adf5dbf0aa05ecc4837147550ac65a255cd7b31f9a22e7054e390e5e7e339f8e`
+- CSV SHA-256 `23d96b7d3bad8c5fdad6e70ff72ac11ea3243f1753865cf4f3e1c630b362da34`
+
+Regenerate all three artifacts from the scripts directory after editing the CSV.
 
 ## How matching currently works
 
@@ -31,6 +31,7 @@
 8. **Completed:** Corrected `win_proxy_hunter` from ICS technique T0884 to Enterprise technique T1090.
 9. **Completed:** Removed five broad alternatives from `win_powershell_suspicious_cmdlet` without merging the offensive-cmdlet rules.
 10. **Completed:** Rebuilt `win_powershell_memoryloader` to require a primitive plus an execution/loading sink.
+11. Recovery changes, Defender changes and PowerShell version requests now require specific arguments. Command text alone cannot establish that a change succeeded.
 
 ## Remaining structural findings
 
@@ -51,7 +52,7 @@
 | 6 | `win_sus_service` | `system.evtx` | `^(7045)$` | High | Refine | None |
 | 7 | `win_disable_defender` | `defender` | `^(5001\|5010\|5012)$` | Low | Retain/rename | None |
 | 8 | `win_sus_bitsjobs` | `bits` | `^(59\|60\|61)$` | Medium | Refine | Present |
-| 9 | `win_vssadmin_execution` | `security` | `^(4688)$` | High | Refine | None |
+| 9 | `win_vssadmin_execution` | `security` | `^(4688)$` | Completed | Implemented | None |
 | 10 | `win_ntdsutil_execution` | `security` | `^(4688)$` | Medium | Refine | None |
 | 11 | `virtual_disk_mounted` | `VHDMP` | `^(1\|2\|12\|22\|23)$` | Completed | Retired | None |
 | 12 | `win_powershell_web` | `powershell` | `^(4104)$` | Medium | Split by confidence | Present |
@@ -61,11 +62,11 @@
 | 16 | `win_powershell_memoryloader` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Completed | Implemented | Present |
 | 17 | `win_powershell_cobaltstrike_loader` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Strengthen | None |
 | 18 | `win_powershell_malicious_cmdlets` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Retain/refine | Present |
-| 19 | `win_powershell_tamper_with_windows_defender` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | High | Correct syntax/expand | None |
+| 19 | `win_powershell_tamper_with_windows_defender` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Completed | Implemented | None |
 | 20 | `win_proxy_hunter` | `{Powershell,Security,Sysmon}` | `.` | Critical | Rebuild | None |
 | 21 | `win_powershell_tcpsocket` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
 | 22 | `win_powershell_dns` | `powershell` | `^(4103\|4104)$` | High | Split behaviours | Present |
-| 23 | `win_powershell_downgrade` | `powershell` | `^(4103\|4104)$` | High | Tighten | Present |
+| 23 | `win_powershell_downgrade` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
 | 24 | `win_powershell_suspicious_cmdlet` | `powershell` | `^(4103\|4104)$` | High | Broad terms removed | Present |
 | 25 | `win_powershell_suspicious_keywords2` | `powershell` | `^(4103\|4104)$` | Critical | Split/reduce | Present |
 | 26 | `win_powershell_encoded_command` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | None |
@@ -311,33 +312,15 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 
 ### 9. `win_vssadmin_execution`
 
-- **Name:** T1490-Delete Volume Shadow Copies
-- **Source selector:** `security`
-- **Event IDs:** `^(4688)$`
-- **Review priority:** High
-- **Disposition:** Refine
+**T1490-Shadow copy or boot recovery change requested**
 
-**Current detection regex**
+Source `security` · Event IDs `^(4688)$` · Implemented
 
 ```regex
-vssadmin|bcdedit
+(?:^|[\s\\/"'=:;&|])(?:vssadmin(?:\.exe)?(?:\\?["'])?\s+(?:delete\s+shadows|resize\s+shadowstorage)|bcdedit(?:\.exe)?(?:\\?["'])?\s+[/\-]set\s+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?\s+)?(?:recoveryenabled\s+(?:no|off|0)|bootstatuspolicy\s+ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-**Current whitelist / ignore regex**
-
-```regex
-<none>
-```
-
-**Assessment:** Any `vssadmin` or `bcdedit` execution is not equivalent to deleting shadow copies. Require destructive arguments and include alternate tooling.
-
-**Proposed detection candidate**
-
-```regex
-\b(?:vssadmin(?:\.exe)?\s+(?:delete\s+shadows|resize\s+shadowstorage)|wmic(?:\.exe)?.*shadowcopy\s+delete|wbadmin(?:\.exe)?\s+delete\s+catalog|bcdedit(?:\.exe)?\s+/set\s+\{default\}\s+recoveryenabled\s+no)\b
-```
-
-**Whitelist and implementation recommendation:** Allowlist exact backup/restore workflows only after command-line review; do not suppress the executable globally.
+Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
 
 ### 10. `win_ntdsutil_execution`
 
@@ -611,33 +594,15 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 
 ### 19. `win_powershell_tamper_with_windows_defender`
 
-- **Name:** T1562.001-Win Defender Disable using Powershell
-- **Source selector:** `powershell`
-- **Event IDs:** `^(200|400|800|4100|4103|4104)$`
-- **Review priority:** High
-- **Disposition:** Correct syntax/expand
+**T1562.001-PowerShell Defender disable or path exclusion request**
 
-**Current detection regex**
+Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-Set-MpPreference -DisableRealtimeMonitoring|Set-MpPreference DisableBehaviorMonitoring|Set-MpPreference -DisableScriptScanning|Set-MpPreference -DisableBlockAtFirstSeen|MpPreference -ExclusionPath
+(?:^|[\s\\/"'=:;&|]|\\[tnr])(?:Set-MpPreference(?:[ \t]+[^\s#;|&\\]+)*[ \t]+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:[ \t]+|:[ \t]*)(?:\$?true|1)(?:$|[\s;"'&|)}]|\\["tnr])|(?:Set|Add)-MpPreference(?:[ \t]+[^\s#;|&\\]+)*[ \t]+-ExclusionPath(?:[ \t]+|:[ \t]*)[^\s;|&#])|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
-**Current whitelist / ignore regex**
-
-```regex
-<none>
-```
-
-**Assessment:** One pattern omits the parameter hyphen and the rule does not consistently require a disabling value. Exclusion changes should remain visible.
-
-**Proposed detection candidate**
-
-```regex
-\bSet-MpPreference\b.*(?:-DisableRealtimeMonitoring\s+(?:\$true|1)|-DisableBehaviorMonitoring\s+(?:\$true|1)|-DisableScriptScanning\s+(?:\$true|1)|-DisableBlockAtFirstSeen\s+(?:\$true|1)|-ExclusionPath\b)
-```
-
-**Whitelist and implementation recommendation:** No broad whitelist. Correlate approved management parent, signed script, account and policy source while retaining the event.
+A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Add and set operations on path exclusions remain visible for review. Check the policy source and account before assigning intent.
 
 ### 20. `win_proxy_hunter`
 
@@ -729,33 +694,15 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 
 ### 23. `win_powershell_downgrade`
 
-- **Name:** Powershell potential downgrade attack
-- **Source selector:** `powershell`
-- **Event IDs:** `^(4103|4104)$`
-- **Review priority:** High
-- **Disposition:** Tighten
+**PowerShell version 2 requested**
 
-**Current detection regex**
+Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
--ve*r*s*i*o*n*\s+2|powershell -version
+(?:^|[\s\\/"'=:;&|]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:[ \t]+-(?:NoProfile|NoLogo|NonInteractive|NoExit|Sta|Mta|nop))*[ \t]+-(?:v|ve|ver|vers|versi|versio|version)[ \t]+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-**Current whitelist / ignore regex**
-
-```regex
-Microsoft Azure AD Sync
-```
-
-**Assessment:** The obfuscation regex is malformed for the intended purpose and `powershell -version` matches versions other than 2.
-
-**Proposed detection candidate**
-
-```regex
-(?:powershell(?:\.exe)?\s+)?-(?:version|v)\s+2(?:\.0)?\b
-```
-
-**Whitelist and implementation recommendation:** Remove blanket Azure AD Sync suppression. If needed, whitelist an exact signed script/path and retain EngineVersion 2 telemetry as high confidence.
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 
@@ -794,7 +741,7 @@ Add-Exfiltration|Add-Persistence|Add-RegBackdoor|Add-ScrnSaveBackdoor|Check-VM|D
 **Current detection regex**
 
 ```regex
-bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|DisableRealtimeMonitoring|beacon
+bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|beacon
 ```
 
 **Current whitelist / ignore regex**
@@ -803,11 +750,13 @@ bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|i
 \\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|# Remote Desktop Management Localization File|Microsoft System Center 2025|New-remoteConnectorCertificate.ps1
 ```
 
+The targeted Defender rule handles real-time monitoring changes. The generic keyword list no longer alerts on a bare parameter name.
+
 **Assessment:** Generic words such as `injection`, `localadmin`, `hijack`, `exploit`, `beacon` and `backdoor` frequently occur in documentation, modules and security products.
 
 **Proposed detection candidate:** No direct one-line replacement.
 
-**Whitelist and implementation recommendation:** Split strong operational indicators (`comsvcs`, `lsass.exe`, `ngrok`, `DisableRealtimeMonitoring`) from weak vocabulary. Narrow Defender generated-module suppression to the `MSFT_MpPreference` class definition; never globally suppress operational `Set-MpPreference` commands.
+**Whitelist and implementation recommendation:** Split strong operational indicators (`comsvcs`, `lsass.exe`, `ngrok`) from weak vocabulary. Narrow Defender generated-module suppression to the `MSFT_MpPreference` class definition; never globally suppress operational `Set-MpPreference` commands.
 
 ### 26. `win_powershell_encoded_command`
 
@@ -901,6 +850,17 @@ The generated artifact currently embeds the following 16 rows:
 2. Split generic PowerShell keyword rules into strong operational indicators and low-confidence vocabulary.
 3. Reclassify the Hyper-V rule; the broad SysWOW64 and VHDMP/MOTW rules are retired.
 4. Replace product-name whitelists with scoped local overlays and add suppression metrics.
+
+## Regression checks
+
+Run the following commands from the repository root. Set VELOCIRAPTOR_BIN to a local executable for native replay.
+
+```sh
+(cd scripts && python evtx.py && python iseautosave.py && python psreadline.py)
+python -m unittest discover -s tests -p test_eventlogs.py -v
+```
+
+The tests compare each generated table with the CSV. Native replay uses synthetic raw text and EVTX-style formatted event fields. It checks the matched rule IDs across applicable rules. Windows log acquisition and field coverage require separate validation.
 
 ## Validation requirements
 

@@ -26,7 +26,6 @@ jobs:
           pip install PyYAML==6.0 -q
           pip install requests -q
           pip install pandas -q
-          pip install regex -q
 
     - name: Update project items and build vql
       run: |
@@ -43,6 +42,9 @@ jobs:
           python mft.py
           python amcache.py
           
+    - name: Replay detections with Velociraptor
+      run: bash scripts/test_detections.sh
+
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
