@@ -361,6 +361,11 @@ coverage.
 - Known source aliases for Quick Assist, Remote Utilities, LiteManager, and
   UltraVNC are canonicalized.
 - `csv/MFT_RMM_IDs.csv` preserves RuleIDs across upstream refreshes.
+- Reserve a second ID under `<SourceID>#wildcard` to separate filename patterns
+  containing `.*`. Controlio keeps its six exact matches at High confidence
+  under `DR-MFT-RMM-234`. Its launcher pattern uses Medium confidence under
+  `DR-MFT-RMM-398`. Both rules track changes in the feed and share the
+  original SourceID. Use RuleID to distinguish rows in the coverage report.
 - `csv/MFT_RMM_Overrides.csv` retains directory rules, artifact-specific
   Quick Assist behavior, local additions, and filename coverage absent from
   current upstream data.
@@ -369,8 +374,8 @@ coverage.
 - `csv/MFT_RMM_Coverage.csv` records every generated, excluded, or overridden
   source.
 
-Current output contains 238 generated LOLRMM rules, 33 curated overrides, and
-56 explicitly excluded upstream records.
+Current output contains 265 generated LOLRMM rules, 33 curated overrides, and
+74 exclusions, including sources without usable Windows filename indicators.
 
 ### Post-hunt DLL and Local Temp tuning
 

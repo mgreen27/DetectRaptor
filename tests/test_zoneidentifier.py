@@ -85,6 +85,27 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
                             for i, ext in enumerate((*extensions, "docother"))])
         self.assertCountEqual([r["Inode"] for r in rows], range(len(extensions)))
 
+    def test_download_routes_and_quoted_filenames(self):
+        paths = [
+            "setup.msix", "setup.MSIXBundle", "script.ps1xml",
+            "release.7z.001", "release.zip.002", "installer.exe/",
+            "installer.exe/download", "file.zip/download?mirror=1",
+            "installer.exe;session=1234", "100%done.exe", "installer.exe ",
+            'download?name="installer.exe"&v=1',
+            "download?response-content-disposition=attachment%3B%20filename%3D%22file.exe%22",
+        ]
+        negatives = ["setup.msix.txt", "installer.exe/download/readme.txt",
+                     "file.zip.001.txt", "a.7z.header", "download?name=test.exe%22.txt"]
+        rows = self.replay([download(i, "https://rclone.org/" + path)
+                            for i, path in enumerate(paths + negatives)])
+        self.assertCountEqual([r["Inode"] for r in rows], range(len(paths)))
+
+    def test_indented_stream_fields(self):
+        sample = download(1, "https://rclone.org/tool.exe", "https://anydesk.com/")
+        sample["AdsContent"] = sample["AdsContent"].replace("\r\n", "\r\n \t")
+        rows = self.replay([sample])
+        self.assertCountEqual([r["MatchedField"] for r in rows], ["HostUrl", "ReferrerUrl"])
+
     def test_ip_rules_and_field_specific_exclusions(self):
         rows = self.replay([
             download(1, "https://telegr.am/tool.exe", "https://other.am/"),
@@ -105,3 +126,7 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
                 r"Custom,\.example$,^allowed\.,fixture" + "\n")
         self.assertEqual([(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
                          [(1, "HostUrl", "Custom")])
+        rows = self.replay([download(3, "https://rclone.org/tool.exe/download"),
+                            download(4, "https://rclone.org/tool.exe")],
+                           HostUrlRegex=r"^https://rclone\.org/tool\.exe/download$")
+        self.assertEqual([r["Inode"] for r in rows], [3])

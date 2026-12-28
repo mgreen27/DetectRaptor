@@ -59,6 +59,16 @@ class LolDriversTests(unittest.TestCase):
             (self.root / directory).mkdir()
         shutil.copy(ROOT / "templates/LolDrivers.template", self.root / "templates")
 
+    def test_authentihash_is_never_used_as_raw_file_sha1(self):
+        data = fixture()
+        data[1]["KnownVulnerableSamples"].append({"Authentihash": {"SHA1": "d" * 40}})
+        with redirect_stdout(io.StringIO()):
+            loldrivers.build(data, self.root)
+        for suffix in ("", "Vulnerable"):
+            hashes = {row["SHA1"] for row in embedded_rows(artifact(self.root, suffix))}
+            self.assertNotIn("d" * 40, hashes)
+            self.assertIn("b" * 40, hashes)
+
     def test_schema_changes_and_missing_samples_preserve_valid_hashes(self):
         with redirect_stdout(io.StringIO()) as report:
             loldrivers.build(fixture(), self.root)

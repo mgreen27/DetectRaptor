@@ -72,8 +72,11 @@ Some contributing repositories:
 - **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
   VQL hashing. One file may match multiple upstream records. Unsupported rule
   formats stop generation. `CustomYara` replaces both built-in checks.
+  [Driver scan and weekly refresh](docs/loldrivers-yara.md) explains the
+  compatibility change and how to investigate a failed update.
 - **Amcache** applies strict date bounds to registry key modification time.
   A record without that timestamp is eligible only when both bounds are blank.
+  Invalid dates log an error and return no rows.
 - **ZoneIdentifier** reports the matching URL field and domain. The same
   download may return a row for each of HostUrl and ReferrerUrl. HostUrl
   must pass the configured download filter.

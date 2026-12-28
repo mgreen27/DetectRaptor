@@ -43,7 +43,8 @@ comodo_rmm,Comodo RMM,Generated,DR-MFT-RMM-232,2,^itsmagent\.exe$|^rviewer\.exe$
 connectwise,ConnectWise,Excluded,DR-MFT-RMM-233,0,,,No safe Windows filename indicator,1
 connectwise_automate__labtech_,Connectwise Automate (LabTech),Generated,DR-MFT-RMM-031,3,^ltsvc\.exe$|^ltsvcmon\.exe$|^lttray\.exe$,,,1
 connectwise_control,ConnectWise Control,Generated,DR-MFT-RMM-032,3,^connectwisechat-customer\.exe$|^connectwisecontrol\.client\.exe$|^screenconnect\.windowsclient\.exe$,,,1
-controlio,Controlio,Generated,DR-MFT-RMM-234,7,^bbl\.exe$|^weCliboardListener\.exe$|^weInstSvc\.exe$|^wec_launcher_[a-zA-Z0-9].*_\.exe$|^wemonc\.exe$|^weprtct\.exe$|^wesvc\.exe$,^libeay32\.dll$|^ssleay32\.dll$,Filtered ambiguous or non-specific filename indicators,1
+controlio,Controlio,Generated,DR-MFT-RMM-234,6,^bbl\.exe$|^weCliboardListener\.exe$|^weInstSvc\.exe$|^wemonc\.exe$|^weprtct\.exe$|^wesvc\.exe$,^libeay32\.dll$|^ssleay32\.dll$,Filtered ambiguous or non-specific filename indicators,1
+controlio,Controlio,Generated,DR-MFT-RMM-398,1,^wec_launcher_[a-zA-Z0-9].*_\.exe$,^libeay32\.dll$|^ssleay32\.dll$,Filtered ambiguous or non-specific filename indicators,1
 controlr,ControlR,Generated,DR-MFT-RMM-353,3,^ControlR\.Agent\.exe$|^ControlR\.DesktopClient\.dll$|^ControlR\.DesktopClient\.exe$,,,1
 crossloop,CrossLoop,Generated,DR-MFT-RMM-033,3,^CrossLoopConnect\.exe$|^WinVNCStub\.exe$|^crossloopservice\.exe$,,,1
 crosstec_remote_control,CrossTec Remote Control,Generated,DR-MFT-RMM-034,2,^PCIVIDEO\.EXE$|^supporttool\.exe$,,,1

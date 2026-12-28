@@ -5,7 +5,10 @@ description: |
   The generated LOLDrivers rules compare raw file digests. Native VQL
   computes them together without relying on the optional YARA hash module.
   Each matching rule retains its upstream name and metadata. A custom
-  YARA rule replaces the built-in checks.
+  YARA rule replaces the built-in checks. Each driver directory, including
+  drive roots, is scanned non-recursively. Custom YARA uses the Velociraptor
+  glob artifact, which cannot match literal braces in directory names
+  discovered via WMI.
 
 reference:
   - https://github.com/mgreen27/DetectRaptor
@@ -36,35 +39,58 @@ parameters:
 export: |
   -- WMI can return quoted names, NT namespace prefixes or SystemRoot paths.
   LET CleanDriverPath(Value) = regex_replace(
-      source=strip(string=Value, prefix='"', suffix='"'),
+      source=regex_replace(source=strip(string=Value, prefix='"', suffix='"'),
+          re='/', replace='\\'),
       re='''^(?:\\\?\?\\|\\\\\?\\)''', replace='')
   LET AbsoluteDriverPath(RawPath, WinDir) = if(
       condition=RawPath =~ '''^System32\\''', then=WinDir + '\\' + RawPath,
       else=regex_replace(source=RawPath, re='''^(?:\\SystemRoot|%SystemRoot%|%WinDir%)\\''',
           replace=WinDir + '\\'))
-  LET DriverDirs(Services, WinDir) = SELECT
-      lowcase(string=pathspec(path_type='windows', parse=AbsoluteDriverPath(
-          RawPath=CleanDriverPath(Value=PathName), WinDir=WinDir)).Dirname) + '/*' AS FolderGlob
+  LET DriverPaths(Services, WinDir) = SELECT
+      AbsoluteDriverPath(RawPath=CleanDriverPath(Value=PathName), WinDir=WinDir) AS DriverPath
     FROM Services
-    WHERE PathName AND FolderGlob =~ '''^[a-z]:\\[^*?{}]+/\*$'''
+    WHERE PathName AND DriverPath =~ '''^[a-z]:\\(?:[^\\/:*?"<>|]+\\)*[^\\/:*?"<>|]+$'''
+      AND NOT DriverPath =~ '''\\[. ]+(\\|$)'''
+  LET DriverDirs(Services, WinDir) = SELECT
+      lowcase(string=pathspec(path_type='windows', parse=DriverPath).Dirname) + '/*' AS FolderGlob
+    FROM DriverPaths(Services=Services, WinDir=WinDir)
     GROUP BY FolderGlob
 
 sources:
   - query: |
-       LET driver_dirs = SELECT FolderGlob FROM DriverDirs(
-           Services={ SELECT PathName FROM wmi(query="SELECT PathName FROM Win32_SystemDriver") },
-           WinDir=expand(path='%SystemRoot%'))
+       LET driver_dirs <= SELECT FolderGlob FROM if(
+           condition=NOT CustomTargetGlob AND (CustomYara OR ScanMalware OR ScanVulnerability), then={
+           SELECT FolderGlob FROM DriverDirs(
+               Services={ SELECT PathName FROM wmi(query="SELECT PathName FROM Win32_SystemDriver") },
+               WinDir=expand(path='%SystemRoot%'))
+       })
 
-       LET targets = CustomTargetGlob || driver_dirs.FolderGlob
+       -- Quote literal [ for the glob engine. It expands braces before matching.
+       LET patterns = SELECT regex_replace(source=FolderGlob, re='''\[''', replace='[[]') AS Pattern
+           FROM driver_dirs WHERE NOT FolderGlob =~ '[{}]'
+       LET targets = CustomTargetGlob || patterns.Pattern
        LET custom_hits = SELECT * FROM Artifact.Windows.Detection.Yara.Glob(
            PathGlob=targets, YaraRule=CustomYara, NumberOfHits=1)
 
        LET indexed <= if(condition=NOT CustomYara AND (ScanMalware OR ScanVulnerability),
            then=parse_json(data=gunzip(string=base64decode(string="%digest_index%"))))
 
+       -- Keep braces literal by passing those directories as roots. The glob
+       -- plugin's nosymlink option only applies below the supplied root.
+       LET HasLink(Dir) = SELECT * FROM range(start=1, end=len(list=Dir.Components) + 1)
+           WHERE stat(filename=Dir[:_value]).IsLink LIMIT 1
+       LET literal_dirs = SELECT pathspec(
+               Path=strip(string=FolderGlob, suffix='/*'), accessor='file') AS Folder
+           FROM driver_dirs WHERE FolderGlob =~ '[{}]' AND Folder AND NOT HasLink(Dir=Folder)
+       LET literal_files = SELECT * FROM foreach(
+           row=literal_dirs, query={
+               SELECT * FROM glob(root=Folder, globs='*', nosymlink=TRUE)
+           })
+
        LET files = SELECT OSPath, Size, Mtime, Atime, Ctime, Btime,
-               hash(path=OSPath) AS digests
-           FROM glob(globs=targets, nosymlink=TRUE)
+               hash(path=OSPath, max_size=Size) AS digests
+           FROM chain(patterns={ SELECT * FROM glob(globs=targets, nosymlink=TRUE) },
+                      literals=literal_files)
            WHERE NOT IsDir AND NOT IsLink
 
        LET digest_hits = SELECT * FROM foreach(row=files, query={

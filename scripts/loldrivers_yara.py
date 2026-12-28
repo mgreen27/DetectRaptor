@@ -3,9 +3,11 @@
 
 import base64
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import re
+import tempfile
 
 import requests
 import yaml
@@ -15,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "templates" / "YaraLolDrivers.template"
 OUTPUT = ROOT / "vql" / "LolDriversYara.yaml"
 SOURCE = "https://raw.githubusercontent.com/magicsword-io/LOLDrivers/refs/heads/main/detections/yara/"
+INVENTORY = "https://api.github.com/repos/magicsword-io/LOLDrivers/contents/detections/yara?ref=main"
 FEEDS = {
     "malicious": "yara-rules_mal_drivers.yar",
     "vulnerable driver": "yara-rules_vuln_drivers_strict.yar",
@@ -73,13 +76,34 @@ def render(feeds):
     return result
 
 
-def main():
+def download_rules():
+    # A truncated response can end cleanly after a complete rule. Check both
+    # raw files against one Git tree listing, including their actual blob IDs.
+    listing = requests.get(INVENTORY, timeout=60)
+    listing.raise_for_status()
+    files = {entry["name"]: entry for entry in listing.json() if entry["type"] == "file"}
     feeds = {}
     for category, filename in FEEDS.items():
+        if filename not in files:
+            raise ValueError(f"Missing {filename} in LOLDrivers directory")
+        entry = files[filename]
         response = requests.get(SOURCE + filename, timeout=60)
         response.raise_for_status()
-        feeds[category] = response.content.decode("utf-8")
-    OUTPUT.write_text(render(feeds), encoding="utf-8")
+        data = response.content
+        blob_id = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        if len(data) != entry["size"] or blob_id != entry["sha"]:
+            raise ValueError(f"Download differs from the listed LOLDrivers blob for {filename}")
+        feeds[category] = data.decode("utf-8")
+        print(f"{filename}: {len(data)} bytes, blob {blob_id}")
+    return feeds
+
+
+def main():
+    artifact = render(download_rules())
+    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as directory:
+        staged = Path(directory) / OUTPUT.name
+        staged.write_text(artifact, encoding="utf-8")
+        staged.replace(OUTPUT)
     print(f"Wrote {OUTPUT}")
 
 

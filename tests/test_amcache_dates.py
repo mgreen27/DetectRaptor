@@ -10,10 +10,13 @@ from native_vql import BINARY, collect
 
 
 ROOT = Path(__file__).resolve().parents[1]
+UNSET = "0001-01-01T00:00:00Z"
+EPOCH = "1970-01-01T00:00:00Z"
 START = "2025-01-02T00:00:00Z"
 STOP = "2025-01-04T00:00:00Z"
-TIMES = ["2025-01-01T00:00:00Z", START, "2025-01-03T00:00:00Z", STOP,
-         "2025-01-05T00:00:00Z", None]
+MODERN = ["2025-01-01T00:00:00Z", START, "2025-01-03T00:00:00Z", STOP,
+          "2025-01-05T00:00:00Z"]
+TIMES = [None, UNSET, EPOCH, *MODERN]
 
 
 class AmcacheDateTests(unittest.TestCase):
@@ -33,7 +36,7 @@ class AmcacheDateTests(unittest.TestCase):
             "name": "Windows.Detection.Amcache",
             "parameters": [{"name": "KeyPathGlob"}, {"name": "NameRegex"}],
             "sources": [{"query": rf"""
-                SELECT if(condition=Stamp, then=timestamp(string=Stamp)) AS KeyMTime,
+                SELECT if(condition=Stamp != NULL, then=timestamp(string=Stamp)) AS KeyMTime,
                        'AnyDesk.exe' AS EntryName, 'AnyDesk.exe' AS OriginalFileName,
                        '''C:\Program Files (x86)\AnyDesk\AnyDesk.exe''' AS EntryPath,
                        'fixture' AS Publisher, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' AS SHA1
@@ -43,11 +46,18 @@ class AmcacheDateTests(unittest.TestCase):
         }
         for args, expected in (
             ({}, TIMES),
-            ({"DateAfter": START}, TIMES[2:5]),
-            ({"DateBefore": STOP}, TIMES[:3]),
-            ({"DateAfter": START, "DateBefore": STOP}, [TIMES[2]]),
+            ({"DateAfter": "", "DateBefore": ""}, TIMES),
+            ({"DateAfter": START}, MODERN[2:]),
+            ({"DateBefore": STOP}, [EPOCH, *MODERN[:3]]),
+            ({"DateAfter": START, "DateBefore": STOP}, [MODERN[2]]),
             ({"DateAfter": STOP, "DateBefore": START}, []),
+            ({"DateAfter": EPOCH}, MODERN),
+            ({"DateBefore": EPOCH}, []),
         ):
             with self.subTest(**args):
                 rows = collect(artifact, stub, args=args)
                 self.assertCountEqual([row["KeyMTime"] for row in rows], expected)
+        for args in ({"DateAfter": "bad-date"}, {"DateAfter": START, "DateBefore": "bad-date"}):
+            with self.subTest(**args):
+                with self.assertRaisesRegex(AssertionError, "Invalid Amcache DateAfter or DateBefore"):
+                    collect(artifact, stub, args=args)

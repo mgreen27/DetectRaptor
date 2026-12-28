@@ -47,7 +47,7 @@ sources:
       
       SELECT * FROM foreach(row=IOCcsv,query={
             SELECT EventTime,Computer,
-                dict(Name=name,EventId=eventid,Regex=rule,Ignore=ignore) as Detection,
+                dict(Name=name,EventId=eventid,Regex=rule,Ignore=ignore,ID=id) as Detection,
                 Channel,EventID,UserSID,Username,EventData,Message,OSPath
             FROM Artifact.Windows.EventLogs.EvtxHunter(
                   EvtxGlob='C:\\Windows\\System32\\Winevt\\Logs\\*' + eventlog + '*',

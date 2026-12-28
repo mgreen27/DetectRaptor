@@ -128,6 +128,7 @@ DR-MFT-RMM-232,COVERAGE-DR-MFT-RMM-232,MFT,File,itsmagent.exe,C:\Replay\itsmagen
 DR-MFT-RMM-031,COVERAGE-DR-MFT-RMM-031,MFT,File,ltsvc.exe,C:\Replay\ltsvc.exe,True,DR-MFT-RMM-274|DR-MFT-RMM-275
 DR-MFT-RMM-032,COVERAGE-DR-MFT-RMM-032,MFT,File,connectwisechat-customer.exe,C:\Replay\connectwisechat-customer.exe,True,DR-MFT-RMM-165
 DR-MFT-RMM-234,COVERAGE-DR-MFT-RMM-234,MFT,File,bbl.exe,C:\Replay\bbl.exe,True,
+DR-MFT-RMM-398,COVERAGE-DR-MFT-RMM-398,MFT,File,wec_launcher_a_.exe,C:\Replay\wec_launcher_a_.exe,True,
 DR-MFT-RMM-353,COVERAGE-DR-MFT-RMM-353,MFT,File,ControlR.Agent.exe,C:\Replay\ControlR.Agent.exe,True,
 DR-MFT-RMM-033,COVERAGE-DR-MFT-RMM-033,MFT,File,CrossLoopConnect.exe,C:\Replay\CrossLoopConnect.exe,True,
 DR-MFT-RMM-034,COVERAGE-DR-MFT-RMM-034,MFT,File,PCIVIDEO.EXE,C:\Replay\PCIVIDEO.EXE,True,

@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `23d96b7d3bad8c5fdad6e70ff72ac11ea3243f1753865cf4f3e1c630b362da34`
+- CSV SHA-256 `ea520fded4802a920aa03cf0c1a2be872432d32dc2bf9df73d457f89eef45f6d`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -18,6 +18,22 @@ Regenerate all three artifacts from the scripts directory after editing the CSV.
 - PSReadLine ignores `eventid`; it searches command-history lines with the same PowerShell rule and applies `ignore` against the complete command line.
 - The `ignore` field is a suppression regex, not a contextual exception object. A broad match can hide malicious content anywhere in the event or command line.
 - EVTX and PSReadLine currently share rules even though event XML/script-block content and interactive command history have different noise characteristics.
+
+## Filter migration
+
+Use `Detection.ID` in EVTX or ISEAutoSave and `RuleID` in PSReadLine for stable filters.
+The EVTX `Detection` object keeps `Name`, `EventId`, `Regex` and `Ignore`.
+Replace exact name filters for the three updated labels.
+
+| Rule ID | Previous label | Current label |
+|---|---|---|
+| `win_vssadmin_execution` | T1490-Delete Volume Shadow Copies | T1490-Shadow copy or boot recovery change requested |
+| `win_powershell_tamper_with_windows_defender` | T1562.001-Win Defender Disable using Powershell | T1562.001-PowerShell Defender disable or path exclusion request |
+| `win_powershell_downgrade` | Powershell potential downgrade attack | PowerShell version 2 requested |
+
+The regression fixtures exercise quoted recovery settings, affirmative Defender values in
+parentheses and explicit version requests after host options. They test raw input and
+escaped event fields against the generated artifacts. They do not execute commands.
 
 ## Implementation status
 
@@ -317,7 +333,7 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 Source `security` · Event IDs `^(4688)$` · Implemented
 
 ```regex
-(?:^|[\s\\/"'=:;&|])(?:vssadmin(?:\.exe)?(?:\\?["'])?\s+(?:delete\s+shadows|resize\s+shadowstorage)|bcdedit(?:\.exe)?(?:\\?["'])?\s+[/\-]set\s+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?\s+)?(?:recoveryenabled\s+(?:no|off|0)|bootstatuspolicy\s+ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[\s\\/"'=:;&|])(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:delete(?:\s|\\t)+shadows|resize(?:\s|\\t)+shadowstorage)|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+[/\-]set(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:recoveryenabled(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|bootstatuspolicy(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
 Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
@@ -599,7 +615,7 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-(?:^|[\s\\/"'=:;&|]|\\[tnr])(?:Set-MpPreference(?:[ \t]+[^\s#;|&\\]+)*[ \t]+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:[ \t]+|:[ \t]*)(?:\$?true|1)(?:$|[\s;"'&|)}]|\\["tnr])|(?:Set|Add)-MpPreference(?:[ \t]+[^\s#;|&\\]+)*[ \t]+-ExclusionPath(?:[ \t]+|:[ \t]*)[^\s;|&#])|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
+(?:^|[\s\\/"'=:;&|{]|\\[tnr])(?:Set-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\$?true|1|\((?:\[bool\])?(?:\$?true|1)\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:Set|Add)-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)[^\s;|&#])|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
 A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Add and set operations on path exclusions remain visible for review. Check the policy source and account before assigning intent.
@@ -699,10 +715,10 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
-(?:^|[\s\\/"'=:;&|]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:[ \t]+-(?:NoProfile|NoLogo|NonInteractive|NoExit|Sta|Mta|nop))*[ \t]+-(?:v|ve|ver|vers|versi|versio|version)[ \t]+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoProfile|NoLogo|NonInteractive|NoExit|Sta|Mta|nop|(?:ExecutionPolicy|EP|WindowStyle|W|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 

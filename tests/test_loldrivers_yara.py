@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 import yaml
 
@@ -50,6 +51,43 @@ def unpack(artifact):
 
 
 class DriverScanTests(unittest.TestCase):
+    def test_refresh_checks_both_git_blobs_before_replacing_artifact(self):
+        feeds = controls()
+        bodies = {drivers.SOURCE + name: feeds[key].encode()
+                  for key, name in drivers.FEEDS.items()}
+        listing = []
+        for url, body in bodies.items():
+            listing.append(dict(name=url.rsplit("/", 1)[1], type="file", size=len(body),
+                                sha=hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()))
+
+        def download(url, timeout):
+            if url == drivers.INVENTORY:
+                response = Mock()
+                response.json.return_value = listing
+                return response
+            return Mock(content=bodies[url])
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                drivers, "OUTPUT", Path(directory) / "test.yaml"), patch.object(
+                drivers.requests, "get", side_effect=download):
+            drivers.main()
+            expected = drivers.render(feeds)
+            self.assertEqual(drivers.OUTPUT.read_text(), expected)
+            for url, full in list(bodies.items()):
+                # Both invalid downloads would still parse as valid YARA.
+                for altered in (full.split(b"}", 1)[0] + b"}\n",
+                                full[:-1] + b" "):
+                    bodies[url] = altered
+                    with self.subTest(url=url, size=len(altered)), self.assertRaisesRegex(
+                            ValueError, "differs from the listed"):
+                        drivers.main()
+                    self.assertEqual(drivers.OUTPUT.read_text(), expected)
+                bodies[url] = full
+            listing.pop()
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                drivers.main()
+            self.assertEqual(drivers.OUTPUT.read_text(), expected)
+
     def test_reject_unsupported_rules_instead_of_weakening_them(self):
         valid = controls()["malicious"]
         for invalid in ("", 'import "hash"', valid + "rule x { condition: true }",
@@ -78,6 +116,36 @@ class DriverScanTests(unittest.TestCase):
                 self.assertEqual(len(digest), drivers.LENGTHS[algorithm])
                 self.assertTrue(row["Rule"].startswith("LOLDrivers_"))
         self.assertEqual(categories, set(drivers.FEEDS))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_every_shipped_digest_and_attribution(self):
+        # Replay all real digests without needing a corpus of driver binaries.
+        # Only replace file acquisition. The fixture below exercises real hashing.
+        text = drivers.OUTPUT.read_text(encoding="utf-8")
+        _, index = unpack(text)
+        artifact = yaml.safe_load(text)
+        source = artifact["sources"][0]
+        query_text = source["query"]
+        start = query_text.index("LET files =")
+        end = query_text.index("LET digest_hits =")
+        source["query"] = (query_text[:start] +
+                           "LET files = SELECT * FROM parse_jsonl(filename=CustomTargetGlob)\n" +
+                           query_text[end:])
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "fixture.jsonl"
+            with fixture.open("w", encoding="utf-8") as stream:
+                for digest in index:
+                    digests = {name: digest if len(digest) == length else "0" * length
+                               for name, length in drivers.LENGTHS.items()}
+                    print(json.dumps(dict(OSPath=str(fixture), Size=0, Mtime=0, Atime=0,
+                                          Ctime=0, Btime=0, digests=digests)), file=stream)
+            hits = collect(artifact, args={"CustomTargetGlob": fixture})
+
+        def identity(row):
+            return row["Rule"], json.dumps(row["Meta"], sort_keys=True)
+
+        self.assertCountEqual([identity(row) for row in hits],
+                              [identity(row) for entries in index.values() for row in entries])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_driver_directories_from_wmi_paths(self):

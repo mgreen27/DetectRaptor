@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from native_vql import BINARY, query
+from native_vql import BINARY, collect, query, stub
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +53,36 @@ CASES = [
     ("powershell", 4104, "powershell -version 2", VERSION),
     ("powershell", 4103, 'PowerShell.exe -NoProfile -Ver "2.0" -NoLogo', VERSION),
     ("powershell", 4104, r'"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -v 2', VERSION),
+    # Explicit requests seen in alternate event representations.
+    ("powershell", 4104, "powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0", VERSION),
+    ("powershell", 4104, "powershell.exe -WindowStyle Normal -Version 2.0", VERSION),
+    ("powershell", 4104, "powershell.exe -InputFormat Text -Version 2.0", VERSION),
+    ("powershell", 4104, "powershell.exe -OutputFormat Text -Version 2.0", VERSION),
+    ("powershell", 4104, "powershell.exe -EP RemoteSigned -Version 2.0", VERSION),
+    ("powershell", 4104, "powershell.exe -W Normal -Version 2.0", VERSION),
+    ("powershell", 4104, 'powershell.exe -ExecutionPolicy "RemoteSigned" -Version 2.0', VERSION),
+    ("powershell", 4104, "powershell.exe -OutputFormat Text -File test.ps1 -Version 2.0", None),
+    ("powershell", 4104, 'powershell.exe -EP RemoteSigned -Command "other.exe -Version 2.0"', None),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring ($True)", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring ([bool]1)", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring\t$true", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring $true\t-Force", DEFENDER),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring $true\n", DEFENDER),
+    ("powershell", 4103, 'CommandInvocation(Set-MpPreference)\r\n'
+                         'ParameterBinding(Set-MpPreference): name="DisableRealtimeMonitoring"; value="True"', DEFENDER),
+    ("powershell", 4104, "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $true}", DEFENDER),
+    ("powershell", 4104, "if ($result) {powershell.exe -Version 2.0}", VERSION),
+    ("security", 4688, 'bcdedit.exe /set "{default}" recoveryenabled "No"', RECOVERY),
+    ("security", 4688, 'bcdedit.exe /set "{default}" recoveryenabled No', RECOVERY),
+    ("security", 4688, 'bcdedit.exe /set {current} bootstatuspolicy "IgnoreAllFailures"', RECOVERY),
+    ("security", 4688, "vssadmin.exe\tdelete shadows /all", RECOVERY),
+    ("security", 4688, "vssadmin.exe\tlist shadows", None),
+    ("security", 4688, 'bcdedit.exe /set "{default}" recoveryenabled "Yes"', None),
+    ("powershell", 4104, "powershell.exe -ExecutionPolicy RemoteSigned -Version 5.1", None),
+    ("powershell", 4104, "powershell.exe -WindowStyle Normal -Command 'other.exe -Version 2'", None),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring ($false)", None),
+    ("powershell", 4104, "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", None),
+    ("powershell", 4104, "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $false}", None),
 ]
 
 
@@ -106,6 +136,63 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assertCountEqual(
             [(r["Idx"], r["RuleID"], r["RawHit"], r["EventHit"]) for r in matches],
             [(i, expected, True, True) for i, (_, _, _, expected) in enumerate(CASES) if expected])
+
+    def shipped(self, name):
+        artifact = yaml.safe_load((REPO_ROOT / "vql" / (name + ".yaml")).read_text())
+        artifact["sources"][0].pop("precondition")
+        return artifact
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shipped_evtx_detection_identity(self):
+        # Supply synthetic Windows rows. Match against EvtxHunter's formatted fields.
+        events = [
+            dict(Log=log, EventID=code, EventTime=1, Computer="fixture", Channel=log,
+                 EventData={"CommandLine" if code == 4688 else "ScriptBlockText": text},
+                 Message=None, Username="fixture", UserSID="fixture", OSPath=str(i))
+            for i, (log, code, text, _) in enumerate(CASES)
+        ]
+        source = stub("Windows.EventLogs.EvtxHunter",
+                      ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
+                       "DateBefore", "DateAfter", "VSSAnalysisAge"], events)
+        source["sources"][0]["query"] += """
+            WHERE EvtxGlob =~ Log AND str(str=EventID) =~ IdRegex
+                AND format(format='%v %v %v', args=[EventData, Null, Message]) =~ IocRegex
+                AND NOT (WhitelistRegex AND
+                    format(format='%v %v %v', args=[EventData, Null, Message]) =~ WhitelistRegex)
+        """
+        rows = collect(self.shipped("Evtx"), source)
+        self.assertCountEqual(
+            [(int(r["OSPath"]), r["Detection"]["ID"]) for r in rows],
+            [(i, expected) for i, (_, _, _, expected) in enumerate(CASES) if expected])
+        for row in rows:
+            detection = row["Detection"]
+            rule = self.rules[detection["ID"]]
+            self.assertEqual(detection["Name"], rule["name"])
+            self.assertEqual(detection["Regex"], rule["rule"])
+            self.assertIn("EventId", detection)
+            self.assertIn("Ignore", detection)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shipped_powershell_history_and_autosave(self):
+        lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(CASES)
+                 if log == "powershell"]
+        expected_hits = [(i, expected) for i, _, expected in lines if expected]
+        stat = dict(OSPath="fixture", Size=123, Mtime=1, Ctime=2, Btime=3)
+        source = stub("Windows.System.Powershell.PSReadline", ["SearchStrings"], [
+            dict(LineNum=i, Line=text, Username="fixture", Stat=stat) for i, text, _ in lines
+        ])
+        source["sources"][0]["query"] += " WHERE Line =~ SearchStrings"
+        history = collect(self.shipped("PSReadline"), source)
+        self.assertCountEqual([(r["LineNum"], r["RuleID"]) for r in history], expected_hits)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for i, text, _ in lines:
+                (root / f"{i}.txt").write_text(text, encoding="utf-8")
+            autosave = collect(self.shipped("ISEAutoSave"), args={"AutoSaveFiles": root / "*.txt"})
+        self.assertCountEqual(
+            [(int(Path(r["FileInfo"]["OSPath"]).stem), r["Detection"]["ID"]) for r in autosave],
+            expected_hits)
 
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]
