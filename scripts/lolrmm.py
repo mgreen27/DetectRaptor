@@ -6,9 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-import requests
-
-from base_functions import sha256sum
+from base_functions import download_feed, sha256sum
 
 
 URL = "https://lolrmm.io/api/rmm_tools.json"
@@ -102,7 +100,5 @@ def build_csv(data, output=OUTPUT):
 
 if __name__ == "__main__":
     print("Building LolRMM CSV")
-    response = requests.get(URL, timeout=60)
-    response.raise_for_status()
-    build_csv(response.json())
+    build_csv(download_feed(URL).json())
     print(f"{OUTPUT} SHA256: {sha256sum(OUTPUT)}")

@@ -10,6 +10,17 @@ import os
 import yaml
 import hashlib
 
+
+def download_feed(url, timeout=60):
+    """Feed generators require a complete response, including on HTTP success."""
+    import requests
+    response = requests.get(url, timeout=timeout)
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise ValueError(f"Incomplete feed response (HTTP {response.status_code})")
+    return response
+
+
 def build_vql2(lookup_table,template,output_path):
 
     vql = (template % dict(

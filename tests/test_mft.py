@@ -30,6 +30,18 @@ class MFTDetectionTests(unittest.TestCase):
     def test_mft_csv_is_valid(self):
         self.assertEqual([], validate_mft.validate_mft_csv(self.csv_path))
 
+    def test_mft_and_amcache_embed_the_current_tables(self):
+        def indented(path):
+            return "".join("        " + line for line in path.read_text(encoding="utf-8").splitlines(True))
+
+        rules = indented(self.csv_path)
+        policies = indented(REPO_ROOT / "csv/MFT_Whitelist.csv")
+        for name in ("MFT", "Amcache"):
+            with self.subTest(artifact=name):
+                source = (REPO_ROOT / f"templates/{name}.template").read_text(encoding="utf-8")
+                expected = source.replace("%whitelist%", policies).replace("%splitme%", rules)
+                self.assertEqual((REPO_ROOT / f"vql/{name}.yaml").read_text(encoding="utf-8"), expected)
+
     def test_mft_whitelist_is_valid(self):
         self.assertEqual(
             [],

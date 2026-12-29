@@ -26,22 +26,22 @@ jobs:
           pip install requests -q
           pip install plyara==2.2.8 -q
 
-    - name: Update yara rules and buildvql
-      run: |
-          mkdir -p ./vql
-          cd ./scripts
-          python get_memory_yara.py
-          python yaraprocess.py
+    - name: Refresh and verify process rules
+      id: refresh
+      run: bash scripts/test_detections.sh --refresh-weekly process
           
     - name: Git Auto Commit
+      if: steps.refresh.outputs.refreshed == 'true'
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
-        file_pattern: vql/*.yaml yara/*.yar
+        file_pattern: vql/YaraProcessWin.yaml vql/YaraProcessLinux.yaml vql/YaraProcessMacos.yaml yara/full_windows_process.yar yara/full_linux_process.yar yara/full_macos_process.yar
         
     - name: Zip Folder
+      if: steps.refresh.outputs.refreshed == 'true'
       run: zip -r DetectRaptorVQL.zip vql/*.yaml
     - uses: ncipollo/release-action@v1
+      if: steps.refresh.outputs.refreshed == 'true'
       with:
         artifacts: DetectRaptorVQL.zip
         tag: DetectRaptor

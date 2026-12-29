@@ -1,0 +1,227 @@
+"""Isolation, rollback and publication checks for the weekly feed runner."""
+
+import contextlib
+import gzip
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+from native_vql import BINARY, ROOT
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import weekly_feeds as weekly
+
+
+OLD = b"Indicator\nold\n"
+NEW = b"Indicator\nnew\n"
+
+
+class WeeklyFeedTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        for folder in ("csv", "templates", "scripts", "tests", "vql", "yara"):
+            (self.root / folder).mkdir()
+        self.summary = self.root / "summary"
+        self.output = self.root / "output"
+        env = patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary),
+                         GITHUB_OUTPUT=str(self.output), VELOCIRAPTOR_BIN=sys.executable)
+        env.start()
+        self.addCleanup(env.stop)
+        for feed in [*weekly.PROJECTS.values(), *weekly.FORGE.values()]:
+            for name in (*feed.inputs, *feed.outputs):
+                (self.root / name).write_bytes(OLD)
+
+    def run_group(self, group):
+        with patch.object(weekly, "ROOT", self.root), patch.object(sys, "argv", ["weekly", group]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as log:
+            weekly.main()
+        self.assertFalse(list(self.root.glob(".weekly-*")))
+        return log.getvalue()
+
+    def test_each_project_failure_keeps_entire_group_and_all_others_refresh(self):
+        # Run the actual ordered generator subprocesses with inert local writers.
+        # The last program fails after writing all outputs, including the MFT seeds.
+        for feed in weekly.PROJECTS.values():
+            for generator in feed.generators:
+                (self.root / "scripts" / (generator + ".py")).write_text("")
+            script = self.root / "scripts" / (feed.generators[-1] + ".py")
+            script.write_text(
+                "from pathlib import Path\n"
+                "assert Path.cwd().name == 'scripts'\n"
+                "assert not Path('yara-forge-rules').exists()\n"
+                f"for path in {feed.outputs!r}: (Path('..') / path).write_bytes({NEW!r})\n"
+                "Path('../vql/unowned.yaml').touch()\n"
+                "if Path('fail.py').read_text() == Path(__file__).stem: raise SystemExit(1)\n")
+        (self.root / "scripts/yara-forge-rules").mkdir()
+        for failed, group in weekly.PROJECTS.items():
+            for feed in weekly.PROJECTS.values():
+                for output in feed.outputs:
+                    (self.root / output).write_bytes(OLD)
+            (self.root / "scripts/fail.py").write_text(group.generators[-1])
+            with self.subTest(failed=failed), patch.object(weekly, "validate") as validate:
+                log = self.run_group("projects")
+                self.assertIn("::warning::Weekly " + failed, log)
+                self.assertIn(failed, self.summary.read_text())
+                validate.assert_any_call(self.root, failed, group, str(Path(sys.executable).resolve()))
+                self.assertFalse((self.root / "vql/unowned.yaml").exists())
+                for name, feed in weekly.PROJECTS.items():
+                    for output in feed.outputs:
+                        expected = OLD if name == failed else NEW
+                        self.assertEqual((self.root / output).read_bytes(), expected, output)
+
+    def test_rejected_candidate_rechecks_previous_and_blocks_invalid_fallback(self):
+        for name, feed in {**weekly.PROJECTS, **weekly.FORGE}.items():
+            with self.subTest(feed=name), patch.object(weekly, "build"), \
+                    patch.object(weekly, "check_counts"), patch.object(weekly, "validate") as validate, \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                validate.side_effect = [ValueError("candidate rejected"), None]
+                self.assertFalse(weekly.refresh(self.root, name, feed, "binary"))
+                self.assertNotEqual(validate.call_args_list[0].args[0], self.root)
+                self.assertEqual(validate.call_args_list[1].args[0], self.root)
+                validate.side_effect = [ValueError("candidate rejected"), ValueError("bad fallback")]
+                with self.assertRaisesRegex(ValueError, "bad fallback"):
+                    weekly.refresh(self.root, name, feed, "binary")
+                for path in feed.outputs:
+                    self.assertEqual((self.root / path).read_bytes(), OLD)
+
+    def test_missing_member_rejects_each_group_before_any_native_checks(self):
+        for name, feed in {**weekly.PROJECTS, **weekly.FORGE}.items():
+            path = self.root / feed.outputs[-1]
+            path.unlink()
+            with self.subTest(feed=name), self.assertRaisesRegex(ValueError, "Missing or empty"):
+                weekly.validate(self.root, name, feed, "unused")
+            path.write_bytes(OLD)
+
+    def test_roll_back_earlier_replacements_on_partial_promotion_failure(self):
+        stage = self.root / "stage"
+        outputs = weekly.PROJECTS["lolrmm"].outputs
+        for name in outputs:
+            (stage / name).parent.mkdir(parents=True, exist_ok=True)
+            (stage / name).write_bytes(NEW)
+        replace = Path.replace
+
+        def fail_final_file(source, target):
+            if source == stage / outputs[-1]:
+                raise OSError("rename failed")
+            return replace(source, target)
+
+        with patch.object(Path, "replace", fail_final_file), self.assertRaisesRegex(OSError, "rename"):
+            weekly.promote(self.root, stage, outputs)
+        for name in outputs:
+            self.assertEqual((self.root / name).read_bytes(), OLD)
+
+    def test_count_guard_rejects_truncated_csv_but_allows_quarter_drop(self):
+        for feed in weekly.PROJECTS.values():
+            stage = self.root / "stage"
+            (stage / "csv").mkdir(parents=True, exist_ok=True)
+            for name in feed.outputs:
+                if name.startswith("csv/"):
+                    (self.root / name).write_bytes(b"Name\nA\nB\nC\nD\n")
+                    (stage / name).write_bytes(b'Name\n"A\nA"\nB\nC\n')
+            weekly.check_counts(self.root, stage, feed)
+            (stage / feed.outputs[0]).write_bytes(b"Name\nA\nB\n")
+            with self.subTest(group=feed.generators[0]), self.assertRaisesRegex(ValueError, "fell"):
+                weekly.check_counts(self.root, stage, feed)
+
+    def test_count_guard_covers_each_platform_and_ignores_private_helpers(self):
+        def bundle(path, size):
+            rules = b"private rule Helper { condition: true }\n"
+            rules += b"".join(f"rule Inert{i} {{ condition: true }}\n".encode() for i in range(size))
+            path.write_bytes(gzip.compress(rules) if path.suffix == ".gz" else rules)
+
+        stage = self.root / "stage"
+        (stage / "yara").mkdir(parents=True)
+        for feed in weekly.FORGE.values():
+            outputs = [p for p in feed.outputs if p.startswith("yara/") and "yara-rules-full" not in p]
+            for name in outputs:
+                bundle(self.root / name, 4)
+                bundle(stage / name, 3)
+            weekly.check_counts(self.root, stage, feed)
+            for name in outputs:
+                bundle(stage / name, 2)
+                with self.subTest(path=name), self.assertRaisesRegex(ValueError, "4 to 2 public rules"):
+                    weekly.check_counts(self.root, stage, feed)
+                bundle(stage / name, 3)
+
+    def test_blocked_or_removed_webshell_update_retains_pair_and_skips_release(self):
+        feed = weekly.FORGE["webshell"]
+        rules, artifact = feed.outputs
+        replace = Path.replace
+
+        def build(root, stage, group):
+            for name in group.outputs:
+                (stage / name).parent.mkdir()
+                (stage / name).write_bytes(NEW)
+
+        def intercept(source, target):
+            if source.parent.parent.name != "previous" and target == self.root / artifact:
+                if mode == "denied":
+                    raise PermissionError("access denied")
+                (self.root / rules).unlink()
+            return replace(source, target)
+
+        for mode in ("denied", "removed"):
+            with self.subTest(mode=mode), patch.object(weekly, "build", build), \
+                    patch.object(weekly, "check_counts"), patch.object(weekly, "validate") as validate, \
+                    patch.object(Path, "replace", intercept):
+                self.output.write_text("")
+                self.assertIn("::warning::Weekly webshell", self.run_group("webshell"))
+                self.assertEqual(self.output.read_text(), "refreshed=false\n")
+                self.assertEqual(validate.call_args.args[0], self.root)
+                for name in feed.outputs:
+                    self.assertEqual((self.root / name).read_bytes(), OLD)
+
+    def test_unchanged_output_does_not_create_a_second_backup_copy(self):
+        stage = self.root / "stage"
+        (stage / "yara").mkdir(parents=True)
+        name = "yara/webshells.yar"
+        (stage / name).write_bytes(OLD)
+        with patch.object(weekly.shutil, "copy2") as copy, patch.object(Path, "replace") as replace:
+            weekly.promote(self.root, stage, (name,))
+            copy.assert_not_called()
+            replace.assert_not_called()
+
+    def test_incomplete_native_result_is_a_validation_failure(self):
+        name = "vql/Bootloaders.yaml"
+        row = dict(Path=str(self.root / name), Bytes=len(OLD), Verified=len(OLD))
+        for response in ("", "{}\n", "null\n", json.dumps(row)):
+            with self.subTest(response=response), patch.object(weekly.subprocess, "run") as run:
+                run.return_value.stdout = response
+                with self.assertRaises(ValueError):
+                    weekly.verify_yaml(self.root, (name,), "unused")
+
+    def test_forge_fallback_skips_commit_zip_and_release(self):
+        for name, workflow in (("file", "YaraFile"), ("process", "YaraProcess"), ("webshell", "Webshell")):
+            with self.subTest(group=name), patch.object(weekly, "build",
+                    side_effect=subprocess.TimeoutExpired("generator", 1)), patch.object(weekly, "validate"):
+                self.output.write_text("")
+                self.assertIn("::warning", self.run_group(name))
+                self.assertEqual(self.output.read_text(), "refreshed=false\n")
+                path = ROOT / ".github/workflows" / (workflow + ".yaml")
+                steps = yaml.safe_load(path.read_text())["jobs"]["build"]["steps"]
+                gate = next(i for i, step in enumerate(steps) if step.get("id") == "refresh")
+                self.assertEqual(steps[gate]["run"], "bash scripts/test_detections.sh --refresh-weekly " + name)
+                self.assertFalse(steps[gate].get("continue-on-error"))
+                self.assertEqual(set(steps[gate+1]["with"]["file_pattern"].split()),
+                                 set(weekly.FORGE[name].outputs))
+                for step in steps[gate+1:]:
+                    self.assertEqual(step["if"], "steps.refresh.outputs.refreshed == 'true'")
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native verification")
+    def test_verify_large_yaml_including_a_broken_tail(self):
+        name = "vql/LolDrivers.yaml"
+        self.assertGreater((ROOT / name).stat().st_size, 100000)
+        weekly.verify_yaml(ROOT, (name,), BINARY)
+        (self.root / name).write_bytes((ROOT / name).read_bytes() + b"\nbad: [\n")
+        with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+            weekly.verify_yaml(self.root, (name,), BINARY)

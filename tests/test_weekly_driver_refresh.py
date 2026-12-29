@@ -86,12 +86,11 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         weekly = steps("OtherProjects.yaml")
         runs = [step.get("run", "") for step in weekly]
         self.assertNotIn("loldrivers_yara.py", "\n".join(runs))
-        gate = runs.index(f"bash {RUNNER} {WEEKLY}")
+        gate = runs.index(f"bash {RUNNER} --refresh-weekly projects")
         commit = next(i for i, step in enumerate(weekly) if "git-auto-commit" in step.get("uses", ""))
         self.assertFalse(weekly[gate].get("continue-on-error"))
         self.assertLess(gate, commit)
-        for generator in ("loldrivers", "lolrmm", "mft", "amcache"):
-            self.assertIn(f"python {generator}.py", "\n".join(runs[:gate]))
+        self.assertNotIn("python loldrivers.py", "\n".join(runs[:gate]))
         self.assertIn(f"bash {RUNNER}", [step.get("run") for step in steps("ZipVQL.yaml")])
 
     def test_failed_refresh_cannot_publish_even_a_valid_looking_candidate(self):

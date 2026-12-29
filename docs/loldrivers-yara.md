@@ -27,7 +27,8 @@ The endpoint needs no LOLDrivers download for a built-in scan.
 1. [Weekly projects update](../.github/workflows/OtherProjects.yaml)
    runs on Sunday at 15:00 UTC or by manual dispatch. It refreshes
    Bootloaders, HijackLibs, the Amcache driver lists, LolRMM and their
-   dependent artifacts first. Only the driver file scan has a fallback.
+   dependent artifacts first. Each [feed and its outputs](weekly-feeds.md)
+   can fall back independently of the driver file scan.
 2. The file scanner generator gets one GitHub directory listing and downloads
    the [malicious and strict vulnerable rules](https://github.com/magicsword-io/LOLDrivers/tree/main/detections/yara).
    Both files must match the sizes and Git blob IDs in that listing. This
@@ -58,8 +59,8 @@ and GitHub job summary flag that its indicators may be stale. The other
 weekly changes can still ship alongside the retained artifact.
 
 The full detection suite tests the actual files going into the ZIP.
-Missing or invalid fallback data, a template mismatch, failures in other
-generators and failed release checks still block publication. The job
+Missing or invalid fallback data, a template mismatch in a retained
+artifact or a failed release check still blocks publication. The job
 never fetches a previous ZIP to recover a missing artifact.
 
 For an API error or changing upstream revision, check the workflow log and

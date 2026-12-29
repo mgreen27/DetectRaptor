@@ -25,24 +25,9 @@ jobs:
       run: |
           pip install PyYAML==6.0 -q
           pip install requests -q
-          pip install pandas -q
 
-    - name: Update project items and build vql
-      run: |
-          mkdir -p ./vql
-          cd ./scripts
-          python bootloaders.py
-          python hijacklibs.py
-          python loldrivers.py
-          python lolrmm.py
-          python sync_mft_lolrmm.py
-          python normalize_mft_metadata.py
-          python build_mft_replay_coverage.py
-          python mft.py
-          python amcache.py
-          
-    - name: Refresh driver YARA with fallback and replay all detections
-      run: bash scripts/test_detections.sh --refresh-driver-yara
+    - name: Refresh projects independently and replay all detections
+      run: bash scripts/test_detections.sh --refresh-weekly projects
 
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0

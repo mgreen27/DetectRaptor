@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Build one weekly feed at a time and promote only its validated output set."""
+
+import argparse
+import csv
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from base_functions import sha256sum
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class Feed:
+    generators: tuple[str, ...]
+    outputs: tuple[str, ...]
+    tests: tuple[str, ...] = ()
+    inputs: tuple[str, ...] = ()
+
+
+# Each producer owns its derived files. Never publish a new CSV with an old query.
+PROJECTS = {
+    "bootloaders": Feed(
+        ("bootloaders",), ("csv/bootloaders.csv", "vql/Bootloaders.yaml"),
+        ("test_weekly_iocs.BootloaderTests",)),
+    "hijacklibs": Feed(
+        ("hijacklibs",), ("csv/hijacklibs.csv", "vql/HijackLibsMFT.yaml"),
+        ("test_weekly_iocs.HijackLibsTests",)),
+    "loldrivers": Feed(
+        ("loldrivers",),
+        ("csv/drivers_malicious.csv", "csv/drivers_vulnerable.csv",
+         "vql/LolDrivers.yaml", "vql/LolDriversMalicious.yaml", "vql/LolDriversVulnerable.yaml"),
+        ("test_loldrivers",)),
+    "lolrmm": Feed(
+        ("lolrmm", "sync_mft_lolrmm", "normalize_mft_metadata",
+         "build_mft_replay_coverage", "mft", "amcache"),
+        ("csv/lolrmm.csv", "csv/MFT.csv", "csv/MFT_RMM_IDs.csv",
+         "csv/MFT_RMM_Coverage.csv", "csv/MFT_Metadata_Summary.csv",
+         "csv/MFT_Replay_Coverage.csv", "vql/MFT.yaml", "vql/Amcache.yaml"),
+        ("test_lolrmm", "test_mft", "test_mft_replay", "test_amcache_dates"),
+        ("csv/MFT.csv", "csv/MFT_RMM_IDs.csv", "csv/MFT_RMM_Overrides.csv",
+         "csv/MFT_RMM_Exclusions.csv", "csv/MFT_Whitelist.csv", "vql/LolRMM.yaml")),
+}
+
+FORGE = {
+    "webshell": Feed(
+        ("get_webshell_yara", "yarawebshell"),
+        ("yara/webshells.yar", "vql/YaraWebshell.yaml")),
+    "process": Feed(
+        ("get_memory_yara", "yaraprocess"),
+        ("yara/full_windows_process.yar", "yara/full_linux_process.yar",
+         "yara/full_macos_process.yar", "vql/YaraProcessWin.yaml",
+         "vql/YaraProcessLinux.yaml", "vql/YaraProcessMacos.yaml")),
+    "file": Feed(
+        ("get_file_yara",),
+        ("yara/full_windows_file.yar.gz", "yara/full_linux_file.yar.gz",
+         "yara/full_macos_file.yar.gz", "yara/yara-rules-full.yar")),
+}
+
+
+def build(root, stage, feed):
+    # Generators resolve paths relative to their script or working directory.
+    # Never seed output-only files or previously downloaded Forge archives.
+    for folder in ("scripts", "csv", "vql", "yara"):
+        (stage / folder).mkdir()
+    for script in (root / "scripts").glob("*.py"):
+        shutil.copyfile(script, stage / "scripts" / script.name)
+    shutil.copytree(root / "templates", stage / "templates")
+    if feed.tests:
+        shutil.copytree(root / "tests", stage / "tests", ignore=shutil.ignore_patterns("__pycache__"))
+    for name in feed.inputs:
+        shutil.copyfile(root / name, stage / name)
+    for generator in feed.generators:
+        subprocess.run([sys.executable, generator + ".py"], cwd=stage / "scripts",
+                       check=True, timeout=900)
+
+
+def check_counts(root, stage, feed):
+    # Apply the LOLDrivers 25% shrink guard to IOC tables and deployed rules.
+    # Count CSV records, including descriptions that span multiple lines.
+    def csv_count(path):
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            return sum(1 for _ in csv.DictReader(stream, strict=True))
+
+    for name in feed.outputs:
+        if name.startswith("csv/") and not name.startswith("csv/MFT"):
+            count, unit = csv_count, "rows"
+        elif name.startswith("yara/") and name != "yara/yara-rules-full.yar":
+            from validate_weekly_yara import public_count
+            count, unit = public_count, "public rules"
+        else:
+            continue
+        previous = count(root / name) if (root / name).is_file() else 0
+        current = count(stage / name)
+        if not current or current < previous * 0.75:
+            raise ValueError(f"{name} fell from {previous} to {current} {unit}")
+
+
+def verify_yaml(root, outputs, binary):
+    files = [dict(Path=str(root / name), Size=(root / name).stat().st_size)
+             for name in outputs if name.endswith(".yaml")]
+    if not files:
+        return
+    # Some generated tables exceed Velociraptor's default read limit.
+    query = """
+        LET Contents = SELECT Path, Size, read_file(filename=Path, length=Size) AS Data
+            FROM parse_json_array(data=Files)
+        LET Reports = SELECT Path, Size, len(list=Data) AS Bytes, verify(artifact=Data) AS V
+            FROM Contents
+        SELECT Path, Bytes, len(list=V.Artifact) AS Verified, V.Errors AS Errors FROM Reports
+    """
+    result = subprocess.run([binary, "query", "--format=jsonl", "--env",
+                             "Files=" + json.dumps(files), query],
+                            capture_output=True, text=True, check=True, timeout=120)
+    rows = [json.loads(line) for line in result.stdout.splitlines() if line]
+    if len(rows) != len(files):
+        raise ValueError(f"Incomplete artifact verification: {result.stderr}")
+    for item, row in zip(files, rows):
+        if (not isinstance(row, dict) or row.get("Path") != item["Path"]
+                or row.get("Bytes") != item["Size"] or row.get("Verified") != item["Size"]
+                or "Errors" not in row or row["Errors"]):
+            raise ValueError(f"Artifact verification failed: {row}")
+
+
+def validate(root, name, feed, binary):
+    for output in feed.outputs:
+        path = root / output
+        if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Missing or empty output {output}")
+    verify_yaml(root, feed.outputs, binary)
+    if name in FORGE:
+        import validate_weekly_yara
+        validate_weekly_yara.validate(root, name, binary)
+    if feed.tests:
+        subprocess.run([sys.executable, "-m", "unittest", *feed.tests], cwd=root / "tests",
+                       env=dict(os.environ, VELOCIRAPTOR_BIN=str(binary)), check=True, timeout=300)
+    if name == "lolrmm":
+        subprocess.run([sys.executable, "scripts/replay_mft.py", "--check"],
+                       cwd=root, check=True, timeout=120)
+
+
+def promote(root, stage, outputs):
+    # The stage is on the checkout's filesystem. Roll back earlier replacements
+    # if a later rename fails, before the next feed or the release checks run.
+    backup = stage / "previous"
+    installed = []
+    expected = {name: sha256sum(stage / name) for name in outputs}
+    try:
+        for name in outputs:
+            target = root / name
+            if target.exists():
+                if sha256sum(target) == expected[name]:
+                    continue
+                (backup / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, backup / name)
+            (stage / name).replace(target)
+            installed.append(name)
+        # A replacement may disappear or become unreadable after a successful rename.
+        for name in outputs:
+            if sha256sum(root / name) != expected[name]:
+                raise OSError(f"Installed output changed during promotion: {name}")
+    except OSError:
+        try:
+            for name in reversed(installed):
+                if (backup / name).exists():
+                    (backup / name).replace(root / name)
+                else:
+                    (root / name).unlink(missing_ok=True)
+        except OSError as error:
+            raise RuntimeError("Could not restore previous feed files. Stop publication.") from error
+        raise
+
+
+def refresh(root, name, feed, binary):
+    print(f"Refreshing {name}", flush=True)
+    with tempfile.TemporaryDirectory(dir=root, prefix=".weekly-") as directory:
+        stage = Path(directory)
+        try:
+            build(root, stage, feed)
+            check_counts(root, stage, feed)
+            validate(stage, name, feed, binary)
+            promote(root, stage, feed.outputs)
+            return True
+        except (OSError, ValueError, csv.Error, subprocess.SubprocessError) as error:
+            print(f"{name} refresh failed: {error}", file=sys.stderr)
+    # Invalid fallback files must still fail the release.
+    validate(root, name, feed, binary)
+    message = f"Weekly {name} refresh failed. Retained the previous validated files. Indicators may be stale."
+    print(f"::warning::{message}", file=sys.stderr)
+    if summary := os.getenv("GITHUB_STEP_SUMMARY"):
+        try:
+            with open(summary, "a", encoding="utf-8") as stream:
+                print(f"- {message}", file=stream)
+        except OSError as error:
+            print(f"Could not write the job summary: {error}", file=sys.stderr)
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("group", choices=["projects", *FORGE])
+    args = parser.parse_args()
+    binary = shutil.which(os.environ.get("VELOCIRAPTOR_BIN", str(ROOT / "velociraptor")))
+    if not binary:
+        parser.error("Set VELOCIRAPTOR_BIN to a host-compatible executable")
+    binary = str(Path(binary).resolve())
+    if args.group == "projects":
+        for name, feed in PROJECTS.items():
+            refresh(ROOT, name, feed, binary)
+    else:
+        refreshed = refresh(ROOT, args.group, FORGE[args.group], binary)
+        if output := os.getenv("GITHUB_OUTPUT"):
+            with open(output, "a", encoding="utf-8") as stream:
+                print(f"refreshed={str(refreshed).lower()}", file=stream)
+
+
+if __name__ == "__main__":
+    main()

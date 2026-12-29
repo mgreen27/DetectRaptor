@@ -10,9 +10,9 @@ import re
 import tempfile
 from textwrap import indent
 
-import requests
 import yaml
 
+from base_functions import download_feed
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "https://www.loldrivers.io/api/drivers.json"
@@ -145,7 +145,5 @@ if __name__ == "__main__":
     if args.input:
         data = json.loads(args.input.read_text(encoding="utf-8"))
     else:
-        response = requests.get(URL, timeout=60)
-        response.raise_for_status()
-        data = response.json()
+        data = download_feed(URL).json()
     build(data)

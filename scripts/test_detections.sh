@@ -3,8 +3,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --refresh-driver-yara ) ]]; then
-  echo "Usage: $0 [--refresh-driver-yara]" >&2
+if [[ $# -eq 2 && "$1" == --refresh-weekly ]]; then
+  weekly="$2"
+elif [[ $# -gt 1 || ( $# -eq 1 && "$1" != --refresh-driver-yara ) ]]; then
+  echo "Usage: $0 [--refresh-driver-yara | --refresh-weekly {projects,webshell,process,file}]" >&2
   exit 2
 fi
 
@@ -44,7 +46,14 @@ refresh_driver_yara() (
 )
 
 unset DETECTRAPTOR_DRIVER_CANDIDATE
-if [[ "${1:-}" == --refresh-driver-yara ]] && ! refresh_driver_yara; then
+if [[ "${1:-}" == --refresh-weekly ]]; then
+  python scripts/weekly_feeds.py "$weekly"
+  # Each Forge workflow publishes just its own verified family.
+  if [[ "$weekly" != projects ]]; then
+    exit 0
+  fi
+fi
+if [[ $# -gt 0 ]] && ! refresh_driver_yara; then
   if [[ ! -f vql/LolDriversYara.yaml || ! -s vql/LolDriversYara.yaml ]]; then
     echo "::error::Driver YARA refresh failed and no previous artifact is available." >&2
     exit 1

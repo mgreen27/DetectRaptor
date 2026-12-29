@@ -57,6 +57,9 @@ Some contributing repositories:
 
 ## Detection data generation
 
+[Weekly feed updates](docs/weekly-feeds.md) lists which files update together,
+how to check stale indicators and when a failed refresh blocks publication.
+
 [Generate and remove lab fixtures for detection testing](detection-data-generation/README.md).
 
 ## Interpreting Windows detections

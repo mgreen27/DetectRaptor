@@ -5,40 +5,57 @@ This script adds a YARA rule set to Velociraptor YARA glob artifacts.
 Simply set variables and run the script.
 """
 
+import io
 import os
-import requests
 import zipfile
-import fnmatch
-import plyara
 import re
+from pathlib import Path
 
-from base_functions import shasum  # Assuming this is defined in base_functions
+from base_functions import download_feed, shasum
+from validate_weekly_yara import source_rules
 
-def download_rules(urls,extract_dir):
-    for root, _, files in os.walk(extract_dir):
-        if any(filename.endswith(".yar") for filename in files):
-            print(f"Using existing extracted rules in {extract_dir}")
-            return
 
-    for url in urls:
-        filename = os.path.basename(url)
-
-        if os.path.exists(filename):
-            print(f"Using existing archive {filename}")
-        else:
-            response = requests.get(url)
-            if response.status_code == 200:
-                with open(filename, 'wb') as file:
-                    file.write(response.content)
-                print(f"Downloaded {filename}")
+def download_rules(urls, extract_dir):
+    # Local rebuilds can use an existing archive or extracted package. Weekly
+    # workspaces start empty so an outage cannot look like a new snapshot.
+    directory = Path(extract_dir)
+    if not any(directory.rglob("*.yar")):
+        for url in urls:
+            filename = Path(os.path.basename(url))
+            if filename.exists():
+                archive = zipfile.ZipFile(filename)
             else:
-                print(f"Failed to download file: Status code {response.status_code}")
-                continue
+                response = download_feed(url, timeout=120)
+                archive = zipfile.ZipFile(io.BytesIO(response.content))
+            with archive:
+                archive.extractall(directory)
 
-        # Extract files scope target files
-        os.makedirs(extract_dir, exist_ok=True)
-        with zipfile.ZipFile(filename, 'r') as zip_ref:
-            zip_ref.extractall(extract_dir)        
+    files = list(directory.rglob("*.yar"))
+    if len(files) != 1 or files[0].name != "yara-rules-full.yar":
+        raise ValueError("Expected one full YARA Forge package")
+    source_rules(files[0])
+    return files
+
+
+def include_private_dependencies(rules, helpers):
+    """Prepend only referenced private helpers in dependency order."""
+    private = {rule["rule_name"]: rule for rule in helpers}
+    seen = set()
+    ordered = []
+
+    def emit(rule):
+        name = rule["rule_name"]
+        if name in seen:
+            return
+        seen.add(name)
+        for term in rule["condition_terms"]:
+            if term in private:
+                emit(private[term])
+        ordered.append(rule)
+
+    for rule in rules:
+        emit(rule)
+    return ordered
 
 # remove lines plyara has issues
 def is_corrupted(line):

@@ -8,6 +8,8 @@ Simply set variables and run the script.
 
 from pathlib import Path
 
+import plyara
+
 from base_functions_yara import *
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -27,12 +29,7 @@ urls = [ # when testing Memory focused rules in all sets identical - reducing do
 extract_dir = str(SCRIPT_DIR / "yara-forge-rules")
 unsupported_modules = [ "hash", "dotnet", "console" ]
 
-download_rules(urls,extract_dir)
-
-target_files = []
-for root, _, files in os.walk(extract_dir):
-    for filename in fnmatch.filter(files, "*.yar"):
-        target_files.append(os.path.join(root, filename))
+target_files = download_rules(urls, extract_dir)
 
 for file in target_files:
     with open(file, 'r') as yara_file:
@@ -58,6 +55,9 @@ for file in target_files:
         parsed_rules = parser.parse_string(data.read())
         print(f"\n{len(parsed_rules)} total rules in {file}")
 
+        # A selected memory rule may depend on a private helper tagged FILE.
+        helpers = module_fix([rule for rule in parsed_rules if 'private' in rule.get('scopes', [])],
+                             unsupported_modules)
         parsed_rules = search_in_rules(parsed_rules, 'memory','file')
         parsed_rules = module_fix(parsed_rules, unsupported_modules)
         
@@ -70,6 +70,9 @@ for file in target_files:
 
         # Write filtered rules to respective files
         for os_rules, output_path in [(windows_rules, windows_path), (linux_rules, linux_path), (macos_rules, macos_path)]:
+            if not os_rules:
+                raise ValueError(f"No process rules for {output_path}")
+            os_rules = include_private_dependencies(os_rules, helpers)
             filtered_rules = ''
             print(f'{len(os_rules)} rules to be written to {output_path}')
 
@@ -82,6 +85,6 @@ for file in target_files:
 
             with open(output_path, 'w') as final_yara:
                 final_yara.write(filtered_rules)
-                print(f'\tWriting to: {output_path}')
-                print(f'\tSHA1: {shasum(output_path)}')
+            print(f'\tWriting to: {output_path}')
+            print(f'\tSHA1: {shasum(output_path)}')
 parser.clear()

@@ -29,13 +29,12 @@ jobs:
           pip install requests -q
           pip install plyara==2.2.8 -q
 
-    - name: Update yara rules and buildvql
-      run: |
-          mkdir -p ./vql
-          cd ./scripts
-          python get_file_yara.py
+    - name: Refresh and verify file rules
+      id: refresh
+      run: bash scripts/test_detections.sh --refresh-weekly file
           
     - name: Git Auto Commit
+      if: steps.refresh.outputs.refreshed == 'true'
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara

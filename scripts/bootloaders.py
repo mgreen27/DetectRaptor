@@ -1,72 +1,66 @@
-#!/usr/bin/python3
-"""
-This script builds EFI Bootloaders based Velociraptor artifacts
+#!/usr/bin/env python3
+"""Build the EFI Bootloaders indicator table and matching Velociraptor artifact."""
 
-https://bootloaders.io/
-
-"""
-
-from base_functions import *
-import requests
 import csv
-import json
+from pathlib import Path
+import re
 
-#Malicious Bootloader    
-# set variables
-bootloaders_url = 'https://www.bootloaders.io/api/bootloaders.json'
-ioc_csv = '../csv/bootloaders.csv'
+from base_functions import build_vql, download_feed
 
-template_vql = '../templates/Bootloaders.template'
-output_path = '../vql/'
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = "https://www.bootloaders.io/api/bootloaders.json"
+FIELDS = ("Name", "Category", "Filename", "MachineType", "SHA256", "AuthentiSHA256",
+          "BootloadersUrl")
+
+
+def flatten(data):
+    if not isinstance(data, list) or not data:
+        raise ValueError("Empty or invalid Bootloaders response")
+    rows = []
+    for number, item in enumerate(data, 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Invalid Bootloaders record {number}")
+        samples = item.get("KnownVulnerableSamples")
+        names = item.get("CVE")
+        if (not isinstance(samples, list) or not samples
+                or not isinstance(names, list) or not names
+                or not all(isinstance(s, str) and s.strip() for s in names)
+                or not all(isinstance(item.get(k), str) and item[k].strip()
+                           for k in ("Category", "Id"))):
+            raise ValueError(f"Incomplete Bootloaders record {number}")
+        for index, sample in enumerate(samples, 1):
+            # A malformed sample used to discard the rest of its record silently.
+            try:
+                raw = sample["SHA256"]
+                auth = sample["Authentihash"]["SHA256"]
+                filename = sample["Filename"]
+                machine = sample["MachineType"]
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"Incomplete Bootloaders sample {number}/{index}") from exc
+            if (not isinstance(filename, str) or not isinstance(machine, str)
+                    or not (raw or auth) or not all(
+                        isinstance(h, str) and (not h or re.fullmatch("[0-9a-fA-F]{64}", h))
+                        for h in (raw, auth))):
+                raise ValueError(f"Invalid Bootloaders sample {number}/{index}")
+            rows.append(("|".join(names), item["Category"], filename, machine,
+                         raw.lower(), auth.lower(),
+                         f"https://www.bootloaders.io/bootloaders/{item['Id'].lower()}/"))
+    return rows
+
+
+def main(root=ROOT):
+    print("Building Bootloaders artifact")
+    rows = flatten(download_feed(URL).json())
+    table = root / "csv/bootloaders.csv"
+    template = (root / "templates/Bootloaders.template").read_text(encoding="utf-8")
+    with table.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(FIELDS)
+        writer.writerows(rows)
+    lookup = "".join("        " + line for line in table.read_text(encoding="utf-8").splitlines(True))
+    build_vql(lookup, template, str(root / "vql") + "/")
+
 
 if __name__ == "__main__":
-    print('Building Bootloaders artifact')
-
-    # first download bootloaders json and build regex csv
-    data = requests.get(bootloaders_url).json()
-
-    flattened = []
-
-    for item in data:
-        for sample in item["KnownVulnerableSamples"]:
-            if len(item['CVE']) ==1:
-                Name = item['CVE'][0]
-            else:
-                Name = "|".join(item['CVE'])
-            
-            try:
-                row = {
-                    'Name': Name,
-                    'Category': item['Category'],
-                    'Filename': sample['Filename'],
-                    'MachineType': sample['MachineType'],
-                    'SHA256': sample['SHA256'].lower(),
-                    'AuthentiSHA256': sample['Authentihash']['SHA256'].lower(),
-                    'BootloadersUrl':'https://www.bootloaders.io/bootloaders/' + item['Id'].lower() + '/'
-                }             
-                if row['SHA256'] or row['AuthentiSHA256']:
-                    flattened.append(row)
-            except:
-                break
-
-    # next write to csv and build VQL
-    with open(ioc_csv, 'w') as csvfile:
-        fieldnames = ['Name','Category','Filename','MachineType','SHA256','AuthentiSHA256','BootloadersUrl']
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        writer.writeheader()
-        for row in flattened:
-            writer.writerow(row)
-
-    # grab csv contents and split to list of lines
-    with open(ioc_csv, 'r') as file:
-        lookup_table = file.readlines()
-
-    # format lookup table txt for VQL insertion
-    lookup_table = ''.join(["        " + x for x in lookup_table])
-    
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-        template = file.read()
-
-    # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+    main()
