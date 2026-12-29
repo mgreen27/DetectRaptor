@@ -25,9 +25,9 @@ The endpoint needs no LOLDrivers download for a built-in scan.
 ## What runs automatically
 
 1. [Weekly projects update](../.github/workflows/OtherProjects.yaml)
-   runs on Sunday at 15:00 UTC or by manual dispatch. It runs
-   `loldrivers.py` for Amcache and then `loldrivers_yara.py` for this
-   file scan. A failure in either step stops the job.
+   runs on Sunday at 15:00 UTC or by manual dispatch. It refreshes
+   Bootloaders, HijackLibs, the Amcache driver lists, LolRMM and their
+   dependent artifacts first. Only the driver file scan has a fallback.
 2. The file scanner generator gets one GitHub directory listing and downloads
    the [malicious and strict vulnerable rules](https://github.com/magicsword-io/LOLDrivers/tree/main/detections/yara).
    Both files must match the sizes and Git blob IDs in that listing. This
@@ -37,20 +37,30 @@ The endpoint needs no LOLDrivers download for a built-in scan.
 3. The parser requires a single whole-file SHA-256, SHA-1 or MD5 equality
    per rule and checks the category, digest type, length, function and value.
    It preserves the rule name, source, category, digest type and digest.
-   It groups all records for each digest, renders the template, checks the
-   artifact name and replaces the output atomically.
-4. Both the weekly job and [master push build](../.github/workflows/ZipVQL.yaml)
+   It groups all records for each digest, renders the template and checks
+   the artifact name.
+4. The weekly job stages the candidate outside the release ZIP and commit
+   file patterns. It runs the driver tests against that candidate, including
+   native replay of the digest index and hashing of harmless files. A passing
+   candidate atomically replaces `vql/LolDriversYara.yaml`.
+5. Both the weekly job and [master push build](../.github/workflows/ZipVQL.yaml)
    run [detection tests](../scripts/test_detections.sh) before committing
    or publishing. The push build tests and packages the checked-in
    driver artifact. Only the weekly job refreshes these feeds. The separate
    YARA Forge checks cover other artifacts.
 
-A GitHub API failure, a missing or mismatched file, unexpected rule syntax
-or a failed test stops **the entire weekly job** before its auto-commit
-and release steps. Other feeds updated by that job wait too. The last
-published ZIP remains available. Independent workflows can still run.
-A failed test after generation can leave updated files in that runner's
-workspace. It does not publish them.
+## When the driver refresh fails
+
+If the API fails, a download is incomplete, the parser rejects a rule or
+the candidate fails replay, the weekly job discards the candidate. It
+keeps the exact driver YAML from the checked-out revision. The warning
+and GitHub job summary flag that its indicators may be stale. The other
+weekly changes can still ship alongside the retained artifact.
+
+The full detection suite tests the actual files going into the ZIP.
+Missing or invalid fallback data, a template mismatch, failures in other
+generators and failed release checks still block publication. The job
+never fetches a previous ZIP to recover a missing artifact.
 
 For an API error or changing upstream revision, check the workflow log and
 retry after the source is stable. If upstream introduces byte patterns,
@@ -86,9 +96,16 @@ could create false positives. Avoid editing the generated YAML directly.
 
 ## Local verification
 
-Run the commands from the repository root with a host-compatible
-Velociraptor executable. The first command refreshes the generated file
-from GitHub. The test command works offline with a local executable.
+From the repository root, use the weekly mode to refresh just the driver
+file scan and run all release checks. It can replace the local YAML on
+success. It does not commit or publish.
+
+```bash
+VELOCIRAPTOR_BIN=/path/to/velociraptor bash scripts/test_detections.sh --refresh-driver-yara
+```
+
+For troubleshooting, direct generation still returns an error on a failed
+refresh. The ordinary test command works offline with a local executable.
 
 ```bash
 (cd scripts && python loldrivers_yara.py)
@@ -99,5 +116,8 @@ VELOCIRAPTOR_BIN=/path/to/velociraptor bash scripts/test_detections.sh
 the shipped digest table and hash harmless files with injected fixture
 rules. [Targeting tests](../tests/test_driver_targets.py) use simulated
 WMI paths and real local files, including a sparse file over 100 MiB.
+[Weekly workflow tests](../tests/test_weekly_driver_refresh.py) exercise
+successful promotion, rejected candidates, missing or invalid fallback
+files and failures outside the driver update in disposable checkouts.
 Windows WMI acquisition and any endpoint deployment require a separate
 Windows validation.

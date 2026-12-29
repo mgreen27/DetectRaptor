@@ -34,7 +34,6 @@ jobs:
           python bootloaders.py
           python hijacklibs.py
           python loldrivers.py
-          python loldrivers_yara.py
           python lolrmm.py
           python sync_mft_lolrmm.py
           python normalize_mft_metadata.py
@@ -42,8 +41,8 @@ jobs:
           python mft.py
           python amcache.py
           
-    - name: Replay detections with Velociraptor
-      run: bash scripts/test_detections.sh
+    - name: Refresh driver YARA with fallback and replay all detections
+      run: bash scripts/test_detections.sh --refresh-driver-yara
 
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0

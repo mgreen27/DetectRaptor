@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile LOLDrivers' raw-file hash rules into an index for native VQL hash()."""
 
+import argparse
 import base64
 import gzip
 import hashlib
@@ -98,14 +99,18 @@ def download_rules():
     return feeds
 
 
-def main():
+def main(output=None):
+    output = output or OUTPUT
     artifact = render(download_rules())
-    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as directory:
-        staged = Path(directory) / OUTPUT.name
+    with tempfile.TemporaryDirectory(dir=output.parent) as directory:
+        staged = Path(directory) / output.name
         staged.write_text(artifact, encoding="utf-8")
-        staged.replace(OUTPUT)
-    print(f"Wrote {OUTPUT}")
+        staged.replace(output)
+    print(f"Wrote {output}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUTPUT,
+                        help="Write a candidate to this path instead of the shipped artifact")
+    main(parser.parse_args().output)

@@ -70,8 +70,10 @@ Some contributing repositories:
   records. Refreshes reject empty categories or a drop of more than 25%
   in distinct SHA1s per category.
 - **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
-  VQL hashing. One file may match multiple upstream records. Unsupported rule
-  formats stop generation. `CustomYara` replaces both built-in checks.
+  VQL hashing. One file may match multiple upstream records. If the weekly
+  driver refresh or candidate replay fails, the job warns and tests the
+  previous artifact with the other updates. `CustomYara` replaces both
+  built-in checks.
   [Driver scan and weekly refresh](docs/loldrivers-yara.md) explains the
   compatibility change and how to investigate a failed update.
 - **Amcache** applies strict date bounds to registry key modification time.

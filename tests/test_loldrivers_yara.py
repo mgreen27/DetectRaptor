@@ -4,8 +4,10 @@ import base64
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +19,10 @@ from native_vql import BINARY, ROOT, collect, query
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import loldrivers_yara as drivers
+
+
+# Only the weekly candidate replay overrides the artifact under test.
+ARTIFACT = Path(os.environ.get("DETECTRAPTOR_DRIVER_CANDIDATE", drivers.OUTPUT))
 
 
 def rule(name, category, algorithm, content):
@@ -46,11 +52,37 @@ def controls():
 
 
 def unpack(artifact):
-    encoded, = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
+    payloads = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
+    if len(payloads) != 1:
+        raise AssertionError("Expected a single embedded LOLDrivers digest index")
+    encoded = payloads[0]
     return encoded, json.loads(gzip.decompress(base64.b64decode(encoded)))
 
 
 class DriverScanTests(unittest.TestCase):
+    def test_staged_output_and_replay_are_isolated_from_the_shipped_file(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                drivers, "OUTPUT", Path(directory) / "previous.yaml"), patch.object(
+                drivers, "download_rules", return_value=controls()):
+            previous = ARTIFACT.read_bytes()
+            drivers.OUTPUT.write_bytes(previous)
+            candidate = Path(directory) / "candidate.yaml"
+            drivers.main(candidate)
+            self.assertEqual(drivers.OUTPUT.read_bytes(), previous)
+            self.assertEqual(candidate.read_text(), drivers.render(controls()))
+
+            # A real candidate check must reject a bad index even with a valid
+            # checkout. Run only the index assertion to avoid recursive discovery.
+            candidate.write_text(candidate.read_text().replace("base64decode", "broken"))
+            result = subprocess.run(
+                [sys.executable, "-m", "unittest",
+                 "test_loldrivers_yara.DriverScanTests.test_shipped_template_and_index"],
+                cwd=ROOT / "tests", capture_output=True, text=True, timeout=30,
+                env=dict(os.environ, DETECTRAPTOR_DRIVER_CANDIDATE=str(candidate),
+                         VELOCIRAPTOR_BIN=""))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Expected a single embedded LOLDrivers digest index", result.stderr)
+
     def test_refresh_checks_both_git_blobs_before_replacing_artifact(self):
         feeds = controls()
         bodies = {drivers.SOURCE + name: feeds[key].encode()
@@ -100,7 +132,7 @@ class DriverScanTests(unittest.TestCase):
                 drivers.render({**controls(), "malicious": invalid})
 
     def test_shipped_template_and_index(self):
-        artifact = drivers.OUTPUT.read_text(encoding="utf-8")
+        artifact = ARTIFACT.read_text(encoding="utf-8")
         encoded, index = unpack(artifact)
         template = drivers.TEMPLATE.read_text(encoding="utf-8")
         self.assertEqual(artifact, template.replace("%digest_index%", encoded))
@@ -121,7 +153,7 @@ class DriverScanTests(unittest.TestCase):
     def test_every_shipped_digest_and_attribution(self):
         # Replay all real digests without needing a corpus of driver binaries.
         # Only replace file acquisition. The fixture below exercises real hashing.
-        text = drivers.OUTPUT.read_text(encoding="utf-8")
+        text = ARTIFACT.read_text(encoding="utf-8")
         _, index = unpack(text)
         artifact = yaml.safe_load(text)
         source = artifact["sources"][0]
@@ -149,7 +181,7 @@ class DriverScanTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_driver_directories_from_wmi_paths(self):
-        exports = yaml.safe_load(drivers.OUTPUT.read_text(encoding="utf-8"))["export"]
+        exports = yaml.safe_load(ARTIFACT.read_text(encoding="utf-8"))["export"]
         paths = [
             r'"C:\Program Files\Vendor\driver.sys"', r"\??\C:\Vendor\driver.sys",
             r"\\?\D:\Other\driver.sys", r"\SystemRoot\System32\Drivers\driver.sys",
@@ -172,7 +204,7 @@ class DriverScanTests(unittest.TestCase):
     def test_raw_file_matches_with_full_index_and_custom_override(self):
         # Use the complete shipped index plus harmless fixture digests. Keep
         # real glob, file hashing and YARA execution. Do not query live WMI.
-        text = drivers.OUTPUT.read_text(encoding="utf-8")
+        text = ARTIFACT.read_text(encoding="utf-8")
         encoded, index = unpack(text)
         _, extra = unpack(drivers.render(controls()))
         self.assertFalse(index.keys() & extra.keys())
