@@ -33,18 +33,38 @@ sources:
                 ToolName='DetectRaptorLolRMM',
                 IsExecutable='N' )
       
+      -- Match complete path components. Bare names such as tmate may also
+      -- be Windows executables. A final backslash introduces a subtree.
+      LET PathTerm(Term, Product) = if(
+          condition=Term =~ '''(?i)^\Q^connect\.exe$\E$''',
+          -- Three products share Connect.exe. Require the corresponding
+          -- product directory in the same alternative as the executable.
+          then='''\Q''' + Product + '''\E[\\/](?:.*[\\/])?connect\.exe$''',
+          else=if(condition=Term =~ '''(?:^|\\\\)[a-zA-Z0-9_ -]+$''',
+              then=Term + '''(?:\.exe$)?''',
+              else=if(condition=Term =~ '''\\\\$''', then=Term + '.*', else=Term)))
+      LET PathPattern(Pattern, Product) = if(condition=Pattern,
+          then='''(?:^|[\\/])(?:''' + regex_replace(source=Pattern, re='[^|]+',
+              replace_lambda='x=>PathTerm(Term=x, Product=Product)') + ''')(?:$|[\\/])''',
+          else='')
+
       -- Servers may still cache a Controlio launcher pattern with an invalid range.
       LET lolrmm_csv <= SELECT Name, Description, LolRMMLink,
-            regex_replace(source=PathRegex, re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]') AS PathRegex,
+            PathPattern(Pattern=regex_replace(source=PathRegex,
+                re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]'), Product=Name) AS PathRegex,
             DomainRegex
         FROM parse_csv(filename=lolrmm[0].OSPath)
-        
+
       LET AllNameRegex <= join(array=filter(list=lolrmm_csv.Name, regex="^[^$]"),sep='|')
       LET AllPathRegex <= join(array=filter(list=lolrmm_csv.PathRegex, regex="^[^$]"),sep='|')
                 
+      -- InstallLocation may omit its terminal separator. Never append one
+      -- to process paths, where a directory glob must exclude a bare file.
+      LET InstallMatch(Location, Pattern) = Location =~ Pattern
+          OR (Location AND Location + '\\' =~ Pattern)
       LET program_hits = SELECT * FROM Artifact.Windows.Sys.Programs()
         WHERE DisplayName =~ AllNameRegex
-            OR InstallLocation =~ AllPathRegex
+            OR InstallMatch(Location=InstallLocation, Pattern=AllPathRegex)
         
       SELECT * FROM foreach(row=program_hits, 
                 query={
@@ -66,7 +86,7 @@ sources:
                     FROM lolrmm_csv
                     WHERE 
                         ( Name AND DisplayName =~ Name )
-                        OR ( PathRegex AND InstallLocation =~ PathRegex )
+                        OR ( PathRegex AND InstallMatch(Location=InstallLocation, Pattern=PathRegex) )
                 },workers=20)
       WHERE NOT ( Name = 'ToDesk' AND Event.DisplayName =~ '^Autodesk' )
                 
