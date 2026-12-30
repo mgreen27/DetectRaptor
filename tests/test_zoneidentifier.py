@@ -262,3 +262,49 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
                             download(4, "https://rclone.org/tool.exe")],
                            HostUrlRegex=r"^https://rclone\.org/tool\.exe/download$")
         self.assertEqual([r["Inode"] for r in rows], [3])
+
+    def test_encoded_dns_separators_in_host_and_referrer_preserve_evidence(self):
+        host = "https://cdn%2erclone.org%2E:443/tool.exe"
+        referrer = "https://AnyDesk%2Ecom%2e/"
+        rows = self.replay([
+            download(1, host, referrer),
+            download(2, "https://rclone.org%2eexample.org/tool.exe", "https://rclone%2Eorg@example.org"),
+            download(3, "https://example.org/tool.exe?next=rclone%2Eorg", "https://notrclone%2Eorg"),
+        ])
+        self.assertCountEqual([(r["Inode"], r["MatchedField"], r["MatchedDomain"]) for r in rows],
+                              [(1, "HostUrl", "cdn.rclone.org"), (1, "ReferrerUrl", "AnyDesk.com")])
+        for row in rows:
+            self.assertEqual(row["AdsContent"]["HostUrl"], host)
+            self.assertEqual(row["AdsContent"]["ReferrerUrl"], referrer)
+
+    def test_local_and_public_ip_categories_require_complete_ipv4_addresses(self):
+        hosts = ["10.0.0.1", "172.16.0.1", "172.31.255.255", "192.168.1.1.", "172.32.0.1",
+                 "10.example.org", "192.168.1.1.example", "172.16.1.256", "10.999.1.1", "1.2.3.example",
+                 "999.999.999.999", "1.2.3.4.example", "10.rclone.org"]
+        rows = self.replay([download(i, f"https://{host}/tool.exe") for i, host in enumerate(hosts)])
+        self.assertCountEqual([(r["Inode"], r["Category"]) for r in rows],
+                              [(i, "Direct Local IP address") for i in range(4)] +
+                              [(4, "Direct IP address"), (12, "Data Transfer")])
+
+    def test_shortener_and_tld_boundaries_are_field_specific(self):
+        rows = self.replay([
+            download(1, "https://j.mp./tool.exe", "https://cdn.telegr.am"),
+            download(2, "https://u.to.example/tool.exe", "https://nottelegr.am"),
+            download(3, "https://u.no.example/tool.exe", "https://telegr.am.host.am"),
+            download(4, "https://abc.ewpXlive/tool.exe", "https://abc.ewp.live.example"),
+        ])
+        self.assertCountEqual([(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
+                              [(1, "HostUrl", "URL Shortener"), (2, "ReferrerUrl", "TLD"),
+                               (3, "ReferrerUrl", "TLD")])
+
+    def test_custom_inline_flags_are_scoped_to_each_indicator(self):
+        rules = [r"Strict,(?-i)^beta\.example$,,fixture", r"Other,^alpha\.example$,,fixture"]
+        for order in (rules, rules[::-1]):
+            iocs = "Category,DomainRegex,AllowRegex,Comment\n" + "\n".join(order) + "\n"
+            rows = self.replay([
+                download(1, "https://ALPHA.example/tool.exe", "https://BETA.example"),
+                download(2, "https://beta.example/tool.exe", "https://ALPHA.example"),
+            ], IOCs=iocs)
+            self.assertCountEqual([(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
+                                  [(1, "HostUrl", "Other"), (2, "HostUrl", "Strict"),
+                                   (2, "ReferrerUrl", "Other")])

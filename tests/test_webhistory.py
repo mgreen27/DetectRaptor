@@ -126,3 +126,55 @@ class WebhistoryReplayTests(unittest.TestCase):
                 self.assertCountEqual(
                     [(r["Domain"], r["Category"]) for r in rows],
                     [("device1.example", "Specific"), ("other.example", "Other")] * 2)
+
+    def check_hosts(self, positives, negatives, **args):
+        urls = [f"https://{host}/tool.exe" for host in [*positives, *negatives]]
+        for name in ARTIFACTS:
+            with self.subTest(name=name):
+                rows = self.replay(name, urls, **args)
+                for kind, field in (("Chromium History", "URL"), ("Chromium Download", "Tab_URL")):
+                    self.assertCountEqual(
+                        [(r["ArtifactData"][field], r["Domain"], r["Category"])
+                         for r in rows if r["BrowserArtifact"] == kind],
+                        [(f"https://{host}/tool.exe", domain, category)
+                         for host, (domain, category) in positives.items()])
+
+    def test_encoded_dns_separators_preserve_original_url(self):
+        self.check_hosts({
+            "rclone.org%2e": ("rclone.org", "Data Transfer"),
+            "cdn%2erclone.org": ("cdn.rclone.org", "Data Transfer"),
+            "rclone%2Eorg%2e:443": ("rclone.org", "Data Transfer"),
+        }, ["rclone.org%2eexample.org", "rclone%2eorg@example.org",
+            "notrclone%2Eorg", "rclone.org%2e%2e", "example.org/?next=rclone%2Eorg"])
+
+    def test_direct_ip_requires_a_complete_ipv4_address(self):
+        self.check_hosts({
+            "192.0.2.1.:443": ("192.0.2.1", "Direct IP address"),
+            "255.255.255.255": ("255.255.255.255", "Direct IP address"),
+            "172.32.0.1": ("172.32.0.1", "Direct IP address"),
+            "1.2.3.anydesk.com": ("1.2.3.anydesk.com", "RMM"),
+        }, ["1.2.3.example", "cdn.1.2.3.4", "1.2.3.4.example", "1.2.3", "1.2.3.256",
+            "999.999.999.999", "127.0.0.1", "10.0.0.1", "192.168.1.2", "172.31.255.255"])
+
+    def test_explicit_shorteners_and_hosting_suffixes(self):
+        self.check_hosts({
+            "j.mp.": ("j.mp", "URL Shortener"), "u.to": ("u.to", "URL Shortener"),
+            "u.no": ("u.no", "URL Shortener"), "cdn.goo.gl": ("cdn.goo.gl", "URL Shortener"),
+            "abc.ewp.live.": ("abc.ewp.live", "Phishing Hosting"),
+        }, ["j.mp.example", "u.to.example", "u.no.example", "u.today", "cdn.j.mp", "notu.to",
+            "abc.ewp.live.example", "abc.ewpXlive", "abc.notewp.live"])
+
+    def test_tld_exception_applies_only_to_named_host_and_subdomains(self):
+        self.check_hosts({
+            "nottelegr.am.": ("nottelegr.am", "TLD"),
+            "telegr.am.host.am": ("telegr.am.host.am", "TLD"),
+        }, ["telegr.am", "cdn.telegr.am.", "TELEGR%2Eam"])
+
+    def test_custom_inline_flags_are_scoped_to_each_indicator(self):
+        rules = [r"Strict,(?-i)^beta\.example$,,fixture", r"Other,^alpha\.example$,,fixture"]
+        for order in (rules, rules[::-1]):
+            iocs = "Category,DomainRegex,AllowRegex,Comment\n" + "\n".join(order) + "\n"
+            self.check_hosts({
+                "ALPHA.example": ("ALPHA.example", "Other"),
+                "beta.example": ("beta.example", "Strict"),
+            }, ["BETA.example"], IOCs=iocs)

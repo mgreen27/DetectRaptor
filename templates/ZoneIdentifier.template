@@ -29,14 +29,15 @@ parameters:
   - name: IOCs
     type: csv
     default: |
-%splitme%        Direct Local IP address,"^(10\.|192\.168\.|172\.1[6-9]\.|172\.2[0-9]\.|172\.3[0-1]\.)",,Local IP regex
+%splitme%        Direct Local IP address,"^(?:10\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){2}$",,Local IP regex
 
 sources:
   - precondition:
       SELECT OS From info() where OS = 'windows'
 
     query: |
-      LET FirstPassRegex <= join(array=IOCs.DomainRegex, sep='|')
+      -- Scope custom flags to their own IOC in the shared prefilter.
+      LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
       -- Hide delimiters inside quoted values only for the built-in filter.
       -- An apostrophe opens a quote only at the start of an assigned value.
       -- Keep the original URL for custom filters, hostname parsing and evidence.
@@ -53,8 +54,10 @@ sources:
       -- parse the authority for hostname matching. Keep the full URL as evidence.
       LET Authority(Value) = regex_replace(source=Value,
           re='''^([^:/?#]+://[^/?#]+)[/?#].*$''', replace='$1')
+      -- Normalize only encoded dots in the authority, before parsing.
       LET Host(Value) = if(condition=Value,
-          then=strip(string=url(parse=Authority(Value=Value)).Hostname, suffix='.'))
+          then=strip(string=url(parse=regex_replace(source=Authority(Value=Value),
+              re='''(?i)%2e''', replace='.')).Hostname, suffix='.'))
       LET ParseFields(Fields) = dict(
           ZoneId=Fields.ZoneId,
           HostUrl=Fields.HostUrl,
