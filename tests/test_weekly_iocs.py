@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import bootloaders
 import hijacklibs
+from build_mft_replay_coverage import regex_witness
+from validate_mft import _split_top_level_alternatives
 
 
 def check_pair(case, generator, template, artifact, parameter):
@@ -164,7 +166,7 @@ class HijackLibsTests(unittest.TestCase):
                  for name in ("LastModified", "LastAccess", "LastRecordChange", "Created")}
         mft = stub("Windows.NTFS.MFT", ["FileRegex"], [
             dict(EntryNumber=i, InUse=True, ParentEntryNumber=1, ReferenceCount=1,
-                 FileName=path.rsplit("\\", 1)[-1], FileSize=1, OSPath=path, SI_Lt_FN=False,
+                 FileName=re.split(r"[\\/]", path)[-1], FileSize=1, OSPath=path, SI_Lt_FN=False,
                  Lookalike=path in lookalikes, **times) for i, path in enumerate(paths)])
         mft["sources"][0]["query"] += """
             WHERE FileName =~ FileRegex
@@ -178,6 +180,47 @@ class HijackLibsTests(unittest.TestCase):
             names = [r["DllName"] for r in csv.DictReader(stream)]
         expected = [("C:\\Fixture\\" + name.upper(), name) for name in names]
         self.assertCountEqual(self.mft_hits([p for p, _ in expected]), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_expected_locations_match_the_complete_parent_directory(self):
+        vendor = dict(self.row, Name="vendor.dll",
+                      ExpectedLocations=r"C:\Vendor\App\,%PROGRAMFILES%\Vendor\%VERSION%")
+        feed = hijack_feed(self.row, vendor)
+        excluded = [
+            r"C:\Windows\System32\demo.dll", r"D:\wInDoWs\SySwOw64\DEMO.DLL",
+            r"\\.\C:\Windows\System32\demo.dll", r"\\?\C:\Windows\System32\demo.dll",
+            r"\??\C:\Windows\System32\demo.dll", r"\\?\Volume{ab12-cdef}\Windows\System32\demo.dll",
+            r"C:\\Windows\\System32\\demo.dll", r"C:/Windows/./System32/demo.dll",
+            r"\Windows\SysWOW64\demo.dll", r"C:\Vendor\App\vendor.dll",
+            r"D:\Program Files (x86)\Vendor\v1.2\vendor.dll",
+        ]
+        retained = [
+            r"C:\Windows\System32Backup\demo.dll", r"C:\Fixture\Windows\System32\demo.dll",
+            r"C:\Windows\SysWOW64\Child\demo.dll", r"C:\Fixture\Windows\SysWOW64\demo.dll",
+            r"D:\Vendor\App\vendor.dll", r"C:\Vendor\AppBackup\vendor.dll",
+            r"C:\Program Files\Vendor\v1.2\Child\vendor.dll",
+        ]
+        self.assertCountEqual(self.mft_hits(excluded + retained, feed),
+                              [(path, path.rsplit("\\", 1)[-1]) for path in retained])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shipped_expected_directories_and_system32_lookalikes(self):
+        paths, expected = [], []
+        with (ROOT / "csv/hijacklibs.csv").open(newline="", encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                name, locations = row["DllName"], row["ExpectedLocation"]
+                if not locations:
+                    continue
+                for pattern in _split_top_level_alternatives(locations):
+                    parent = regex_witness(pattern)
+                    if parent.startswith("\\"):
+                        parent = "C:" + parent
+                    paths.append(parent + "\\" + name)
+                if locations in (r"\\Windows\\System32", r"\\Windows\\System32|\\Windows\\SysWOW64"):
+                    for parent in (r"C:\Windows\System32Backup", r"C:\Fixture\Windows\System32"):
+                        paths.append(parent + "\\" + name)
+                        expected.append((paths[-1], name))
+        self.assertCountEqual(self.mft_hits(paths), expected)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_literal_names_and_expected_path_exclusions(self):
