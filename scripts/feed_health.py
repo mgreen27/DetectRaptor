@@ -25,7 +25,7 @@ HEALTH = Path("catalog/feed-health")
 
 
 def inventory(root, name, feed):
-    """Use the same count units as the weekly guards, including repeated CSV rows."""
+    """Track row-level changes, including repeats, separately from per-field coverage."""
     items = Counter()
     if name == "driver":
         from loldrivers_yara import digest_sets

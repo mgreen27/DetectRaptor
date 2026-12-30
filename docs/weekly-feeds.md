@@ -23,11 +23,29 @@ refreshes and checks the combined result before committing the outputs.
 | 15:00 | [Driver YARA](loldrivers-yara.md) | LolDriversYara YAML with both digest lists |
 
 The [weekly runner](../scripts/weekly_feeds.py) rejects incomplete downloads,
-empty outputs and failed native checks. It also rejects a drop of more than
-25% in a primary IOC table, in the distinct digest count for either driver
-YARA category or in the public rule count of any deployed Forge bundle.
-Review legitimate bulk removals before updating the
-baseline. This guard cannot identify every missing indicator.
+empty outputs and failed native checks. It compares the candidate with the
+installed files before replacing any member of a group. A drop of **more
+than 25%** in any one count triggers fallback. Exactly 25% is allowed.
+
+Every primary CSV keeps its row-count check. The runner also counts distinct
+nonempty values after trimming whitespace and ignoring case.
+
+| Feed | Coverage checked independently |
+| --- | --- |
+| Bootloaders | Raw SHA-256 and Authenticode SHA-256 |
+| HijackLibs | DLL names and DLL / expected-location pairs |
+| LOLDrivers Amcache | Raw SHA-1 values in each category |
+| LolRMM | Product names, path patterns, domain patterns, product / path pairs and product / domain pairs |
+| Driver YARA | Distinct digests in each category |
+| YARA Forge | Public rule names in each deployed platform bundle |
+
+For example, repeating one hash across 520 rows cannot replace 517 distinct
+hashes. A product with an empty domain pattern contributes no domain pair.
+For path, domain and expected-location patterns, the runner checks both
+complete fields and their top-level alternatives. Pipes inside groups or
+character classes and escaped pipes stay in their patterns. Replacements
+with the same counts and changes inside a group still need review. Check
+the warning for the affected file, count and field before accepting a bulk removal.
 
 Forge validation checks the source package count during download, tests
 the deployed rules with a positive control and compares embedded rules with
@@ -51,7 +69,7 @@ includes all eight reports in `manifest.json` under `feed_health`.
 - `unknown` means no usable history was recorded. `changed` means installed
   files differ from the record. Neither state claims a last successful refresh.
 
-Counts use the matching fields in each primary CSV, distinct Driver YARA
+Health reports count primary CSV records including repeats, distinct Driver YARA
 digests per category and public Forge rule names per deployed bundle.
 The same rule on two platforms counts twice. Replacing one identity with
 another shows one addition and one removal. A change inside a rule with the

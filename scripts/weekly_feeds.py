@@ -24,21 +24,25 @@ class Feed:
     outputs: tuple[str, ...]
     tests: tuple[str, ...] = ()
     inputs: tuple[str, ...] = ()
+    csv_keys: tuple[tuple[str, ...], ...] = ()
 
 
 # Each producer owns its derived files. Never publish a new CSV with an old query.
 PROJECTS = {
     "bootloaders": Feed(
         ("bootloaders",), ("csv/bootloaders.csv", "vql/Bootloaders.yaml"),
-        ("test_weekly_iocs.BootloaderTests",)),
+        ("test_weekly_iocs.BootloaderTests",),
+        csv_keys=(("SHA256",), ("AuthentiSHA256",))),
     "hijacklibs": Feed(
         ("hijacklibs",), ("csv/hijacklibs.csv", "vql/HijackLibsMFT.yaml"),
-        ("test_weekly_iocs.HijackLibsTests",)),
+        ("test_weekly_iocs.HijackLibsTests",),
+        csv_keys=(("DllName",), ("DllName", "ExpectedLocation"))),
     "loldrivers": Feed(
         ("loldrivers",),
         ("csv/drivers_malicious.csv", "csv/drivers_vulnerable.csv",
          "vql/LolDrivers.yaml", "vql/LolDriversMalicious.yaml", "vql/LolDriversVulnerable.yaml"),
-        ("test_loldrivers",)),
+        ("test_loldrivers",),
+        csv_keys=(("SHA1",),)),
     "lolrmm": Feed(
         ("lolrmm", "sync_mft_lolrmm", "normalize_mft_metadata",
          "build_mft_replay_coverage", "mft", "amcache"),
@@ -47,7 +51,9 @@ PROJECTS = {
          "csv/MFT_Replay_Coverage.csv", "vql/MFT.yaml", "vql/Amcache.yaml"),
         ("test_lolrmm", "test_mft", "test_mft_replay", "test_amcache_dates"),
         ("csv/MFT.csv", "csv/MFT_RMM_IDs.csv", "csv/MFT_RMM_Overrides.csv",
-         "csv/MFT_RMM_Exclusions.csv", "csv/MFT_Whitelist.csv", "vql/LolRMM.yaml")),
+         "csv/MFT_RMM_Exclusions.csv", "csv/MFT_Whitelist.csv", "vql/LolRMM.yaml"),
+        csv_keys=(("Name",), ("PathRegex",), ("DomainRegex",),
+                  ("Name", "PathRegex"), ("Name", "DomainRegex"))),
 }
 
 DRIVER_YARA = Feed(("loldrivers_yara",), ("vql/LolDriversYara.yaml",), ("test_loldrivers_yara",))
@@ -93,13 +99,43 @@ def build(root, stage, feed):
     return {}
 
 
-def check_counts(root, stage, feed):
-    # Apply the LOLDrivers 25% shrink guard to IOC tables and deployed rules.
-    # Count CSV records, including descriptions that span multiple lines.
-    def csv_count(path):
-        with path.open(encoding="utf-8-sig", newline="") as stream:
-            return sum(1 for _ in csv.DictReader(stream, strict=True))
+def csv_counts(path, keys):
+    """Measure each detection field independently so duplicates cannot pad a feed."""
+    from validate_mft import _split_top_level_alternatives
 
+    distinct = {key: set() for key in keys}
+    rows = 0
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        missing = {field for key in keys for field in key} - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{path.name} missing columns: {sorted(missing)}")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"Malformed {path.name} record at line {reader.line_num}")
+            rows += 1
+            for key, seen in distinct.items():
+                values = tuple(row[field].strip().casefold() for field in key)
+                if all(values):
+                    seen.add(values)
+    counts = {"rows": rows}
+    for key, seen in distinct.items():
+        label = "distinct " + "/".join(key)
+        counts[label] = len(seen)
+        if key[-1] in ("PathRegex", "DomainRegex", "ExpectedLocation"):
+            # A product can keep a populated field but lose most of its indicators.
+            # Split only the outer alternatives, preserving their product or DLL.
+            counts[label + " alternatives"] = len({
+                (*values[:-1], pattern.strip())
+                for values in seen
+                for pattern in _split_top_level_alternatives(values[-1])
+                if pattern.strip()
+            })
+    return counts
+
+
+def check_counts(root, stage, feed):
+    # A 25% drop is allowed. Optional fields may be empty in both snapshots.
     if feed == DRIVER_YARA:
         from loldrivers_yara import check_coverage
         name, = feed.outputs
@@ -109,16 +145,18 @@ def check_counts(root, stage, feed):
 
     for name in feed.outputs:
         if name.startswith("csv/") and not name.startswith("csv/MFT"):
-            count, unit = csv_count, "rows"
+            previous = csv_counts(root / name, feed.csv_keys) if (root / name).is_file() else {}
+            current = csv_counts(stage / name, feed.csv_keys)
         elif name.startswith("yara/") and name != "yara/yara-rules-full.yar":
             from validate_weekly_yara import public_count
-            count, unit = public_count, "public rules"
+            previous = {"public rules": public_count(root / name)} if (root / name).is_file() else {}
+            current = {"public rules": public_count(stage / name)}
         else:
             continue
-        previous = count(root / name) if (root / name).is_file() else 0
-        current = count(stage / name)
-        if not current or current < previous * 0.75:
-            raise ValueError(f"{name} fell from {previous} to {current} {unit}")
+        for unit, count in current.items():
+            before = previous.get(unit, 0)
+            if count < before * 0.75 or (not count and unit in ("rows", "public rules")):
+                raise ValueError(f"{name} fell from {before} to {count} {unit}")
 
 
 def verify_yaml(root, outputs, binary):

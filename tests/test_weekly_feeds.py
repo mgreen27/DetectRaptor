@@ -1,6 +1,7 @@
 """Isolation, rollback and publication checks for the weekly feed runner."""
 
 import contextlib
+import csv
 import gzip
 import io
 import json
@@ -22,6 +23,17 @@ import weekly_feeds as weekly
 
 OLD = b"Indicator\nold\n"
 NEW = b"Indicator\nnew\n"
+
+
+def project_csv(project, values):
+    """Use the project's matching columns even when testing with inert writers."""
+    fields = weekly.feed_health.CSV_FIELDS[project]
+    stream = io.StringIO()
+    writer = csv.writer(stream)
+    writer.writerow(fields)
+    for value in values:
+        writer.writerow([value] * len(fields))
+    return stream.getvalue().encode()
 
 
 class WeeklyFeedTests(unittest.TestCase):
@@ -51,7 +63,7 @@ class WeeklyFeedTests(unittest.TestCase):
     def test_each_project_failure_keeps_entire_group_and_all_others_refresh(self):
         # Run the actual ordered generator subprocesses with inert local writers.
         # The last program fails after writing all outputs, including the MFT seeds.
-        for feed in weekly.PROJECTS.values():
+        for name, feed in weekly.PROJECTS.items():
             for generator in feed.generators:
                 (self.root / "scripts" / (generator + ".py")).write_text("")
             script = self.root / "scripts" / (feed.generators[-1] + ".py")
@@ -59,14 +71,14 @@ class WeeklyFeedTests(unittest.TestCase):
                 "from pathlib import Path\n"
                 "assert Path.cwd().name == 'scripts'\n"
                 "assert not Path('yara-forge-rules').exists()\n"
-                f"for path in {feed.outputs!r}: (Path('..') / path).write_bytes({NEW!r})\n"
+                f"for path in {feed.outputs!r}: (Path('..') / path).write_bytes({project_csv(name, ['new'])!r})\n"
                 "Path('../vql/unowned.yaml').touch()\n"
                 "if Path('fail.py').read_text() == Path(__file__).stem: raise SystemExit(1)\n")
         (self.root / "scripts/yara-forge-rules").mkdir()
         for failed, group in weekly.PROJECTS.items():
-            for feed in weekly.PROJECTS.values():
+            for name, feed in weekly.PROJECTS.items():
                 for output in feed.outputs:
-                    (self.root / output).write_bytes(OLD)
+                    (self.root / output).write_bytes(project_csv(name, ["old"]))
             (self.root / "scripts/fail.py").write_text(group.generators[-1])
             with self.subTest(failed=failed), patch.object(weekly, "validate") as validate:
                 log = self.run_group("projects")
@@ -76,7 +88,7 @@ class WeeklyFeedTests(unittest.TestCase):
                 self.assertFalse((self.root / "vql/unowned.yaml").exists())
                 for name, feed in weekly.PROJECTS.items():
                     for output in feed.outputs:
-                        expected = OLD if name == failed else NEW
+                        expected = project_csv(name, ["old" if name == failed else "new"])
                         self.assertEqual((self.root / output).read_bytes(), expected, output)
 
     def test_rejected_candidate_rechecks_previous_and_blocks_invalid_fallback(self):
@@ -121,17 +133,116 @@ class WeeklyFeedTests(unittest.TestCase):
             self.assertEqual((self.root / name).read_bytes(), OLD)
 
     def test_count_guard_rejects_truncated_csv_but_allows_quarter_drop(self):
-        for feed in weekly.PROJECTS.values():
+        for project, feed in weekly.PROJECTS.items():
             stage = self.root / "stage"
             (stage / "csv").mkdir(parents=True, exist_ok=True)
             for name in feed.outputs:
                 if name.startswith("csv/"):
-                    (self.root / name).write_bytes(b"Name\nA\nB\nC\nD\n")
-                    (stage / name).write_bytes(b'Name\n"A\nA"\nB\nC\n')
+                    (self.root / name).write_bytes(project_csv(project, "ABCD"))
+                    (stage / name).write_bytes(project_csv(project, ["A\nA", "B", "C"]))
             weekly.check_counts(self.root, stage, feed)
-            (stage / feed.outputs[0]).write_bytes(b"Name\nA\nB\n")
+            (stage / feed.outputs[0]).write_bytes(project_csv(project, "AB"))
             with self.subTest(group=feed.generators[0]), self.assertRaisesRegex(ValueError, "fell"):
                 weekly.check_counts(self.root, stage, feed)
+
+    def test_equal_row_count_cannot_hide_lost_indicators(self):
+        stage = self.root / "stage"
+        (stage / "csv").mkdir(parents=True)
+        for project, column in (
+            ("bootloaders", "SHA256"), ("bootloaders", "AuthentiSHA256"),
+            ("loldrivers", "SHA1"), ("hijacklibs", "DllName"),
+            ("lolrmm", "Name"), ("lolrmm", "DomainRegex"), ("lolrmm", "PathRegex"),
+        ):
+            feed = weekly.PROJECTS[project]
+            fields = weekly.feed_health.CSV_FIELDS[project]
+            for name in feed.outputs:
+                if name.startswith("csv/") and not name.startswith("csv/MFT"):
+                    (self.root / name).write_bytes(project_csv(project, "ABCD"))
+                    (stage / name).write_bytes(project_csv(project, "ABCD"))
+            with self.subTest(project=project, column=column):
+                with (stage / feed.outputs[0]).open("w", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=fields)
+                    writer.writeheader()
+                    for value, duplicate in zip("ABCD", ("A", "a", " A ", "")):
+                        writer.writerow({k: duplicate if k == column else value for k in fields})
+                with self.assertRaisesRegex(ValueError, column):
+                    weekly.check_counts(self.root, stage, feed)
+
+    def test_product_pattern_pairs_and_quarter_boundary(self):
+        # All products and both domain patterns remain. Only their pairings change.
+        feed = weekly.PROJECTS["lolrmm"]
+        path = feed.outputs[0]
+        header = "Name,PathRegex,DomainRegex\n"
+        (self.root / path).write_text(header + "A,p,x\nA,p,y\nB,q,x\nB,q,y\n")
+        stage = self.root / "stage"
+        (stage / "csv").mkdir(parents=True)
+        (stage / path).write_text(header + "A,p,x\nA,p,y\nB,q,y\nB,q,y\n")
+        weekly.check_counts(self.root, stage, feed)
+        (stage / path).write_text(header + "A,p,x\nA,p,x\nB,q,y\nB,q,y\n")
+        with self.assertRaisesRegex(ValueError, "4 to 2 .*DomainRegex"):
+            weekly.check_counts(self.root, stage, feed)
+
+    def test_patterns_cannot_lose_alternatives_with_all_products_still_populated(self):
+        feed = weekly.PROJECTS["lolrmm"]
+        path = feed.outputs[0]
+        stage = self.root / "stage"
+        (stage / "csv").mkdir(parents=True)
+        header = "Name,PathRegex,DomainRegex\n"
+        # Each regex has four alternatives, including a group, an escaped pipe
+        # and a character class. Copying a shared indicator loses attribution.
+        pattern = r"(a|b)|c\|d|[e|f]|g"
+        (self.root / path).write_text(header + f"A,{pattern},{pattern}\nB,{pattern},{pattern}\n")
+        for field in ("PathRegex", "DomainRegex"):
+            with self.subTest(field=field):
+                paths, domains = ("g", pattern) if field == "PathRegex" else (pattern, "g")
+                (stage / path).write_text(header + f"A,{pattern},{pattern}\nB,{paths},{domains}\n")
+                with self.assertRaisesRegex(ValueError, f"8 to 5 .*Name/{field}"):
+                    weekly.check_counts(self.root, stage, feed)
+
+    def test_optional_field_can_stay_empty_but_cannot_disappear(self):
+        feed = weekly.PROJECTS["bootloaders"]
+        path = feed.outputs[0]
+        stage = self.root / "stage"
+        (stage / "csv").mkdir(parents=True)
+        table = "SHA256,AuthentiSHA256\nA,\n"
+        (self.root / path).write_text(table)
+        (stage / path).write_text(table)
+        weekly.check_counts(self.root, stage, feed)
+        for broken in ("SHA256\nA\n", "SHA256,AuthentiSHA256\nA\n"):
+            (stage / path).write_text(broken)
+            with self.subTest(table=broken), self.assertRaises(ValueError):
+                weekly.check_counts(self.root, stage, feed)
+
+    def test_same_size_collapse_retains_group_and_continues_projects(self):
+        for project, feed in weekly.PROJECTS.items():
+            for path in feed.outputs:
+                (self.root / path).write_bytes(project_csv(project, "ABCD"))
+        previous = {path: (self.root / path).read_bytes()
+                    for project in ("bootloaders", "lolrmm") for path in weekly.PROJECTS[project].outputs}
+
+        def build(root, stage, feed):
+            project = feed.generators[0]
+            for path in feed.outputs:
+                (stage / path).parent.mkdir(exist_ok=True)
+                (stage / path).write_bytes(project_csv(project, "EFGH"))
+            if project == "bootloaders":
+                (stage / feed.outputs[0]).write_text("SHA256,AuthentiSHA256\nA,E\nA,F\nA,G\nA,H\n")
+            if project == "lolrmm":
+                (stage / feed.outputs[0]).write_text("Name,PathRegex,DomainRegex\nA,p,x\nB,q,\nC,r,\nD,s,\n")
+
+        with patch.object(weekly, "build", build), patch.object(weekly, "validate") as validate:
+            log = self.run_group("projects")
+        for project, feed in weekly.PROJECTS.items():
+            with self.subTest(project=project):
+                retained = project in ("bootloaders", "lolrmm")
+                report = json.loads((self.root / f"catalog/feed-health/{project}.json").read_text())
+                self.assertEqual(report["status"], "retained" if retained else "healthy")
+                if retained:
+                    self.assertIn("::warning::Weekly " + project, log)
+                    validate.assert_any_call(self.root, project, feed, str(Path(sys.executable).resolve()))
+                for path in feed.outputs:
+                    expected = previous[path] if retained else project_csv(project, "EFGH")
+                    self.assertEqual((self.root / path).read_bytes(), expected, path)
 
     def test_count_guard_covers_each_platform_and_ignores_private_helpers(self):
         def bundle(path, size):
