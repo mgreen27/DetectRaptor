@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `a1cd74e5adc6dc6cf2a87749663027208cefa974e6488ac99dbe450731e4e961`
+- CSV SHA-256 `b5b41c29963340b1f1e3299fbf6f3922cf063e36a893631ca37d2f0cf071c372`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -510,10 +510,16 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 Source `security` · Event IDs `^(4688)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{]|(?:^|[^\\])(?:\\[tnr])+)(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[(\s\\/"'=:;&|{]|(?:^|[^\\])(?:\\[tnr]|(?:\\\\)*\\u0026)+)(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}>]|\\(?:["tnr]|u0026|u003e))
 ```
 
 Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable or contain indentation and line breaks serialized by EVTX. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
+
+EvtxHunter can return structured command data without a rendered message.
+The rule recognizes both literal and serialized command separators, including
+ampersands and output redirection. A doubled path backslash stays literal.
+For a rendered message containing escape-like filenames, the final check
+quotes that field to distinguish a path component from a separator.
 
 ### 10. `win_ntdsutil_execution`
 
@@ -792,17 +798,30 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"Set-MpPreference\\?"|'Set-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\(?:\\(?:[^\s#;|&\\"']|\\\\)*|[^\s#;|&\\"'][^\s#;|&"']*)?))*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:(?:\$?true|1)|\((?:\s|\\[trn])*(?:\[bool\](?:\s|\\[trn])*)?(?:\$?true|1)(?:\s|\\[trn])*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"(?:Set|Add)-MpPreference\\?"|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\(?:\\(?:[^\s#;|&\\"']|\\\\)*|[^\s#;|&\\"'][^\s#;|&"']*)?))*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\((?:[ \t]|\\t)*)?(?:\\?"[ \t]*(?:[^\s"\\]|\\[^\s"tnr]|\\[tnr][^\s"\\])[^"\r\n]*"|'[ \t]*(?:[^\s'\\]|\\[^\s'tnr]|\\[tnr][^\s'\\])[^'\r\n]*'|(?:\$(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\$(?:\{[\w:]+\}|\([^\s)][^)\r\n]*\))|[^\s;|&#"'(){}$\\-]|\\(?:[^\s"';|&#tnru]|[tnr]\w|u[a-z_]))[^\s;|&#"'){}]*))|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?"Set-MpPreference\\?"|'Set-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\"'\x60]+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&"'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:(?:\$?true|1)|\((?:\s|\\[trn])*(?:\[bool\](?:\s|\\[trn])*)?(?:\$?true|1)(?:\s|\\[trn])*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?"(?:Set|Add)-MpPreference\\?"|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\"'\x60]+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&"'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-ExclusionPath(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:\((?:[ \t]|\\t)*)?(?:\\?"[ \t]*(?:[^\s"$\\]|\\[^\s"tnr]|\\[tnr][^\s"\\]|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}|\([^\s)][^)\r\n]*\)))[^"\r\n]*"|'[ \t]*(?:[^\s'\\]|\\[^\s'tnr]|\\[tnr][^\s'\\])[^'\r\n]*'|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}|\([^\s)][^)\r\n]*\))|[^\s;|&#"'(){}$@\\\x60-]|\\(?:[^\s"';|&#tnru]|[tnr]\w|u[a-z_])|@(?:[^\s(;|&#]|\((?:[ \t]|\\t)*(?:[^\s)\\]|\\[^\st)]|\\t\w)))[^\s;|&#"')}]*)|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
 A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Check the policy source and account before assigning intent.
 
 | Part of the expression | What it checks |
 | --- | --- |
-| Invocation | A bare cmdlet or a quoted cmdlet after the call operator. EVTX can serialize the ampersand as `\u0026`. Earlier arguments may contain quoted or unquoted drive paths. In EVTX, doubled backslashes in a path are distinct from a serialized line break between commands. |
+| Invocation | A bare cmdlet or a quoted cmdlet after the call operator. EVTX can serialize the ampersand as `\u0026`. Earlier arguments may contain quoted paths, drive paths, UNC shares, root-relative or relative paths, and environment-variable paths. |
 | Disable value | Only an affirmative literal qualifies. Inside parentheses, spaces, tabs and line breaks can surround the value and separate it from a boolean cast. Outside parentheses a new statement cannot supply the missing value. |
-| Path exclusion | A set or add operation must supply a value. A closing event field quote, an empty string or the next switch cannot supply the path. The match includes quoted paths with spaces. |
+| Path exclusion | A set or add operation must supply a value. A closing event field quote, an empty string or array, a null value, the next switch or a later statement cannot supply the path. The match includes quoted paths with spaces. |
 | Variable name | The alternatives for lengths 1–3, 5 or more, and four-character names exclude the automatic null variable without a lookahead. A variable name alone cannot establish its runtime value. |
+
+A backtick immediately before LF or CRLF continues the same statement.
+The rule accepts the continuation before a parameter or value. The raw
+history and autosave rules see only text in the current history record
+or file. PSReadLine does not join separate history rows.
+
+For possible path arguments the final EVTX check decodes statement breaks
+and ampersands in structured fields while keeping literal backslash pairs.
+The rendered message is already text. This distinguishes a root-relative
+folder such as `\notes` from a newline followed by another statement.
+The outer event filter still searches the original formatted fields.
+An empty interpolated null value is excluded. Single-quoted text remains
+literal. The original event fields are preserved for review.
 
 ### 20. `win_proxy_hunter`
 

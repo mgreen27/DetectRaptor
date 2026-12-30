@@ -82,17 +82,46 @@ sources:
             IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
 
+      -- A literal backslash in a JSON field is doubled. Keep those pairs
+      -- intact and decode only statement boundaries in the structured fields.
+      -- The rendered Message already contains ordinary PowerShell text.
+      LET StatementText(Value) = regex_replace(
+          source=format(format='%v', args=[Value]),
+          re='''\\\\|\\(?:[rn]|u0026)''',
+          replace_lambda='''x=>if(condition=x = "\\n", then="\n",
+              else=if(condition=x = "\\r", then="\r",
+              else=if(condition=x = "\\u0026", then="&", else=x)))''')
+
+      LET CommandText(ID) = if(
+          condition=ID = 'win_powershell_tamper_with_windows_defender'
+              -- A path can start at a value boundary or contain doubled
+              -- backslashes. Keep original escapes in ordinary command hits.
+              AND SearchText =~ '''(?:[ \t:(\\]|\\t|\$\{?env:\w+\}?)\\''',
+          then=format(format='%v %v %v',
+              args=[StatementText(Value=EventData),
+                    StatementText(Value=get(field='UserData')), Message]),
+          -- A literal escape in a filename in Message is not a shell operator.
+          else=if(condition=ID = 'win_vssadmin_execution'
+                      AND Message =~ '''\\u00(?:26|3e)''',
+              then=format(format='%v %v %v',
+                  args=[EventData, get(field='UserData'), dict(Text=Message)]),
+              else=SearchText))
+
       -- Test each original rule independently, including its own exclusions.
       SELECT * FROM foreach(row=Scans, query={
           SELECT * FROM foreach(row=Candidates, query={
               SELECT EventTime, Computer,
                      Rule + dict(HitString=UniqueHits(
-                         Text=SearchText, Pattern=Rule.Regex, Seen=dict())) AS Detection,
+                         Text=Evidence, Pattern=Rule.Regex, Seen=dict())) AS Detection,
                      Channel, EventID, UserSID, Username, EventData, Message, OSPath
-              FROM foreach(row=Rules)
-              WHERE str(str=EventID) =~ EventIdRegex
-                AND SearchText =~ Rule.Regex
-                AND NOT (Rule.IgnoreRegex AND SearchText =~ Rule.IgnoreRegex)
+              FROM foreach(row={
+                  SELECT Rule, CommandText(ID=Rule.ID) AS Evidence
+                  FROM foreach(row=Rules)
+                  WHERE str(str=EventID) =~ EventIdRegex
+                    AND SearchText =~ Rule.Regex
+                    AND NOT (Rule.IgnoreRegex AND SearchText =~ Rule.IgnoreRegex)
+              })
+              WHERE Evidence = SearchText OR Evidence =~ Rule.Regex
           })
       })
 

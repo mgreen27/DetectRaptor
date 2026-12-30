@@ -148,6 +148,52 @@ class EvtxDifferentialTests(unittest.TestCase):
         self.assertEqual({r["OSPath"] for r in rows}, {f"control-{i}" for i in range(len(cases))})
         self.assertEqual({r["Detection"]["ID"] for r in rows}, ids)
 
+    def test_4688_recovery_command_separators_in_data_and_message(self):
+        # EvtxHunter formats EventData as JSON, escaping & and >. A rendered
+        # message, when present, contains the original command text.
+        events = {}
+        expected = []
+        rule_id = "win_vssadmin_execution"
+
+        def add_case(text, alert):
+            for mode in ("data", "message", "both"):
+                label = f"{mode} {text}"
+                events[label] = event(
+                    "security", 4688, message=None if mode == "data" else text,
+                    data=None if mode == "message" else {"CommandLine": text})
+                if alert:
+                    expected.append((label, rule_id))
+
+        for action, alert in (
+            ("vssadmin delete shadows /all", True),
+            ("bcdedit /set {default} recoveryenabled no", True),
+            ("vssadmin list shadows", False),
+            ("bcdedit /set {default} recoveryenabled yes", False),
+            ("otherbcdedit /set {default} recoveryenabled no", False),
+            ("vssadmin delete shadowsuffix", False),
+        ):
+            for command in (
+                "echo test&" + action, "echo test&&" + action,
+                action + "&echo test", action + "&&echo test", action + ">NUL",
+            ):
+                add_case("cmd.exe /c " + command, alert)
+        # Literal path and argument text can resemble a serialized separator.
+        add_case(r"C:\Tools\u0026vssadmin.exe delete shadows /all", False)
+        add_case(r"bcdedit /set {default} recoveryenabled no\u0026echo", False)
+        add_case(r"bcdedit /set {default} recoveryenabled no\u003eNUL", False)
+        add_case(r"C:\Tools\u0026fixture&vssadmin delete shadows /all", True)
+        add_case(r"cmd.exe /c echo C:\&vssadmin delete shadows /all", True)
+        events["wrong-id"] = event("security", 46880, data={
+            "CommandLine": "echo test&vssadmin delete shadows /all"})
+        for selector in (".*", f"^{rule_id}$"):
+            with self.subTest(selector=selector):
+                rows = collect(self.artifact, event_source(events),
+                               args=dict(self.args, DetectionRegex=selector))
+                self.assertCountEqual(
+                    [(r["OSPath"], r["Detection"]["ID"]) for r in rows], expected)
+                for row in rows:
+                    self.assertTrue(row["Detection"]["HitString"])
+
     def test_ignore_regex_only_suppresses_its_own_rule(self):
         table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
         table["default"] = (

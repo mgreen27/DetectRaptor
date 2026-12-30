@@ -210,6 +210,70 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_continuations_require_a_backtick(self):
+        cases = []
+        for newline in ("\n", "\r\n"):
+            for join, continued in (("`" + newline, True), (newline, False), ("` " + newline, False)):
+                for value, affirmative in (("$true", True), ("$false", False)):
+                    expected = DEFENDER if continued and affirmative else None
+                    for text in (
+                        f"Set-MpPreference {join}  -DisableRealtimeMonitoring {value}",
+                        f"Set-MpPreference -DisableRealtimeMonitoring {join}  {value}",
+                    ):
+                        cases.append(("powershell", 4104, text, expected))
+                cases.append(("powershell", 4104, f"Add-MpPreference -ExclusionPath {join}  C:\\Lab",
+                              DEFENDER if continued else None))
+        self.assert_evtx_matches(cases)
+        # Real PSReadLine history can be split at physical line breaks.
+        # This exercises only text available together in a single record.
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_previous_paths_do_not_join_statements(self):
+        cases = []
+        for path in (r"\\server\dir\example.exe", r"$env:SystemRoot\example.exe",
+                     r".\example.exe", r"..\example.exe", r"\SystemRoot\example.exe",
+                     r"\reports\notes\example.exe", r"C:\Windows\test.exe"):
+            prefix = "Set-MpPreference -ExclusionProcess " + path
+            for gap in (" ", "\t", "\n ", "\r\n ", "; ", "& ", " | ", " # "):
+                for tail, expected in (("-DisableRealtimeMonitoring $true", DEFENDER),
+                                       ("-DisableRealtimeMonitoring $false", None),
+                                       (r"-ExclusionPath C:\Lab", DEFENDER)):
+                    cases.append(("powershell", 4104, prefix + gap + tail,
+                                  expected if gap in (" ", "\t") else None))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_boolean_followed_by_serialized_break_is_not_a_path(self):
+        first = "Set-MpPreference -DisableRealtimeMonitoring $true"
+        second = "Set-MpPreference -DisableBlockAtFirstSeen $true"
+        cases = [("powershell", 4104, first + gap + second, DEFENDER)
+                 for gap in ("\r\n", "\n  ")]
+        expected = [
+            ['"' + first + r"\r", r"\n" + second + '"'],
+            ['"' + first + r"\n", " " + second + '"'],
+        ]
+        for row in self.assert_evtx_matches(cases):
+            self.assertEqual(row["Detection"]["HitString"], expected[int(row["OSPath"])])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_empty_path_does_not_consume_another_statement(self):
+        cases = []
+        for command in ("Add-MpPreference", "Set-MpPreference -Force"):
+            prefix = command + " -ExclusionPath "
+            for sep in ("\n", "\r\n", "\r"):
+                for statement in ("Write-Output test", "return", "  Write-Output test"):
+                    cases.append(("powershell", 4104, prefix + sep + statement, None))
+            for arg in ("@()", "@( )", "@(\t)", "@( \t\t )", "${null}", '"$null"', '"${null}"', '" $Null "', "($null)"):
+                cases.append(("powershell", 4104, prefix + arg, None))
+            for arg in (r"\notes", r"\reports", r"\temp", "${nulls}", '"$folder"', '"$nulls"',
+                        r'"${env:TEMP}\file"', "'$null'", r"@('C:\Lab')"):
+                cases.append(("powershell", 4104, prefix + arg, DEFENDER))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_defender_exclusion_requires_a_value(self):
         cases = []
         for command in ("Set-MpPreference -Force", "Add-MpPreference"):
