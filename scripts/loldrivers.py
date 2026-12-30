@@ -88,6 +88,37 @@ def unique_hashes(*groups):
     return list(by_hash.values())
 
 
+def associations(rows, category):
+    """Count each source once per category and raw SHA-1, regardless of order."""
+    result = set()
+    for row in rows:
+        digest = (row.get("SHA1") or "").strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{40}", digest):
+            raise ValueError(f"Invalid {category} driver SHA1")
+        additional = json.loads(row.get("AdditionalSources") or "null")
+        if not isinstance(additional, list):
+            raise ValueError(f"Invalid {category} driver AdditionalSources")
+        for entry in (row, *additional):
+            if not isinstance(entry, dict):
+                raise ValueError(f"Invalid {category} driver source")
+            label = entry.get("Category")
+            url = entry.get("LolDriversUrl")
+            if not isinstance(label, str) or CATEGORIES.get(label.strip().lower()) != category:
+                raise ValueError(f"Mismatched {category} driver source category")
+            if not isinstance(url, str) or not url.strip():
+                raise ValueError(f"Missing {category} driver source")
+            result.add((category, digest, url.strip().casefold().rstrip("/")))
+    return result
+
+
+def check_associations(previous, candidate):
+    """Digests may retire. A retained digest must keep all of its old sources."""
+    retained = {item[:2] for item in candidate}
+    lost = sum(key[:2] in retained and key not in candidate for key in previous)
+    if lost:
+        raise ValueError(f"Lost {lost} LOLDrivers source associations on retained SHA1s")
+
+
 def table(rows, *, embedded=False):
     stream = io.StringIO()
     writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
@@ -114,9 +145,11 @@ def build(data, root=ROOT):
             # Reject apparently truncated snapshots even when both lists are nonempty.
             if path.exists():
                 with path.open(encoding="utf-8", newline="") as stream:
-                    previous = len({row["SHA1"] for row in csv.DictReader(stream)})
+                    previous_sources = associations(csv.DictReader(stream, strict=True), suffix)
+                previous = len({sha1 for _, sha1, _ in previous_sources})
                 if len(rows) < previous * 0.75:
                     raise ValueError(f"{suffix} driver SHA1 count fell from {previous} to {len(rows)}")
+                check_associations(previous_sources, associations(rows, suffix))
             outputs[path] = table(rows)
 
         name = f"LolDrivers{suffix}"

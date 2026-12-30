@@ -72,8 +72,7 @@ def _replay(binary, path, data):
     if ("ERROR:yara:" in result.stderr or "[ERROR]" in result.stderr
             or hits != [{"Rule": "DetectRaptor_Weekly_Control", "Bytes": len(data)}]):
         raise ValueError(f"Native YARA replay failed for {path.name}: {result.stderr[-1200:]}")
-    if path.name.endswith("_process.yar"):
-        validate_yara_golden.process_match(binary, path)
+    validate_yara_golden.probe_match(binary, path)
 
 
 def validate(root, feed, binary):

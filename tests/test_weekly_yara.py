@@ -159,10 +159,11 @@ class WeeklyYaraTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_webshell_refresh_requires_self_match_before_promotion_and_on_fallback(self):
-        # Both candidates compile and pass the injected positive control.
-        # Only the smaller-size condition can match the bundle itself.
-        good = b"rule Candidate { condition: filesize < 4096 }\n"
-        bad = b"rule Candidate { condition: filesize > 4096 }\n"
+        # Both candidates have the named positive hit and no benign hits.
+        # Only the good one also matches its own bundle text.
+        good = self.probe_fixture("webshells.yar")
+        _, probe = golden.PROBES["webshells.yar"]
+        bad = self.probe_fixture("webshells.yar", f"filesize == {len(probe)}")
         feed = weekly.FORGE["webshell"]
 
         def build(root, stage, group):
@@ -170,8 +171,9 @@ class WeeklyYaraTests(unittest.TestCase):
             (stage / "vql").mkdir()
             self.webshell(candidate, stage)
 
-        for installed, candidate, status in ((RULE, bad, "retained"), (bad, bad, "failed"),
-                                             (RULE, good, "healthy")):
+        previous_good = good + b"\n"
+        for installed, candidate, status in ((previous_good, bad, "retained"), (bad, bad, "failed"),
+                                             (previous_good, good, "healthy")):
             self.webshell(installed)
             previous = [(self.root / name).read_bytes() for name in feed.outputs]
             with self.subTest(status=status), patch.object(weekly, "build", build), \
@@ -195,23 +197,23 @@ class WeeklyYaraTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_native_replay_covers_all_platforms_and_missing_private_helper(self):
-        self.webshell(b'rule ExistingHit { condition: true }\n')
+        self.webshell(self.probe_fixture("webshells.yar"))
         check.validate(self.root, "webshell", BINARY)
-        self.files()
+        self.file_fixtures(self.root)
         check.validate(self.root, "file", BINARY)
         for platform in check.PROCESS:
-            self.process(platform, self.process_fixture(platform))
+            self.process(platform, self.probe_fixture(f"full_{platform}_process.yar"))
         check.validate(self.root, "process", BINARY)
         self.process("macos", b"rule Example { condition: MissingHelper }\n")
         with self.assertRaisesRegex(ValueError, "full_macos_process"):
             check.validate(self.root, "process", BINARY)
 
     @staticmethod
-    def process_fixture(platform, condition=None):
+    def probe_fixture(filename, condition=None):
         # Preserve every public name while replacing the source with inert
         # test conditions. Never copy a shipped YARA bundle to a temp file.
-        path = ROOT / f"yara/full_{platform}_process.yar"
-        expected, probe = golden.PROCESS_PROBES[path.name]
+        path = ROOT / "yara" / filename
+        expected, probe = golden.PROBES[path.name]
         names = sorted(n.decode() for n in check.public_rules(path))
         names.remove(expected)
         condition = condition or f"filesize == {len(probe)} or filesize > 256"
@@ -219,25 +221,77 @@ class WeeklyYaraTests(unittest.TestCase):
         rules.extend(f"rule {name} {{ condition: false }}" for name in names)
         return ("\n".join(rules) + "\n").encode()
 
+    def file_fixtures(self, root, rejected=None):
+        # Keep a matching inert source package, including rules that occur
+        # on several platforms. No original rule body is copied to staging.
+        package = {}
+        for platform in check.FILE_LIMITS:
+            name = f"full_{platform}_file.yar.gz"
+            data = self.probe_fixture(name, "filesize > 256" if name == rejected else None)
+            (root / "yara" / name).write_bytes(gzip.compress(data))
+            package.update((line.split()[1], line) for line in data.splitlines())
+        header = f"/*\n * Number of Rules: {len(package)}\n */\n".encode()
+        (root / "yara/yara-rules-full.yar").write_bytes(header + b"\n".join(package.values()))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_file_and_webshell_reject_generic_hits_and_missing_named_hits(self):
+        names = [f"full_{p}_file.yar.gz" for p in check.FILE_LIMITS] + ["webshells.yar"]
+        for name in names:
+            for condition in ("filesize > 0", "filesize > 256"):
+                with self.subTest(bundle=name, condition=condition):
+                    path = self.rules / name
+                    data = self.probe_fixture(name, condition)
+                    path.write_bytes(gzip.compress(data) if path.suffix == ".gz" else data)
+                    self.assertEqual(check.public_rules(path), check.public_rules(ROOT / "yara" / name))
+                    golden.self_match(BINARY, path)
+                    with self.assertRaisesRegex(ValueError, "probe failed"):
+                        check._replay(BINARY, path, data)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_file_and_webshell_preserve_whole_group_after_probe_failure(self):
+        self.file_fixtures(self.root)
+        self.webshell(self.probe_fixture("webshells.yar"))
+
+        def build(root, stage, group):
+            (stage / "yara").mkdir()
+            (stage / "vql").mkdir()
+            if group == weekly.FORGE["file"]:
+                self.file_fixtures(stage, rejected="full_linux_file.yar.gz")
+            else:
+                self.webshell(self.probe_fixture("webshells.yar", "true"), stage)
+
+        for name in ("file", "webshell"):
+            feed = weekly.FORGE[name]
+            previous = {path: (self.root / path).read_bytes() for path in feed.outputs}
+            with self.subTest(feed=name), patch.object(weekly, "build", build), \
+                    patch.object(weekly, "promote") as promote, \
+                    patch.dict(os.environ, GITHUB_OUTPUT="", GITHUB_STEP_SUMMARY=""), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as log:
+                self.assertFalse(weekly.refresh(self.root, name, feed, BINARY))
+                self.assertIn(f"{name} probe failed", log.getvalue())
+                self.assertEqual(weekly.feed_health.read_state(self.root, name)["status"], "retained")
+                promote.assert_not_called()
+                self.assertEqual({path: (self.root / path).read_bytes() for path in feed.outputs}, previous)
+
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_count_preserving_always_matching_candidates_fail_for_every_platform(self):
         for platform in check.PROCESS:
-            self.process(platform, self.process_fixture(platform))
+            self.process(platform, self.probe_fixture(f"full_{platform}_process.yar"))
         for platform in check.PROCESS:
             with self.subTest(platform=platform):
-                self.process(platform, self.process_fixture(platform, "true"))
+                self.process(platform, self.probe_fixture(f"full_{platform}_process.yar", "true"))
                 path = f"yara/full_{platform}_process.yar"
                 self.assertEqual(check.public_rules(self.root / path), check.public_rules(ROOT / path))
                 golden.self_match(BINARY, self.root / path)
                 with self.assertRaisesRegex(ValueError, "process probe"):
                     check.validate(self.root, "process", BINARY)
-                self.process(platform, self.process_fixture(platform))
+                self.process(platform, self.probe_fixture(f"full_{platform}_process.yar"))
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_process_refresh_keeps_all_previous_outputs_if_one_platform_loses_its_hit(self):
         feed = weekly.FORGE["process"]
         for platform in check.PROCESS:
-            self.process(platform, self.process_fixture(platform))
+            self.process(platform, self.probe_fixture(f"full_{platform}_process.yar"))
         previous = {name: (self.root / name).read_bytes() for name in feed.outputs}
 
         def build(root, stage, group):
@@ -246,7 +300,7 @@ class WeeklyYaraTests(unittest.TestCase):
             # macOS still matches its own rule text, but loses its positive fixture.
             for platform in check.PROCESS:
                 condition = "filesize > 256" if platform == "macos" else None
-                self.process(platform, self.process_fixture(platform, condition), stage)
+                self.process(platform, self.probe_fixture(f"full_{platform}_process.yar", condition), stage)
 
         with patch.object(weekly, "build", build), patch.object(weekly, "promote") as promote, \
                 patch.dict(os.environ, GITHUB_OUTPUT="", GITHUB_STEP_SUMMARY=""), \

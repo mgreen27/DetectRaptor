@@ -47,10 +47,10 @@ class GoldenYaraTests(unittest.TestCase):
             return Mock(stderr="", stdout=json.dumps(dict(Rule="SelfCheck", Bytes=len(RULE), Filename=path.name)))
 
         run.side_effect = query
-        with redirect_stdout(io.StringIO()), patch.object(golden, "process_match") as probes:
+        with redirect_stdout(io.StringIO()), patch.object(golden, "probe_match") as probes:
             golden.validate(self.root, "unused")
             self.assertCountEqual([c.args[1].name for c in probes.call_args_list],
-                                  [f"full_{platform}_process.yar" for platform in ("windows", "linux", "macos")])
+                                  list(golden.BUNDLES.values()))
             self.assertCountEqual(seen, list((self.root / "yara").iterdir()))
             self.assertEqual(len(seen), 7)
             self.expected.write_text("{}")
@@ -83,7 +83,7 @@ class GoldenYaraTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native golden replay")
     def test_native_golden_replay_requires_a_real_self_match(self):
-        with redirect_stdout(io.StringIO()), patch.object(golden, "process_match"):
+        with redirect_stdout(io.StringIO()), patch.object(golden, "probe_match"):
             golden.validate(self.root, BINARY)
         for rule in (b"rule NoHit { condition: false }", b"rule Broken { condition: MissingHelper }"):
             self.bundle.write_bytes(gzip.compress(rule))
@@ -91,22 +91,33 @@ class GoldenYaraTests(unittest.TestCase):
                 golden.self_match(BINARY, self.bundle)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native golden replay")
-    def test_shipped_process_rules_match_only_the_expected_platform_probes(self):
-        for platform in ("windows", "linux", "macos"):
-            with self.subTest(platform=platform):
-                path = ROOT / "yara" / f"full_{platform}_process.yar"
-                golden.process_match(BINARY, path)
+    def test_shipped_bundles_match_only_the_reviewed_probes(self):
+        self.assertEqual(set(golden.PROBES), set(golden.BUNDLES.values()))
+        for name in golden.BUNDLES.values():
+            with self.subTest(bundle=name):
+                golden.probe_match(BINARY, ROOT / "yara" / name)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native golden replay")
-    def test_self_matching_process_rule_cannot_replace_reviewed_rule(self):
-        # Every rule in the fake release passes its original self-match.
-        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "process probe"):
-            golden.validate(self.root, BINARY)
+    def test_self_matching_rule_cannot_replace_reviewed_rule_in_any_family(self):
+        # Every fake release passes its original self-match. A positive on
+        # the wrong public rule must still fail the standalone golden check.
+        for key in ("windows_file_bundle", "linux_process_bundle", "webshell_bundle"):
+            name = golden.BUNDLES[key]
+            _, probe = golden.PROBES[name]
+            # This fixture matches the probe and itself, but not the benign text.
+            rule = f"rule WrongName {{ condition: filesize == {len(probe)} or filesize > 256 }}\n".encode()
+            data = rule + b" " * 256
+            path = self.root / "yara" / name
+            path.write_bytes(gzip.compress(data) if path.suffix == ".gz" else data)
+            self.expected.write_text(json.dumps({key: [{"Filename": name.removesuffix(".gz")}]}))
+            with self.subTest(bundle=name), patch.object(golden, "BUNDLES", {key: name}), \
+                    redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "probe failed"):
+                golden.validate(self.root, BINARY)
 
     @patch.object(golden.subprocess, "run")
     def test_process_replay_rejects_partial_or_failed_results_even_on_zero_exit(self, run):
         path = self.root / "yara/full_macos_process.yar"
-        rule, _ = golden.PROCESS_PROBES[path.name]
+        rule, _ = golden.PROBES[path.name]
         good = dict(Bytes=len(RULE), Positive=[rule], Benign=[])
         for result, stderr in (([], ""), ([good, good], ""), ([good], "ERROR:yara: failed"),
                                ([dict(good, Bytes=len(RULE) - 1)], ""), ([dict(good, Benign=None)], ""),
@@ -114,4 +125,4 @@ class GoldenYaraTests(unittest.TestCase):
             with self.subTest(result=result, stderr=stderr):
                 run.return_value = Mock(stdout="\n".join(map(json.dumps, result)), stderr=stderr)
                 with self.assertRaisesRegex(ValueError, "process probe"):
-                    golden.process_match("unused", path)
+                    golden.probe_match("unused", path)

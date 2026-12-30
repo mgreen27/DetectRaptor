@@ -25,14 +25,19 @@ OLD = b"Indicator\nold\n"
 NEW = b"Indicator\nnew\n"
 
 
-def project_csv(project, values):
+def project_csv(project, values, path):
     """Use the project's matching columns even when testing with inert writers."""
     fields = weekly.feed_health.CSV_FIELDS[project]
     stream = io.StringIO()
     writer = csv.writer(stream)
     writer.writerow(fields)
     for value in values:
-        writer.writerow([value] * len(fields))
+        if project == "loldrivers":
+            suffix = "malicious" if "malicious" in path else "vulnerable"
+            writer.writerow([value.encode().hex().ljust(40, "0"), suffix,
+                             "https://www.loldrivers.io/drivers/fixture/", "[]"])
+        else:
+            writer.writerow([value] * len(fields))
     return stream.getvalue().encode()
 
 
@@ -67,18 +72,20 @@ class WeeklyFeedTests(unittest.TestCase):
             for generator in feed.generators:
                 (self.root / "scripts" / (generator + ".py")).write_text("")
             script = self.root / "scripts" / (feed.generators[-1] + ".py")
+            outputs = {path: project_csv(name, ["new"], path) for path in feed.outputs}
             script.write_text(
                 "from pathlib import Path\n"
                 "assert Path.cwd().name == 'scripts'\n"
                 "assert not Path('yara-forge-rules').exists()\n"
-                f"for path in {feed.outputs!r}: (Path('..') / path).write_bytes({project_csv(name, ['new'])!r})\n"
+                f"outputs = {outputs!r}\n"
+                "for path, data in outputs.items(): (Path('..') / path).write_bytes(data)\n"
                 "Path('../vql/unowned.yaml').touch()\n"
                 "if Path('fail.py').read_text() == Path(__file__).stem: raise SystemExit(1)\n")
         (self.root / "scripts/yara-forge-rules").mkdir()
         for failed, group in weekly.PROJECTS.items():
             for name, feed in weekly.PROJECTS.items():
                 for output in feed.outputs:
-                    (self.root / output).write_bytes(project_csv(name, ["old"]))
+                    (self.root / output).write_bytes(project_csv(name, ["old"], output))
                 # Each subtest starts from its own verified checkout.
                 weekly.feed_health.update(self.root, name, feed, None, "healthy", {})
             (self.root / "scripts/fail.py").write_text(group.generators[-1])
@@ -90,7 +97,7 @@ class WeeklyFeedTests(unittest.TestCase):
                 self.assertFalse((self.root / "vql/unowned.yaml").exists())
                 for name, feed in weekly.PROJECTS.items():
                     for output in feed.outputs:
-                        expected = project_csv(name, ["old" if name == failed else "new"])
+                        expected = project_csv(name, ["old" if name == failed else "new"], output)
                         self.assertEqual((self.root / output).read_bytes(), expected, output)
 
     def test_rejected_candidate_rechecks_previous_and_blocks_invalid_fallback(self):
@@ -140,10 +147,10 @@ class WeeklyFeedTests(unittest.TestCase):
             (stage / "csv").mkdir(parents=True, exist_ok=True)
             for name in feed.outputs:
                 if name.startswith("csv/"):
-                    (self.root / name).write_bytes(project_csv(project, "ABCD"))
-                    (stage / name).write_bytes(project_csv(project, ["A\nA", "B", "C"]))
+                    (self.root / name).write_bytes(project_csv(project, "ABCD", name))
+                    (stage / name).write_bytes(project_csv(project, ["A\nA", "B", "C"], name))
             weekly.check_counts(self.root, stage, feed)
-            (stage / feed.outputs[0]).write_bytes(project_csv(project, "AB"))
+            (stage / feed.outputs[0]).write_bytes(project_csv(project, "AB", feed.outputs[0]))
             with self.subTest(group=feed.generators[0]), self.assertRaisesRegex(ValueError, "fell"):
                 weekly.check_counts(self.root, stage, feed)
 
@@ -159,8 +166,8 @@ class WeeklyFeedTests(unittest.TestCase):
             fields = weekly.feed_health.CSV_FIELDS[project]
             for name in feed.outputs:
                 if name.startswith("csv/") and not name.startswith("csv/MFT"):
-                    (self.root / name).write_bytes(project_csv(project, "ABCD"))
-                    (stage / name).write_bytes(project_csv(project, "ABCD"))
+                    (self.root / name).write_bytes(project_csv(project, "ABCD", name))
+                    (stage / name).write_bytes(project_csv(project, "ABCD", name))
             with self.subTest(project=project, column=column):
                 with (stage / feed.outputs[0]).open("w", newline="") as stream:
                     writer = csv.DictWriter(stream, fieldnames=fields)
@@ -218,7 +225,7 @@ class WeeklyFeedTests(unittest.TestCase):
     def test_same_size_collapse_retains_group_and_continues_projects(self):
         for project, feed in weekly.PROJECTS.items():
             for path in feed.outputs:
-                (self.root / path).write_bytes(project_csv(project, "ABCD"))
+                (self.root / path).write_bytes(project_csv(project, "ABCD", path))
         previous = {path: (self.root / path).read_bytes()
                     for project in ("bootloaders", "lolrmm") for path in weekly.PROJECTS[project].outputs}
 
@@ -226,7 +233,7 @@ class WeeklyFeedTests(unittest.TestCase):
             project = feed.generators[0]
             for path in feed.outputs:
                 (stage / path).parent.mkdir(exist_ok=True)
-                (stage / path).write_bytes(project_csv(project, "EFGH"))
+                (stage / path).write_bytes(project_csv(project, "EFGH", path))
             if project == "bootloaders":
                 (stage / feed.outputs[0]).write_text("SHA256,AuthentiSHA256\nA,E\nA,F\nA,G\nA,H\n")
             if project == "lolrmm":
@@ -243,7 +250,7 @@ class WeeklyFeedTests(unittest.TestCase):
                     self.assertIn("::warning::Weekly " + project, log)
                     validate.assert_any_call(self.root, project, feed, str(Path(sys.executable).resolve()))
                 for path in feed.outputs:
-                    expected = previous[path] if retained else project_csv(project, "EFGH")
+                    expected = previous[path] if retained else project_csv(project, "EFGH", path)
                     self.assertEqual((self.root / path).read_bytes(), expected, path)
 
     def test_count_guard_covers_each_platform_and_ignores_private_helpers(self):

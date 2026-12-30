@@ -281,6 +281,98 @@ class HealthTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, reason):
                     weekly.check_counts(self.root, self.root, feed)
 
+    def amcache_files(self, directory, groups):
+        """Build two category tables with distinct primary and additional IDs."""
+        import loldrivers
+        for folder in ("csv", "templates", "vql"):
+            (directory / folder).mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(ROOT / "templates/LolDrivers.template", directory / "templates/LolDrivers.template")
+        data = [dict(Id=source, Category=category, KnownVulnerableSamples=[{"SHA1": f"{digest:040x}"}])
+                for category, entries in zip(("malicious", "vulnerable driver"), groups)
+                for digest, sources in entries.items() for source in sources]
+        # Model independently generated or manually replaced snapshots.
+        for name in weekly.PROJECTS["loldrivers"].outputs[:2]:
+            (directory / name).unlink(missing_ok=True)
+        loldrivers.build(data, directory)
+
+    def test_amcache_secondary_source_collapse_isolated_despite_unchanged_hashes(self):
+        feed = weekly.PROJECTS["loldrivers"]
+        # Mirror the audited loss without pinning the changing feed size.
+        groups = [{i: ["original", "secondary"] for i in range(n)} for n in (17, 68)]
+        self.amcache_files(self.root, groups)
+        installed = {name: (self.root / name).read_bytes() for name in feed.outputs}
+        reduced = [{i: ["original"] for i in entries} for entries in groups]
+
+        def build(root, stage, group):
+            self.amcache_files(stage, reduced)
+            counts = health.metrics("loldrivers", health.inventory(root, "loldrivers", group),
+                                    health.inventory(stage, "loldrivers", group))
+            self.assertEqual((counts["current"], counts["removed"]), (85, 0))
+            self.assertEqual(counts["associations"]["removed"], 85)
+
+        with patch.object(weekly, "build", build), patch.object(weekly, "validate") as validate:
+            self.assertFalse(weekly.refresh(self.root, "loldrivers", feed, "unused"))
+            validate.assert_called_once_with(self.root, "loldrivers", feed, "unused")
+        self.assertEqual(installed, {name: (self.root / name).read_bytes() for name in feed.outputs})
+        row = health.read_state(self.root, "loldrivers")
+        self.assertEqual((row["status"], row["current"], row["associations"]["current"]),
+                         ("retained", 85, 170))
+        self.assertIn("Associations 170 → 170 (+0 / −0)", self.summary.read_text())
+        self.assertNotIn("/drivers/", json.dumps(row))
+
+    def test_amcache_sources_are_per_digest_and_category_with_real_retirements(self):
+        feed = weekly.PROJECTS["loldrivers"]
+        groups = [{1: ["b", "c", "c"], 2: ["d"], 3: ["e"], 4: ["f"]}, {1: ["b"]}]
+        self.amcache_files(self.root, groups)
+        before = health.inventory(self.root, "loldrivers", feed)
+        stage = self.root / "stage"
+        # Reassign one source to a different digest or replace the primary.
+        for changed in ({**groups[0], 1: ["b"], 2: ["d", "c"]}, {**groups[0], 1: ["a", "c"]}):
+            self.amcache_files(stage, (changed, groups[1]))
+            with self.assertRaisesRegex(ValueError, "source"):
+                weekly.check_counts(self.root, stage, feed)
+        # A new alphabetically earlier primary preserves both old sources.
+        self.amcache_files(stage, ({1: ["a", "b", "c"], 2: ["d"], 3: ["e"]}, groups[1]))
+        weekly.check_counts(self.root, stage, feed)
+        counts = health.metrics("loldrivers", before, health.inventory(stage, "loldrivers", feed))
+        self.assertEqual((counts["previous"], counts["current"], counts["removed"]), (5, 4, 1))
+        self.assertEqual((counts["associations"]["added"], counts["associations"]["removed"]), (1, 1))
+
+    def test_amcache_direct_release_retry_and_legacy_history_check_source_coverage(self):
+        feed = weekly.PROJECTS["loldrivers"]
+        groups = [{1: ["a", "b"]}, {1: ["c"]}]
+        baseline = self.root / "baseline"
+        self.amcache_files(baseline, groups)
+        self.amcache_files(self.root, groups)
+        report = self.root / health.update(self.root, "loldrivers", feed, None, "healthy", {})
+        saved = json.loads(report.read_text())
+        # Intact legacy reports upgrade on the next retention or successful run.
+        legacy = dict(saved)
+        legacy.pop("associations", None)
+        report.write_text(json.dumps(legacy))
+        health.check_fallback(self.root, "loldrivers", feed)
+        health.update(self.root, "loldrivers", feed, None, "retained", {})
+        for changed in (({1: ["a"]}, {1: ["c", "d"]}), ({1: ["a", "d"]}, {1: ["c"]})):
+            self.amcache_files(self.root, changed)
+            with self.assertRaisesRegex(ValueError, "source"):
+                health.manifest(self.root, {"loldrivers": feed}, require_coverage=True)
+            with self.assertRaisesRegex(ValueError, "last validated"):
+                health.check_fallback(self.root, "loldrivers", feed)
+            health.update(self.root, "loldrivers", feed, None, "failed", {})
+            with self.assertRaisesRegex(ValueError, "source"):
+                weekly.check_counts(self.root, self.root, feed)
+            weekly.check_counts(self.root, baseline, feed)
+        self.amcache_files(self.root, ({1: ["a", "b", "d"]}, groups[1]))
+        weekly.check_counts(self.root, self.root, feed)
+        del saved["associations"]["categories"]["Malicious"]["sources_sha256"]
+        report.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(ValueError, "source"):
+            health.manifest(self.root, {"loldrivers": feed}, require_coverage=True)
+        report.write_text(json.dumps(legacy))
+        with self.assertRaisesRegex(ValueError, "source"):
+            weekly.check_counts(self.root, self.root, feed)
+        weekly.check_counts(self.root, baseline, feed)
+
     def test_invalid_fallback_fails_job_and_only_names_its_health_record(self):
         with patch.object(weekly, "build", side_effect=OSError("blocked")), \
                 patch.object(weekly, "validate", side_effect=ValueError("broken fallback")):
@@ -323,6 +415,5 @@ class HealthTests(unittest.TestCase):
         (self.root / feed.outputs[1]).write_bytes(gzip.compress(b"rule Replacement { condition: true }\n"))
         after = health.inventory(self.root, "file", feed)
         self.assertEqual((before.total(), (after - before).total(), (before - after).total()), (3, 1, 1))
-        for name in weekly.PROJECTS["loldrivers"].outputs[:2]:
-            (self.root / name).write_text("SHA1\nshared\n")
+        self.amcache_files(self.root, ({1: ["shared"]}, {1: ["shared"]}))
         self.assertEqual(health.inventory(self.root, "loldrivers", weekly.PROJECTS["loldrivers"]).total(), 2)

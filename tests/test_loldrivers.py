@@ -101,8 +101,29 @@ class LolDriversTests(unittest.TestCase):
                     loldrivers.build(bad, self.root)
                 self.assertEqual(previous, snapshot())
 
+    def test_generator_rejects_lost_or_malformed_amcache_sources_before_writing(self):
+        original = fixture()
+        original.append(dict(original[0], Id="second"))
+        with redirect_stdout(io.StringIO()):
+            loldrivers.build(original, self.root)
+            previous = {p: p.read_bytes() for p in self.root.glob("*/*")}
+            with self.assertRaisesRegex(ValueError, "source"):
+                loldrivers.build(fixture(), self.root)
+            self.assertEqual(previous, {p: p.read_bytes() for p in self.root.glob("*/*")})
+        row, = embedded_rows(artifact(self.root, "Malicious"))
+        source, = json.loads(row["AdditionalSources"])
+        for invalid in (None, {}, [None], [dict(source, Category="vulnerable")], [dict(source, LolDriversUrl="")]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                loldrivers.associations([dict(row, AdditionalSources=json.dumps(invalid))], "Malicious")
+        # Repeated metadata for the same URL is not a new attribution.
+        duplicates = [source, dict(source, Name="renamed.sys", LolDriversUrl=source["LolDriversUrl"].upper())]
+        repeated = dict(row, AdditionalSources=json.dumps(duplicates))
+        self.assertEqual(loldrivers.associations([row], "Malicious"),
+                         loldrivers.associations([repeated], "Malicious"))
+
     def test_checked_in_tables_match_both_csvs_and_union(self):
         expected = set()
+        sources = set()
         for suffix in ("Malicious", "Vulnerable"):
             with (ROOT / "csv" / f"drivers_{suffix.lower()}.csv").open(
                     encoding="utf-8", newline="") as stream:
@@ -110,12 +131,18 @@ class LolDriversTests(unittest.TestCase):
             self.assertTrue(rows)
             self.assertEqual(len(rows), len({row["SHA1"] for row in rows}))
             self.assertEqual(rows, embedded_rows(artifact(ROOT, suffix)))
+            sources.update(loldrivers.associations(rows, suffix))
             for row in rows:
                 self.assertRegex(row["SHA1"], "^[0-9a-f]{40}$")
                 self.assertEqual(loldrivers.CATEGORIES[row["Category"]], suffix)
                 expected.add(row["SHA1"])
         combined = embedded_rows(artifact(ROOT))
         self.assertCountEqual([row["SHA1"] for row in combined], expected)
+        self.assertCountEqual(
+            [(loldrivers.CATEGORIES[entry["Category"]], row["SHA1"], entry["LolDriversUrl"].lower().rstrip("/"))
+             for row in combined for entry in (row, *json.loads(row["AdditionalSources"]))],
+            sources,
+        )
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN to replay the Amcache queries")
     def test_native_positive_negative_and_shared_hash(self):

@@ -35,7 +35,7 @@ nonempty values after trimming whitespace and ignoring case.
 | --- | --- |
 | Bootloaders | Raw SHA-256 and Authenticode SHA-256 |
 | HijackLibs | DLL names and DLL / expected-location pairs |
-| LOLDrivers Amcache | Raw SHA-1 values in each category |
+| LOLDrivers Amcache | Raw SHA-1 values per category and all source URLs for each retained SHA-1 |
 | LolRMM | Product names, path patterns, domain patterns, product / path pairs and product / domain pairs |
 | Driver YARA | Distinct digests per category and each retained digest’s rule and source pairs |
 | YARA Forge | Public rule names in each deployed platform bundle |
@@ -53,9 +53,9 @@ all seven deployed bundles with an injected positive control and compares
 embedded rules with their source files. Before promotion, each feed must
 also pass its own [release self-matches](../golden/validate_yara.json).
 Each of the three file bundles, three process bundles and the webshell
-bundle must match its own rules. For Windows, Linux and macOS, the unmodified
-process rules must also return exactly the reviewed public rule ID on an inert
-[platform fixture](../scripts/validate_yara_golden.py) and no hits on benign
+bundle must match its own rules. Each unmodified bundle must also return
+exactly the reviewed public rule ID on its
+[inert fixture](../scripts/validate_yara_golden.py) and no hits on benign
 text. If an upstream rule retires, review a replacement fixture and rule ID
 together. A retained feed runs the same checks as a candidate. The file job
 also checks the size limits in YaraFile.
@@ -86,6 +86,21 @@ digests per category and public Forge rule names per deployed bundle.
 The `coverage` map records the individual counts in the table above by file or
 driver category. It stores counts only. A failed attempt preserves these
 under `last_validated` along with the verified output hashes.
+
+LOLDrivers Amcache records source counts and changes in `associations`.
+The generator and weekly runner compare primary and additional source URLs
+for every retained category and SHA-1. Losing even one triggers fallback.
+An upstream digest can retire with its sources, subject to the category
+threshold.
+
+Each category also records fingerprints of its digest set and its
+digest and source pairs. If the installed files have drifted, the recorded
+snapshot detects a source count drop with steady or increasing digest
+counts and equal-count reassignments on an unchanged digest set. These
+summaries cannot identify every substitution when both sets change.
+Restore the verified files to compare individual sources. Older snapshots
+without these fingerprints need an exact restoration after drift.
+
 For Driver YARA, the separate `associations` field tracks counts, additions
 and removals by category, digest, source and rule. An existing digest may
 gain records, but dropping or changing a source and rule pair on a retained

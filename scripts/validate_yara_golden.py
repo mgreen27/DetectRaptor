@@ -1,4 +1,4 @@
-"""Check shipped YARA bundles in place using self-matches and inert process probes."""
+"""Check shipped YARA bundles in place using self-matches and inert positive and negative probes."""
 
 import gzip
 import json
@@ -19,8 +19,17 @@ BUNDLES = {
     "webshell_bundle": "webshells.yar",
 }
 # Review these pairs when a rule is retired. Never derive the expected
-# signature or input from the candidate. All three fixtures are plain text.
-PROCESS_PROBES = {
+# signature or input from the candidate. All seven fixtures are plain text.
+PROBES = {
+    "full_windows_file.yar.gz": (
+        "BINARYALERT_Malware_Windows_Moonlightmaze_Custom_Sniffer", "/var/tmp/gogo"),
+    "full_linux_file.yar.gz": (
+        "JPCERTCC_Elf_Plead", "ioctl TIOCSWINSZ error\nCPortForwardManager\nCFileManager"),
+    "full_macos_file.yar.gz": (
+        "VOLEXITY_Apt_Malware_Macos_Lightspy_Plist",
+        "com.apple.update_tmp_agent\n/Applications/AppleUpdates/update\n<key>RunAtLoad</key>"),
+    "webshells.yar": (
+        "VOLEXITY_Webshell_Aspx_Regeorg", "every office needs a tool like Georg"),
     "full_windows_process.yar": (
         "VOLEXITY_Apt_Malware_Win_Applejeus_Oct22", "HijackingLib.dll"),
     "full_linux_process.yar": (
@@ -29,8 +38,9 @@ PROCESS_PROBES = {
         "VOLEXITY_Apt_Malware_Macos_Vpnclient_Cc_Oct23",
         "New file imported successfully.\nError in importing the File."),
 }
-BENIGN = ("DetectRaptor weekly validation\nLibrary.dll\nbin/Release/net8.0/linux-x64/native/client\n"
-          "New file imported successfully.")
+PROCESS_BENIGN = ("DetectRaptor weekly validation\nLibrary.dll\nbin/Release/net8.0/linux-x64/native/client\n"
+                  "New file imported successfully.")
+FILE_BENIGN = "Quarterly office supplies and expenses. Estimated paper cost per month."
 MAX_BYTES = 30_000_000
 # Data is both the original rules and their scan target. A match must come from
 # the bundle itself, independently of the weekly positive-control rule.
@@ -43,8 +53,8 @@ QUERY = f"""
 
 # Scan the unmodified bundle. An injected rule would mask a false positive
 # on the benign text. Multiple strings from the same rule count once.
-PROCESS_QUERY = f"""
-    LET Body <= read_file(filename=Bundle, length={MAX_BYTES})
+PROBE_QUERY = f"""
+    LET Body <= read_file(filename=Bundle, accessor=Accessor, length={MAX_BYTES})
     LET Hits(Target) = SELECT Rule
         FROM yara(rules=Body, accessor='data', files=Target, number=100)
         GROUP BY Rule
@@ -85,12 +95,18 @@ def self_match(binary, path):
     return [{"Filename": hit["Filename"].removesuffix(".gz")}]
 
 
-def process_match(binary, path):
-    expected, probe = PROCESS_PROBES[path.name]
-    hit = _scan(binary, path, PROCESS_QUERY, "process probe",
-                "--env", f"Probe={probe}", "--env", f"Benign={BENIGN}")
+def probe_match(binary, path):
+    """Require the reviewed rule alone on its fixture and silence on benign text."""
+    expected, probe = PROBES[path.name]
+    if path.name.endswith("_process.yar"):
+        label, benign = "process probe", PROCESS_BENIGN
+    else:
+        label = "webshell probe" if path.name == "webshells.yar" else "file probe"
+        benign = FILE_BENIGN
+    hit = _scan(binary, path, PROBE_QUERY, label,
+                "--env", f"Probe={probe}", "--env", f"Benign={benign}")
     if hit.get("Positive") != [expected] or hit.get("Benign") != []:
-        raise ValueError(f"YARA process probe failed for {path.name}. Expected {expected} "
+        raise ValueError(f"YARA {label} failed for {path.name}. Expected {expected} "
                          f"on positive text only. Observed {hit}")
 
 
@@ -118,8 +134,7 @@ def validate(root, binary):
         print(f"=== {key.replace('_', ' ')} ===", flush=True)
         path = root / "yara" / filename
         actual[key] = self_match(binary, path)
-        if filename.endswith("_process.yar"):
-            process_match(binary, path)
+        probe_match(binary, path)
         print(json.dumps(actual[key], indent=2))
     if actual != expected:
         raise ValueError("YARA validation did not match the golden file.")

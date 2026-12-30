@@ -167,6 +167,10 @@ def check_counts(root, stage, feed):
         return
 
     feed_health.check_fields(feed.coverage(root, allow_missing=True), feed.coverage(stage))
+    if key == "loldrivers":
+        from loldrivers import check_associations
+        check_associations(feed_health.inventory(root, key, feed, allow_missing=True),
+                           feed_health.inventory(stage, key, feed))
 
 
 def verify_yaml(root, outputs, binary):

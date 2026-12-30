@@ -3,6 +3,7 @@
 from collections import Counter
 import csv
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,13 +20,13 @@ from base_functions import sha256sum
 CSV_FIELDS = {
     "bootloaders": ("SHA256", "AuthentiSHA256"),
     "hijacklibs": ("DllName", "ExpectedLocation", "ExecutablePath", "ExecutableSHA256"),
-    "loldrivers": ("SHA1",),
+    "loldrivers": ("SHA1", "Category", "LolDriversUrl", "AdditionalSources"),
     "lolrmm": ("Name", "PathRegex", "DomainRegex"),
 }
 HEALTH = Path("catalog/feed-health")
 
 
-def inventory(root, name, feed):
+def inventory(root, name, feed, *, allow_missing=False):
     """Track row-level changes, including repeats, separately from per-field coverage."""
     items = Counter()
     if name == "driver":
@@ -38,8 +39,16 @@ def inventory(root, name, feed):
         for relative in feed.outputs:
             if not relative.startswith("csv/") or relative.startswith("csv/MFT"):
                 continue
+            if allow_missing and not (root / relative).is_file():
+                continue
             with (root / relative).open(encoding="utf-8-sig", newline="") as stream:
-                for row in csv.DictReader(stream, strict=True):
+                rows = csv.DictReader(stream, strict=True)
+                if name == "loldrivers":
+                    from loldrivers import associations
+                    category = Path(relative).stem.removeprefix("drivers_").capitalize()
+                    items.update(associations(rows, category))
+                    continue
+                for row in rows:
                     items[(relative, *(row[field] for field in CSV_FIELDS[name]))] += 1
     else:
         from validate_weekly_yara import public_rules
@@ -112,15 +121,36 @@ def changes(before, after):
     }
 
 
+def amcache_categories(items):
+    """Keep compact comparison keys for a drifted checkout, without recording indicators."""
+    def fingerprint(keys):
+        return hashlib.sha256(json.dumps(sorted(keys), separators=(",", ":")).encode()).hexdigest()
+
+    groups = {}
+    for category, digest, source in items:
+        groups.setdefault(category, set()).add((digest, source))
+    result = {}
+    for category, pairs in groups.items():
+        digests = {digest for digest, _ in pairs}
+        result[category] = {
+            "digests": len(digests), "sources": len(pairs),
+            "digests_sha256": fingerprint(digests), "sources_sha256": fingerprint(pairs),
+        }
+    return result
+
+
 def metrics(name, before, after):
-    if name != "driver":
+    if name not in ("driver", "loldrivers"):
         return changes(before, after)
 
     def digests(items):
         return Counter({key[:2] for key in items}) if items is not None else None
 
     # Keep the original digest unit for consumers of the health manifest.
-    return {**changes(digests(before), digests(after)), "associations": changes(before, after)}
+    associations = changes(before, after)
+    if name == "loldrivers" and after is not None:
+        associations["categories"] = amcache_categories(after)
+    return {**changes(digests(before), digests(after)), "associations": associations}
 
 
 def last_validated(root, name, state):
@@ -146,6 +176,36 @@ def check_fields(previous, current):
                 raise ValueError(f"{path} fell from {before} to {count} {unit}")
 
 
+def check_amcache_history(trusted, counts, *, exact):
+    """Compare category totals and same-set replacements when the original CSVs are gone."""
+    previous = trusted.get("associations", {}).get("categories")
+    current = counts["associations"]["categories"]
+    if exact:
+        # Legacy snapshots can be upgraded from their byte-identical CSVs.
+        if previous is not None and previous != current:
+            raise ValueError("LOLDrivers source coverage differs from the last validated snapshot")
+        return
+    if not isinstance(previous, dict) or previous.keys() != current.keys():
+        raise ValueError("Restore the last validated LOLDrivers files to recover source coverage")
+    for category, old in previous.items():
+        new = current[category]
+        if (not isinstance(old, dict)
+                or any(type(old.get(key)) is not int for key in ("digests", "sources"))
+                or not 0 < old["digests"] <= old["sources"]
+                or any(not isinstance(old.get(key), str) or not re.fullmatch("[0-9a-f]{64}", old[key])
+                       for key in ("digests_sha256", "sources_sha256"))):
+            raise ValueError(f"Invalid {category} driver source coverage in the last validated snapshot")
+        # An aggregate cannot identify which sources retired with a removed digest.
+        lost = new["digests"] >= old["digests"] and new["sources"] < old["sources"]
+        reassigned = (new["digests_sha256"] == old["digests_sha256"]
+                      and new["sources"] == old["sources"] and new["sources_sha256"] != old["sources_sha256"])
+        if lost or reassigned:
+            raise ValueError(f"{category} driver source coverage changed since the last validated snapshot")
+    if (sum(row["sources"] for row in previous.values()) != trusted["associations"]["current"]
+            or sum(row["digests"] for row in previous.values()) != trusted["current"]):
+        raise ValueError("Inconsistent LOLDrivers source coverage in the last validated snapshot")
+
+
 def _check_snapshot(root, name, feed, trusted, *, exact):
     """Apply the same recorded baseline to a staged candidate and a direct release."""
     if not trusted.get("current") or set(trusted["output_sha256"]) != set(feed.outputs):
@@ -155,6 +215,8 @@ def _check_snapshot(root, name, feed, trusted, *, exact):
         raise ValueError(f"Cannot measure {name} against the last validated snapshot")
     previous = trusted.get("coverage")
     fields = feed.coverage(root)
+    if name == "loldrivers":
+        check_amcache_history(trusted, counts, exact=exact)
     if exact:
         # Intact legacy files can still establish the per-field baseline.
         if (counts["current"] != trusted["current"]
@@ -247,7 +309,7 @@ def update(root, name, feed, before, status, sources):
 
         try:
             with open(summary, "a", encoding="utf-8") as stream:
-                detail = "Associations " + delta(row["associations"]) if name == "driver" else ""
+                detail = "Associations " + delta(row["associations"]) if "associations" in row else ""
                 print(f"- **{name}** {status}. Validation {row['validation']}. "
                       f"Indicators {delta(row)}{detail}"
                       f"Last success {show(row['last_success_at'])}. "
