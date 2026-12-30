@@ -100,6 +100,19 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
                             for i, path in enumerate(paths + negatives)])
         self.assertCountEqual([r["Inode"] for r in rows], range(len(paths)))
 
+    def test_quoted_content_disposition_parameter_whitespace(self):
+        prefix = "https://rclone.org/download?response-content-disposition=attachment%3B%20filename%3D"
+        filenames = [
+            "%22setup.exe%22%3B", "%22setup.exe%22%20%3B", "%22setup.exe%22+%3B",
+            "%22setup.exe%22%09%20%3b", '"setup.exe" ;',
+        ]
+        negatives = ["%22setup.exe.txt%22%20%3B", "%22setup.exe%22.txt%3B",
+                     "%22setup.exe%22%20.txt%3B", "%22setup.exe%22+other%3B"]
+        urls = [prefix + value + "%20size%3D1024" for value in filenames + negatives]
+        rows = self.replay([download(i, url) for i, url in enumerate(urls)])
+        self.assertCountEqual([(r["Inode"], r["AdsContent"]["HostUrl"]) for r in rows],
+                              list(enumerate(urls[:len(filenames)])))
+
     def test_indented_stream_fields(self):
         sample = download(1, "https://rclone.org/tool.exe", "https://anydesk.com/")
         sample["AdsContent"] = sample["AdsContent"].replace("\r\n", "\r\n \t")
