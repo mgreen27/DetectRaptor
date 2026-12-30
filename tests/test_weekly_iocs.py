@@ -255,7 +255,9 @@ class HijackLibsTests(unittest.TestCase):
                 if not locations:
                     continue
                 for pattern in _split_top_level_alternatives(locations):
-                    parent = regex_witness(pattern)
+                    # The CSV keeps the per-user placeholder. Supply one
+                    # concrete profile when constructing a witness for it.
+                    parent = regex_witness(pattern).replace("%USERPROFILE%", r"\Users\Fixture")
                     if parent.startswith("\\"):
                         parent = "C:" + parent
                     paths.append(parent + "\\" + name)
@@ -264,6 +266,20 @@ class HijackLibsTests(unittest.TestCase):
                         paths.append(parent + "\\" + name)
                         expected.append((paths[-1], name))
         self.assertCountEqual(self.mft_hits(paths), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_per_user_locations_require_one_profile_and_the_exact_parent(self):
+        feed = hijack_feed(dict(self.row, ExpectedLocations=r"%userprofile%\anaconda3, %SYSTEM32%"))
+        excluded = [r"C:\Users\Example\anaconda3\demo.dll", r"D:\Users\Example User\AnaConda3\demo.dll",
+                    r"\\?\C:\Users\user.name\anaconda3\demo.dll", r"C:\Windows\System32\demo.dll"]
+        retained = [r"C:\Users\Example\anaconda3\Child\demo.dll",
+                    r"C:\Users\Example\anaconda3.old\demo.dll",
+                    r"C:\Users\Example\Downloads\anaconda3\demo.dll",
+                    r"C:\Users\..\anaconda3\demo.dll",
+                    r"C:\Fixture\Users\Example\anaconda3\demo.dll",
+                    r"C:\Users\anaconda3\demo.dll", r"C:\Other\Example\anaconda3\demo.dll"]
+        self.assertCountEqual(self.mft_hits(excluded + retained, feed),
+                              [(path, "demo.dll") for path in retained])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_literal_names_and_expected_path_exclusions(self):
@@ -280,32 +296,38 @@ class HijackLibsTests(unittest.TestCase):
         self.assertCountEqual(self.mft_hits(paths, feed, lookalikes), expected)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
-    def test_pe_original_name_exclusion_requires_a_complete_literal_basename(self):
+    def test_version_information_never_suppresses_an_unexpected_dll(self):
         name = "fixture+64[1].dll"
-        feed = hijack_feed(dict(self.row, Name=name, ExpectedLocations=""))
-        ignored = [name.upper(), "C:\\Vendor\\" + name, "Vendor/" + name]
-        retained = ["prefix" + name, name + ".other", "fixture641.dll"]
-        paths = [original + "\\" + name for original in ignored + retained]
-        metadata = [dict(Trusted="untrusted", SubjectName="Other", CompanyName="Other",
-                         LegalCopyright="Other", ProductName="Other", OriginalFilename=original)
-                    for original in ignored + retained]
-        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata),
-                              [(original + "\\" + name, name) for original in retained])
+        feed = hijack_feed(dict(self.row, Name=name, ExpectedLocations="", Vendor="Notepad++"))
+        # A file can claim its own name or the expected vendor in any version field.
+        metadata = []
+        for trust, subject in (("untrusted", "Notepad++"), ("trusted", "Unrelated")):
+            for key, value in (("CompanyName", "Notepad++"), ("ProductName", "Notepad++"),
+                               ("LegalCopyright", "Copyright Notepad++"),
+                               ("OriginalFilename", name.upper()),
+                               ("OriginalFilename", "C:\\Vendor\\" + name),
+                               ("OriginalFilename", "Vendor/" + name),
+                               ("OriginalFilename", "prefix" + name),
+                               ("OriginalFilename", name + ".other"),
+                               ("OriginalFilename", "fixture641.dll")):
+                metadata.append(dict(Trusted=trust, SubjectName=subject, **{key: value}))
+        paths = [rf"C:\Fixture\{i}\{name}" for i in range(len(metadata))]
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata), [(path, name) for path in paths])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
-    def test_vendor_names_are_literal_in_signer_and_version_fields(self):
+    def test_vendor_names_are_literal_complete_terms_in_trusted_signer_identity(self):
         feed = hijack_feed(*(dict(self.row, Name="mimetools.dll", Vendor=vendor)
                              for vendor in ("Notepad++", "A.B", "Studio (Labs)")))
-        baseline = dict(Trusted="trusted", SubjectName="Unrelated", CompanyName="Other",
-                        ProductName="Other", LegalCopyright="Other", OriginalFilename="other.dll")
-        excluded = [dict(baseline, **{field: "Vendor " + value + " Ltd"})
-                    for field in ("SubjectName", "CompanyName", "ProductName", "LegalCopyright")
-                    for value in ("NOTEPAD++", "A.B", "Studio (Labs)")]
-        retained = [dict(baseline, SubjectName="Notepad++", Trusted="untrusted"),
-                    dict(baseline, SubjectName="Notepad", CompanyName="AxB", ProductName="Studio Labs"),
-                    baseline]
-        paths = [rf"C:\Fixture\{i}\mimetools.dll" for i in range(len(retained + excluded))]
-        self.assertCountEqual(self.mft_hits(paths, feed, metadata=retained + excluded),
+        excluded = ["Vendor NOTEPAD++ Ltd", "Vendor A.B Ltd", "Vendor Studio (Labs) Ltd",
+                    "Notepad++", "CN=Notepad++, O=Example", 'C=GB, O="A.B Ltd", CN=Code Signing',
+                    "C=AU, O=Studio (Labs), CN=Release"]
+        retained = ["Notepad", "AxB", "Studio Labs", "OtherNotepad++Signer", "Notepad++Other",
+                    "FakeNotepad++", "A.B-suffix", "CN=Studio (Labs)Backup", "CN=Notepad+++",
+                    "CN=Other, OU=Notepad++, O=Other", "L=Notepad++, CN=Other",
+                    "CN=Unrelated Notepad++ Support, O=Other", "O=Unrelated A.B Team", ""]
+        metadata = [dict(Trusted="trusted", SubjectName=subject) for subject in retained + excluded]
+        paths = [rf"C:\Fixture\{i}\mimetools.dll" for i in range(len(metadata))]
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata),
                               [(path, "mimetools.dll") for path in paths[:len(retained)]])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
@@ -322,6 +344,18 @@ class HijackLibsTests(unittest.TestCase):
                 (path, dll) for path, (dll, _) in zip(paths, pairs)]
             with self.subTest(trust=trust):
                 self.assertCountEqual(self.mft_hits(paths, metadata=metadata), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_untrusted_shipped_dll_metadata_cannot_impersonate_an_expected_signer(self):
+        with (ROOT / "csv/hijacklibs.csv").open(newline="", encoding="utf-8") as stream:
+            pairs = [(row["DllName"], name) for row in csv.DictReader(stream)
+                     for name in row["Vendor"].split("|")]
+        paths = [rf"C:\Fixture\{i}\{dll}" for i, (dll, _) in enumerate(pairs)]
+        metadata = [dict(Trusted="untrusted", SubjectName="CN=" + name,
+                         CompanyName=name, ProductName=name, LegalCopyright=name, OriginalFilename=dll)
+                    for dll, name in pairs]
+        self.assertCountEqual(self.mft_hits(paths, metadata=metadata),
+                              [(path, dll) for path, (dll, _) in zip(paths, pairs)])
 
     def test_shipped_hijacklibs_pair(self):
         rows = check_pair(self, hijacklibs, "Hijacklibs", "HijackLibsMFT", "AllCsv")
