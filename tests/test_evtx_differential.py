@@ -166,6 +166,42 @@ class EvtxDifferentialTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row["Detection"]["HitString"], ["alpha", "beta"])
 
+    def test_custom_inline_flags_are_local_to_each_candidate_pattern(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        strict = "security,win_exact,Exact,(?-i)^4688$,(?-i)Alpha,skip\n"
+        default = "security,win_default,Default,^(4688|0xab)$,beta,\n"
+        source = event_source({
+            "exact": event("security", 4688, "Alpha"),
+            "wrong-case": event("security", 4688, "ALPHA"),
+            "lower": event("security", 4688, "beta"),
+            "upper": event("security", 4688, "BETA"),
+            # A synthetic string ID makes case leakage in IdRegex observable.
+            "upper-id": event("security", "0xAB", "beta"),
+            "wrong-id": event("security", 4648, "Alpha beta"),
+            "both": event("security", 4688, "Alpha BETA beta BETA"),
+            "excluded": event("security", 4688, "Alpha BETA skip"),
+        })
+        exact = dict(ID="win_exact", Name="Exact", EventId="(?-i)^4688$",
+                     Regex="(?-i)Alpha", IgnoreRegex="skip", HitString=["Alpha"])
+        other = dict(ID="win_default", Name="Default", EventId="^(4688|0xab)$",
+                     Regex="beta", IgnoreRegex="")
+        expected = [
+            ("exact", exact), ("both", exact),
+            ("lower", dict(other, HitString=["beta"])),
+            ("upper", dict(other, HitString=["BETA"])),
+            ("upper-id", dict(other, HitString=["beta"])),
+            ("both", dict(other, HitString=["BETA", "beta"])),
+            ("excluded", dict(other, HitString=["BETA"])),
+        ]
+        for rules in (strict + default, default + strict):
+            table["default"] = "eventlog,id,name,eventid,rule,ignore\n" + rules
+            for selector in (".*", "^win_exact$", "^win_default$"):
+                with self.subTest(strict_first=rules.startswith(strict), selector=selector):
+                    rows = collect(self.artifact, source, args=dict(self.args, DetectionRegex=selector))
+                    self.assertCountEqual(
+                        [(r["OSPath"], r["Detection"]) for r in rows],
+                        [(path, d) for path, d in expected if re.search(selector, d["ID"])])
+
     def test_unique_matches_stay_in_one_row_per_event_and_rule(self):
         source = event_source({
             "multi": event("security", 4688, "audit line\nNMAP.EXE RcLoNe rsync RcLoNe rclone nltest"),

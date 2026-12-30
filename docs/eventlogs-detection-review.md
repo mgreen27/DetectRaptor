@@ -41,8 +41,11 @@ The [EVTX template](../templates/Evtx.template) runs three steps.
    Five other globs each have a single rule. This gives seven calls for 25
    rules. Brace globs such as `{Powershell,Security,Sysmon}` stay intact.
    Overlapping globs can still read the same physical file.
-2. **Find candidates.** For each group, `Candidates` joins event IDs and
-   positive patterns in memory. The resulting filters exist only during
+2. **Find candidates.** For each shared scan, `CandidateRegex` wraps each
+   event ID expression and each positive pattern in its own noncapturing
+   group before joining alternatives. For example, `(?-i)Alpha` and `beta`
+   become `(?:(?-i)Alpha)|(?:beta)`. Only the first rule is case-sensitive.
+   A single rule passes through unchanged. These filters exist only during
    collection. EvtxHunter keeps responsibility for date bounds, VSS and
    log resolution. An event can pass the two filters via different rules.
 3. **Attribute hits.** Recheck the event ID and the formatted `EventData`,

@@ -87,14 +87,18 @@ sources:
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
         GROUP BY eventlog
 
+      -- Scope inline flags to their own alternative in each shared prefilter.
+      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+          then=Patterns[0], else='(?:' + join(array=Patterns, sep=')|(?:') + ')')
+
       -- Use the group's event IDs and patterns only to shortlist events.
       -- EvtxHunter searches these three fields in this order.
       LET Candidates = SELECT *,
           format(format='%v %v %v', args=[EventData, get(field='UserData'), Message]) AS SearchText
         FROM Artifact.Windows.EventLogs.EvtxHunter(
             EvtxGlob='C:\\Windows\\System32\\Winevt\\Logs\\*' + LogPattern + '*',
-            IdRegex=join(array=Rules.Rule.EventId, sep='|'),
-            IocRegex=join(array=Rules.Rule.Regex, sep='|'),
+            IdRegex=CandidateRegex(Patterns=Rules.Rule.EventId),
+            IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
 
       -- Insert each nonempty match once. Replacing a key would reorder it.
