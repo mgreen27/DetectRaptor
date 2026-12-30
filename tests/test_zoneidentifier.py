@@ -29,6 +29,7 @@ def download(inode, host_url, referrer=None):
 class ZoneIdentifierTests(unittest.TestCase):
     def test_generated_artifact_matches_source(self):
         template = (ROOT / "templates" / "ZoneIdentifier.template").read_text()
+        template = template.replace("%host_url_regex%", zoneidentifier.HOST_URL_REGEX)
         table = zoneidentifier.build_lookup_table(ROOT / "csv" / "WebBrowsers.csv")
         self.assertEqual(ARTIFACT.read_text(), template.replace("%splitme%", table))
 
@@ -112,6 +113,58 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         rows = self.replay([download(i, url) for i, url in enumerate(urls)])
         self.assertCountEqual([(r["Inode"], r["AdsContent"]["HostUrl"]) for r in rows],
                               list(enumerate(urls[:len(filenames)])))
+
+    def check_unquoted_filename(self, whitespace, delimiter="%3B"):
+        prefix = "https://rclone.org/download?response-content-disposition=attachment%3B%20filename%3D"
+        suffix = whitespace + delimiter + "%20size%3D1024"
+        url = prefix + "tool.exe" + suffix
+        rows = self.replay([
+            download(1, url, "https://anydesk.com/"),
+            download(2, prefix + "tool.exe.txt" + suffix),
+            download(3, prefix + "tool.exe" + whitespace + ".txt" + delimiter),
+            download(4, "https://rclone.org/download#filename=tool.exe" + suffix),
+        ])
+        self.assertCountEqual(
+            [(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"]) for r in rows],
+            [(1, "HostUrl", url), (1, "ReferrerUrl", url)])
+
+    def test_unquoted_filename_encoded_space(self):
+        self.check_unquoted_filename("%20")
+
+    def test_unquoted_filename_form_space(self):
+        self.check_unquoted_filename("+")
+
+    def test_unquoted_filename_encoded_tab(self):
+        self.check_unquoted_filename("%09")
+
+    def test_unquoted_filename_literal_space(self):
+        self.check_unquoted_filename(" ", ";")
+
+    def test_unquoted_filename_preserves_encoded_name_and_mixed_padding(self):
+        url = "https://rclone.org/download?id=1&filename=part%20%232.ZIP.001%09+%20%3bsize=1024"
+        rows = self.replay([download(1, url)])
+        self.assertEqual([r["AdsContent"]["HostUrl"] for r in rows], [url])
+
+    def test_unquoted_whitespace_requires_a_filename_and_parameter_delimiter(self):
+        paths = [
+            "tool.exe+;session=1", "tool.exe%20%3B", "tool.exe/download+%3B",
+            "?filename=tool.exe+", "?filename=tool.exe%20&v=1", "?filename=tool.exe%09#details",
+            "?filename=tool.exe+other%3B", "?filename=tool.exe%20%2Etxt%3B",
+            "?filename=tool.exe%09/readme.txt", "?otherfilename=tool.exe+%3B",
+            "?filename=readme.txt%3B%20other%3Dtool.exe+%3B",
+            "?filename=readme.txt&other=tool.exe+%3B",
+        ]
+        self.assertEqual(self.replay([download(i, "https://rclone.org/" + path)
+                                      for i, path in enumerate(paths)]), [])
+
+    def test_semicolon_inside_a_quoted_filename_is_not_a_parameter_boundary(self):
+        prefix = "https://rclone.org/download?response-content-disposition=attachment%3B%20filename%3D"
+        filenames = [
+            '"tool.exe ;notes.txt"', "'tool.exe ;notes.txt'",
+            "%22tool.exe%20%3Bnotes.txt%22", "%27tool.exe+%3Bnotes.txt%27",
+        ]
+        self.assertEqual(self.replay([download(i, prefix + value + "%3B%20size%3D1024")
+                                      for i, value in enumerate(filenames)]), [])
 
     def test_download_extension_must_precede_the_fragment(self):
         urls = [

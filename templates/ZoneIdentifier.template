@@ -22,10 +22,9 @@ parameters:
     default: C:\**
   - name: HostUrlRegex
     # Require an extension after the authority and before any literal # fragment.
-    # Encoded %23 remains part of the filename. Accept download routes,
-    # path parameters and quoted filenames in URL queries. A closing quote
-    # may be followed by literal or URL-encoded spaces or tabs before a delimiter.
-    default: ^[^:/?#]+://[^/?#]+[/?][^#]*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:/download)?/?(?:(?:["']|%22|%27)(?:[ \t+]|%20|%09)*)?(?:[?#&;]|%3B|[ \t\x00]*$)
+    # Quoted and unquoted filename parameters allow whitespace before
+    # the next semicolon. Encoded %23 remains part of the filename.
+    default: %host_url_regex%
     type: regex
   - name: IOCs
     type: csv
