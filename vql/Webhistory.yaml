@@ -345,10 +345,44 @@ sources:
       LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
       LET Authority(Value) = parse_string_with_regex(string=Value,
           regex='''(?i)^(?:(?:blob|filesystem|view-source):)*((?:[a-z][a-z0-9+.-]*:)?//[^/?#]+)''').g1
-      -- Normalize only encoded dots in the authority, before parsing.
+      -- Normalize DNS dots and percent-encoded ASCII label characters once.
+      -- Never decode a separator that could change the userinfo, port or path.
+      LET DecodeAuthority(Value) = if(condition=Value =~ '''[%。．｡]''',
+          then=regex_replace(
+              source=regex_replace(source=Value,
+                  re='''(?i)[。．｡]|%e3%80%82|%ef%bc%8e|%ef%bd%a1''', replace='.'),
+              re='''(?i)%(?:2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f)''',
+              replace_lambda='x=>unhex(string=substr(str=x, start=1))'),
+          else=Value)
+
+      -- Browsers accept decimal, octal and hexadecimal IPv4 numbers. The final
+      -- number fills all remaining bytes. Validate every bound before ip() can
+      -- truncate an oversized number, including the single 32-bit form.
+      LET IPv4Limits <= (0, 4294967296, 16777216, 65536, 256)
+      LET PackedIPv4(Value, Parts, N) = if(
+          condition=int(int=Parts[-1]) < IPv4Limits[N]
+              AND (N < 2 OR int(int=Parts[0]) < 256)
+              AND (N < 3 OR int(int=Parts[1]) < 256)
+              AND (N < 4 OR int(int=Parts[2]) < 256),
+          then=str(str=ip(netaddr4_be=int(int=Parts[-1])
+              + if(condition=N > 1, then=int(int=Parts[0]) * 16777216, else=0)
+              + if(condition=N > 2, then=int(int=Parts[1]) * 65536, else=0)
+              + if(condition=N > 3, then=int(int=Parts[2]) * 256, else=0))),
+          else=Value)
+      LET IPv4Host(Value, Parts) = PackedIPv4(Value=Value, Parts=Parts, N=len(list=Parts))
+
+      -- Keep the existing dotted and padded spellings. Canonicalize additional
+      -- numeric forms for built-in IP matching unless an IOC already matched
+      -- the raw spelling. This preserves custom regexes in a mixed table.
+      LET BuiltinIP <= 'Direct IP address' IN IOCs.Category OR 'Direct Local IP address' IN IOCs.Category
+      LET MatchHost(Value) = if(condition=BuiltinIP AND Value =~ '^[0-9]'
+              AND NOT Value =~ '''^\d+\.\d+\.\d+\.\d+$'''
+              AND Value =~ '''(?i)^(?:(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)\.){0,3}(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)$'''
+              AND NOT Value =~ FirstPassRegex,
+          then=IPv4Host(Value=Value, Parts=split(string=Value, sep_string='.')),
+          else=Value)
       LET Host(Value) = if(condition=Value,
-          then=strip(string=url(parse=regex_replace(source=Value,
-              re='''(?i)%2e''', replace='.')).Hostname, suffix='.'))
+          then=MatchHost(Value=strip(string=url(parse=DecodeAuthority(Value=Value)).Hostname, suffix='.')))
       LET hits = SELECT BrowserArtifact,
             Host(Value=Authority(Value=VisitedURL)) AS Domain,
             ArtifactData

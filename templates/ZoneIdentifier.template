@@ -44,26 +44,34 @@ sources:
       LET DefaultFilter <= HostUrlRegex = '''%host_url_regex%'''
       LET MaskDelimiters(Value) = regex_replace(source=Value,
           re='''(?i)[;&?]|%3B''', replace='_')
+      -- In the query, a nested URL authority or an email domain can end
+      -- in .com or .zip. Hide those dots, leaving nested paths, filenames
+      -- and following parameters available to the default extension check.
+      LET MaskQueryHost(Value) = if(
+          condition=Value =~ '''(?i)^[?&;](?:file(?:name)?|name|download)(?:=|%3d)''',
+          then=Value, else=regex_replace(source=Value, re='''\.''', replace='_'))
+      LET QueryText(Value) = regex_replace(source=Value,
+          re='''(?i)(?::|%3a|=|%3d)(?:/|%2f){2}(?:[\w.@:-]|%2e|%40)+|[?&;][^?&;=#]*(?:=|%3d)(?:mailto:|["']|%22|%27)?[\w+.'%-]+(?:@|%40)(?:[\w-]+\.)+(?:com|zip|ws)\b''',
+          replace_lambda='x=>MaskQueryHost(Value=x)')
       LET DownloadText(Value) = if(condition=DefaultFilter AND Value =~ '''\?''',
-          then=regex_replace(source=Value,
-              re='''%quoted_assignment%''',
-              replace_lambda='x=>MaskDelimiters(Value=x)'),
+          then=regex_replace(
+              source=regex_replace(source=Value,
+                  re='''%quoted_assignment%''',
+                  replace_lambda='x=>MaskDelimiters(Value=x)'),
+              re='''\?[^#]*''', replace_lambda='x=>QueryText(Value=x)'),
           else=Value)
 
       -- A literal percent sign in a filename can prevent URL parsing. Only
       -- parse the authority for hostname matching. Keep the full URL as evidence.
       LET Authority(Value) = regex_replace(source=Value,
           re='''^([^:/?#]+://[^/?#]+)[/?#].*$''', replace='$1')
-      -- Normalize only encoded dots in the authority, before parsing.
-      LET Host(Value) = if(condition=Value,
-          then=strip(string=url(parse=regex_replace(source=Authority(Value=Value),
-              re='''(?i)%2e''', replace='.')).Hostname, suffix='.'))
+%host_helpers%
       LET ParseFields(Fields) = dict(
           ZoneId=Fields.ZoneId,
           HostUrl=Fields.HostUrl,
-          UrlDomain=Host(Value=Fields.HostUrl),
+          UrlDomain=Host(Value=Authority(Value=Fields.HostUrl)),
           ReferrerUrl=Fields.ReferrerUrl,
-          ReferrerDomain=Host(Value=Fields.ReferrerUrl))
+          ReferrerDomain=Host(Value=Authority(Value=Fields.ReferrerUrl)))
 
       LET hits = SELECT *,
           ParseFields(Fields=parse_string_with_regex(string=AdsContent,

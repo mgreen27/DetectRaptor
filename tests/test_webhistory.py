@@ -13,10 +13,11 @@ import unittest
 
 import yaml
 
+import test_zoneidentifier
 from native_vql import BINARY, ROOT, collect
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from browser_domains import build_lookup_table
+from browser_domains import build_lookup_table, render_hosts
 
 
 ARTIFACTS = ("Webhistory", "WebhistoryLinux", "WebhistoryMacos")
@@ -30,7 +31,7 @@ class WebhistoryTests(unittest.TestCase):
             with self.subTest(name=name):
                 source = (ROOT / "templates" / f"{name}.template").read_text(encoding="utf-8")
                 shipped = (ROOT / "vql" / f"{name}.yaml").read_text(encoding="utf-8")
-                self.assertEqual(shipped, source.replace("%splitme%", table))
+                self.assertEqual(shipped, render_hosts(source).replace("%splitme%", table))
 
     def test_literal_domains_do_not_match_partial_labels(self):
         # Test every literal spelling, including alternatives, independently
@@ -139,6 +140,86 @@ class WebhistoryReplayTests(unittest.TestCase):
                         [(f"https://{host}/tool.exe", domain, category)
                          for host, (domain, category) in positives.items()])
 
+    def check_zone_hosts(self, positives, negatives, **args):
+        # Replay both URL fields, including the preserved URL text, against
+        # the generated artifact. Only the upstream file streams are synthetic.
+        urls = [f"https://{host}/tool.exe" for host in [*positives, *negatives]]
+        rows = test_zoneidentifier.ZoneIdentifierReplayTests().replay(
+            [test_zoneidentifier.download(i, url, url) for i, url in enumerate(urls)], **args)
+        self.assertCountEqual(
+            [(r["MatchedField"], r["AdsContent"][r["MatchedField"]],
+              r["MatchedDomain"], r["Category"]) for r in rows],
+            [(field, f"https://{host}/tool.exe", domain, category)
+             for host, (domain, category) in positives.items()
+             for field in ("HostUrl", "ReferrerUrl")])
+
+    def test_encoded_host_labels_and_unicode_dots(self):
+        hosts = {
+            "%63dn.rclone.org": "cdn.rclone.org",
+            "my%2Dcdn.rclone.org": "my-cdn.rclone.org",
+            "d%6Fwnload.rclone.org": "download.rclone.org",
+            "cdn.foo%2Dbar.rclone.org": "cdn.foo-bar.rclone.org",
+            "%72clone.%6Frg": "rclone.org",
+            "fixture%40test@%41nyDesk.com:443": "AnyDesk.com",
+        }
+        for dot in ("。", "．", "｡", "%E3%80%82", "%ef%bc%8e", "%EF%BD%A1"):
+            hosts[f"cdn{dot}rclone.org"] = "cdn.rclone.org"
+            hosts[f"rclone.org{dot}"] = "rclone.org"
+        positives = {host: (domain, "RMM" if domain == "AnyDesk.com" else "Data Transfer")
+                     for host, domain in hosts.items()}
+        negatives = [
+            "rclone.org%2Dexample.net", "rclone.org%EF%BC%8Eexample.net",
+            "rclone.org。example.net", "rclone.org%2Eexample.net", "rclone.org@safe.example",
+            "safe.example%40rclone.org", "rclone.org%2fsafe.example", "rclone.org%3farg",
+            "rclone.org%23fragment", "rclone.org%3a443", "cdn%252erclone.org",
+            "cdn%25E3%2580%2582rclone.org", "%74elegr%2eam", "rclone.org。。",
+        ]
+        self.check_hosts(positives, negatives)
+        self.check_zone_hosts(positives, negatives)
+
+    def test_hex_and_short_ipv4_obey_address_bounds_and_exclusions(self):
+        # Each non-final field contributes one byte. The final field fills
+        # the remaining bytes, so e.g. 192.0.513 denotes 192.0.2.1.
+        public = {host: "192.0.2.1" for host in (
+            "0xc0.0.2.1", "192.0x0.2.1", "192.0.0x2.1", "192.0.2.0x1",
+            "0xc0.0.0x2.1", "192.0.513", "192.0x201", "0300.0.01001",
+            "0XC0000201", "3221225985", "192.0.%35%31%33.",
+        )}
+        # An empty hexadecimal digit sequence after 0x is zero in a browser URL.
+        public.update({"1.2.3.0x": "1.2.3.0", "1.2.3": "1.2.0.3", "192.0.2": "192.0.0.2",
+                       "1.2.65535": "1.2.255.255", "1.16777215": "1.255.255.255",
+                       "4294967295": "255.255.255.255"})
+        private = {"0xa.1.2.3": "10.1.2.3", "192.0xa8.0.1": "192.168.0.1",
+                   "0xac.0x10.0.1": "172.16.0.1", "10.0.513": "10.0.2.1",
+                   "0xC0A80001": "192.168.0.1", "012.000.1": "10.0.0.1"}
+        negatives = [
+            "192.0.513.example", "0xc0.0.2.1.example", "0xgg.0.2.1", "0x100.0.2.1",
+            "192.0.65536", "1.16777216", "4294967296", "256.1.2", "1.256.2",
+            "1.0x100.1", "1.2.3.256", "1.2.3.4.5", "192..1", "192.0.08",
+            "0x" + "f" * 512, "1." + "9" * 512, "0" + "7" * 512 + ".2.3.4",
+            "1.2.3.0x" + "f" * 512, "18446744073709551616", "1.2.3.0x100",
+            "0x7f.0.0.1", "127.1", "0177.0.013", "0x7f000001", "2130706433",
+        ]
+        positives = {host: (addr, "Direct IP address") for host, addr in public.items()}
+        self.check_hosts(positives, [*private, *negatives])
+        positives.update({host: (addr, "Direct Local IP address") for host, addr in private.items()})
+        self.check_zone_hosts(positives, negatives)
+
+    def test_custom_ip_patterns_still_see_literal_short_hosts(self):
+        iocs = ("Category,DomainRegex,AllowRegex,Comment\n"
+                r"Exact,^192\.0\.513$,,fixture" "\n")
+        positives = {"192.0.513": ("192.0.513", "Exact")}
+        self.check_hosts(positives, ["192.0.2.1", "0xC0000201"], IOCs=iocs)
+        self.check_zone_hosts(positives, ["192.0.2.1", "0xC0000201"], IOCs=iocs)
+
+    def test_raw_custom_indicator_alongside_default_ip_rules(self):
+        builtins = dedent(build_lookup_table(INDICATORS))
+        iocs = builtins + r"Exact,^192\.0\.513$,,fixture" "\n"
+        positives = {"192.0.513": ("192.0.513", "Exact"),
+                     "0xC0000201": ("192.0.2.1", "Direct IP address")}
+        self.check_hosts(positives, [], IOCs=iocs)
+        self.check_zone_hosts(positives, [], IOCs=iocs)
+
     def test_encoded_dns_separators_preserve_original_url(self):
         self.check_hosts({
             "rclone.org%2e": ("rclone.org", "Data Transfer"),
@@ -153,7 +234,7 @@ class WebhistoryReplayTests(unittest.TestCase):
             "255.255.255.255": ("255.255.255.255", "Direct IP address"),
             "172.32.0.1": ("172.32.0.1", "Direct IP address"),
             "1.2.3.anydesk.com": ("1.2.3.anydesk.com", "RMM"),
-        }, ["1.2.3.example", "cdn.1.2.3.4", "1.2.3.4.example", "1.2.3", "1.2.3.256",
+        }, ["1.2.3.example", "cdn.1.2.3.4", "1.2.3.4.example", "1.2.65536", "1.2.3.256",
             "999.999.999.999", "127.0.0.1", "10.0.0.1", "192.168.1.2", "172.31.255.255"])
 
     def test_explicit_shorteners_and_hosting_suffixes(self):

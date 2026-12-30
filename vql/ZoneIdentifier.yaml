@@ -278,26 +278,71 @@ sources:
       LET DefaultFilter <= HostUrlRegex = '''^[^:/?#]+://[^/?#]+(?:[/?][^#]*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:/download)?/?(?:(?:["']|%22|%27)(?:[ \t+]|%20|%09)*)?(?:[?#&;]|%3B|[ \t\x00]*$)|(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B)(?:[ \t+]|%20|%09)*)?filename(?:\*|%2A)?(?:[ \t+]|%20|%09)*(?:=|%3D)(?:[^#;&%"]|%(?:[014-9a-f][0-9a-f]|2[013-9a-f]|3[0-9ac-f]))*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:[ \t+]|%20|%09)+(?:;|%3B))'''
       LET MaskDelimiters(Value) = regex_replace(source=Value,
           re='''(?i)[;&?]|%3B''', replace='_')
+      -- In the query, a nested URL authority or an email domain can end
+      -- in .com or .zip. Hide those dots, leaving nested paths, filenames
+      -- and following parameters available to the default extension check.
+      LET MaskQueryHost(Value) = if(
+          condition=Value =~ '''(?i)^[?&;](?:file(?:name)?|name|download)(?:=|%3d)''',
+          then=Value, else=regex_replace(source=Value, re='''\.''', replace='_'))
+      LET QueryText(Value) = regex_replace(source=Value,
+          re='''(?i)(?::|%3a|=|%3d)(?:/|%2f){2}(?:[\w.@:-]|%2e|%40)+|[?&;][^?&;=#]*(?:=|%3d)(?:mailto:|["']|%22|%27)?[\w+.'%-]+(?:@|%40)(?:[\w-]+\.)+(?:com|zip|ws)\b''',
+          replace_lambda='x=>MaskQueryHost(Value=x)')
       LET DownloadText(Value) = if(condition=DefaultFilter AND Value =~ '''\?''',
-          then=regex_replace(source=Value,
-              re='''(?i)(?:=|%3D)(?:[ \t+]|%20|%09)*(?:(?:"|%22)(?:(?:\\|%5C)(?:"|%22)|[^#])*?(?:"|%22)|(?:'|%27)(?:(?:\\|%5C)(?:'|%27)|[^#])*?(?:'|%27))''',
-              replace_lambda='x=>MaskDelimiters(Value=x)'),
+          then=regex_replace(
+              source=regex_replace(source=Value,
+                  re='''(?i)(?:=|%3D)(?:[ \t+]|%20|%09)*(?:(?:"|%22)(?:(?:\\|%5C)(?:"|%22)|[^#])*?(?:"|%22)|(?:'|%27)(?:(?:\\|%5C)(?:'|%27)|[^#])*?(?:'|%27))''',
+                  replace_lambda='x=>MaskDelimiters(Value=x)'),
+              re='''\?[^#]*''', replace_lambda='x=>QueryText(Value=x)'),
           else=Value)
 
       -- A literal percent sign in a filename can prevent URL parsing. Only
       -- parse the authority for hostname matching. Keep the full URL as evidence.
       LET Authority(Value) = regex_replace(source=Value,
           re='''^([^:/?#]+://[^/?#]+)[/?#].*$''', replace='$1')
-      -- Normalize only encoded dots in the authority, before parsing.
+      -- Normalize DNS dots and percent-encoded ASCII label characters once.
+      -- Never decode a separator that could change the userinfo, port or path.
+      LET DecodeAuthority(Value) = if(condition=Value =~ '''[%。．｡]''',
+          then=regex_replace(
+              source=regex_replace(source=Value,
+                  re='''(?i)[。．｡]|%e3%80%82|%ef%bc%8e|%ef%bd%a1''', replace='.'),
+              re='''(?i)%(?:2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f)''',
+              replace_lambda='x=>unhex(string=substr(str=x, start=1))'),
+          else=Value)
+
+      -- Browsers accept decimal, octal and hexadecimal IPv4 numbers. The final
+      -- number fills all remaining bytes. Validate every bound before ip() can
+      -- truncate an oversized number, including the single 32-bit form.
+      LET IPv4Limits <= (0, 4294967296, 16777216, 65536, 256)
+      LET PackedIPv4(Value, Parts, N) = if(
+          condition=int(int=Parts[-1]) < IPv4Limits[N]
+              AND (N < 2 OR int(int=Parts[0]) < 256)
+              AND (N < 3 OR int(int=Parts[1]) < 256)
+              AND (N < 4 OR int(int=Parts[2]) < 256),
+          then=str(str=ip(netaddr4_be=int(int=Parts[-1])
+              + if(condition=N > 1, then=int(int=Parts[0]) * 16777216, else=0)
+              + if(condition=N > 2, then=int(int=Parts[1]) * 65536, else=0)
+              + if(condition=N > 3, then=int(int=Parts[2]) * 256, else=0))),
+          else=Value)
+      LET IPv4Host(Value, Parts) = PackedIPv4(Value=Value, Parts=Parts, N=len(list=Parts))
+
+      -- Keep the existing dotted and padded spellings. Canonicalize additional
+      -- numeric forms for built-in IP matching unless an IOC already matched
+      -- the raw spelling. This preserves custom regexes in a mixed table.
+      LET BuiltinIP <= 'Direct IP address' IN IOCs.Category OR 'Direct Local IP address' IN IOCs.Category
+      LET MatchHost(Value) = if(condition=BuiltinIP AND Value =~ '^[0-9]'
+              AND NOT Value =~ '''^\d+\.\d+\.\d+\.\d+$'''
+              AND Value =~ '''(?i)^(?:(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)\.){0,3}(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)$'''
+              AND NOT Value =~ FirstPassRegex,
+          then=IPv4Host(Value=Value, Parts=split(string=Value, sep_string='.')),
+          else=Value)
       LET Host(Value) = if(condition=Value,
-          then=strip(string=url(parse=regex_replace(source=Authority(Value=Value),
-              re='''(?i)%2e''', replace='.')).Hostname, suffix='.'))
+          then=MatchHost(Value=strip(string=url(parse=DecodeAuthority(Value=Value)).Hostname, suffix='.')))
       LET ParseFields(Fields) = dict(
           ZoneId=Fields.ZoneId,
           HostUrl=Fields.HostUrl,
-          UrlDomain=Host(Value=Fields.HostUrl),
+          UrlDomain=Host(Value=Authority(Value=Fields.HostUrl)),
           ReferrerUrl=Fields.ReferrerUrl,
-          ReferrerDomain=Host(Value=Fields.ReferrerUrl))
+          ReferrerDomain=Host(Value=Authority(Value=Fields.ReferrerUrl)))
 
       LET hits = SELECT *,
           ParseFields(Fields=parse_string_with_regex(string=AdsContent,

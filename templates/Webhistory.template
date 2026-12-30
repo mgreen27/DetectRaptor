@@ -111,10 +111,7 @@ sources:
       LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
       LET Authority(Value) = parse_string_with_regex(string=Value,
           regex='''(?i)^(?:(?:blob|filesystem|view-source):)*((?:[a-z][a-z0-9+.-]*:)?//[^/?#]+)''').g1
-      -- Normalize only encoded dots in the authority, before parsing.
-      LET Host(Value) = if(condition=Value,
-          then=strip(string=url(parse=regex_replace(source=Value,
-              re='''(?i)%2e''', replace='.')).Hostname, suffix='.'))
+%host_helpers%
       LET hits = SELECT BrowserArtifact,
             Host(Value=Authority(Value=VisitedURL)) AS Domain,
             ArtifactData

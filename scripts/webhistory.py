@@ -4,7 +4,7 @@
 from pathlib import Path
 
 from base_functions import build_vql
-from browser_domains import build_lookup_table
+from browser_domains import build_lookup_table, render_hosts
 
 
 if __name__ == "__main__":
@@ -12,4 +12,4 @@ if __name__ == "__main__":
     table = build_lookup_table('../csv/WebBrowsers.csv')
     for name in ('Webhistory', 'WebhistoryMacos', 'WebhistoryLinux'):
         template = Path(f'../templates/{name}.template').read_text(encoding='utf-8')
-        build_vql(table, template, '../vql/')
+        build_vql(table, render_hosts(template), '../vql/')

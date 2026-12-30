@@ -230,6 +230,50 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         rows = self.replay([download(1, url)], HostUrlRegex=r"exe%3Bnotes\.txt")
         self.assertEqual([r["AdsContent"]["HostUrl"] for r in rows], [url])
 
+    def test_nested_hosts_and_email_domains_are_not_downloads(self):
+        negatives = [
+            "readme.txt?origin=https://example.com",
+            "readme.txt?origin=https%3A%2F%2Fexample.com",
+            "readme.txt?from=name@example.com",
+            "readme.txt?from=name%40example.com&x=1",
+            "readme.txt?to=https://example.com/&id=1",
+            "readme.txt?from=https://example.com#x",
+            "readme.txt?origin=https://example.zip",
+            "readme.txt?origin=https://example.zip?abc=1",
+            "readme.txt?origin=https://example.zip/#x",
+            "readme.txt?origin=//example.zip/",
+            "readme.txt?to=https://example.com/readme.txt",
+            "readme.txt?origin=https://example.com&name=report.txt",
+            "readme.txt?origin=https://example.net",
+        ]
+        positives = [
+            "readme.txt?download=tool.com", "tool.com?origin=https://example.net",
+            "readme.txt?from=https://example.net/tool.com",
+            "readme.txt?from=https%3A%2F%2Fexample.com%2Ftool.zip",
+            "readme.txt?from=https://example.com?file=setup.exe",
+            "readme.txt?from=name@example.com&name=part.zip.001",
+            "readme.txt?origin=https://example.com&signature=abc&filename=setup.exe",
+            "data.zip?token=abc&to=name@example.com", "download?filename=user@example.zip",
+            "download?name=tool@release.exe", "download?file=dir//tool.zip",
+        ]
+        fixtures = []
+        expected = []
+        for host, referrer, field in (("rclone.org", None, "HostUrl"),
+                                      ("cdn.example.org", "https://rclone.org/", "ReferrerUrl")):
+            for path in positives + negatives:
+                url = f"https://{host}/{path}"
+                if path in positives:
+                    expected.append((len(fixtures), field, url))
+                fixtures.append(download(len(fixtures), url, referrer))
+        rows = self.replay(fixtures)
+        self.assertCountEqual([(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"])
+                               for r in rows], expected)
+
+    def test_custom_host_url_regex_keeps_nested_host_text(self):
+        url = "https://rclone.org/readme.txt?origin=https://example.com"
+        rows = self.replay([download(1, url)], HostUrlRegex=r"origin=https://example\.com$")
+        self.assertEqual([r["AdsContent"]["HostUrl"] for r in rows], [url])
+
     def test_download_extension_must_precede_the_fragment(self):
         urls = [
             "https://rclone.org/setup.exe#details",

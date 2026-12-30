@@ -3,6 +3,7 @@
 import csv
 import io
 import re
+from pathlib import Path
 from textwrap import indent
 
 
@@ -19,6 +20,15 @@ def domain_pattern(value):
     if not HOSTS.fullmatch(hostname):
         return value
     return r'(?:^|\.)(?:' + hostname.replace('.', r'\.') + r')$'
+
+
+def render_hosts(template):
+    """Embed the same hostname handling in all browser and Zone artifacts."""
+    marker = "%host_helpers%"
+    if template.count(marker) != 1:
+        raise ValueError(f"Expected one {marker} marker in browser template")
+    helpers = Path(__file__).resolve().parents[1] / "templates/browser_host.vql"
+    return template.replace(marker, indent(helpers.read_text(encoding="utf-8").rstrip(), " " * 6))
 
 
 def build_lookup_table(filename):

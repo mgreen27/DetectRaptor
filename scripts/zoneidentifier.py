@@ -4,7 +4,7 @@
 from pathlib import Path
 
 from base_functions import build_vql
-from browser_domains import build_lookup_table, domain_pattern
+from browser_domains import build_lookup_table, domain_pattern, render_hosts
 
 
 # Use the same extension list for ordinary URLs and Content-Disposition filenames.
@@ -40,6 +40,7 @@ def quoted_value(quote):
 
 
 def render_template(template):
+    template = render_hosts(template)
     double = quoted_value(r'(?:"|%22)')
     single = quoted_value(r"(?:'|%27)")
     assigned = rf"(?i)(?:=|%3D){WHITESPACE}*(?:{double}|{single})"
