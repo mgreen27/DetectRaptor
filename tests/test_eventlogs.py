@@ -214,6 +214,27 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_evtx_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_recovery_after_serialized_whitespace(self):
+        # EventData escapes control characters. Keep actual path separators
+        # before a lookalike basename distinct from those escapes.
+        cases = []
+        for space in ("\t", "\n", "\r\n", "\r", " "):
+            for command, expected in (
+                ("vssadmin delete shadows /all", RECOVERY),
+                ("bcdedit /set {default} recoveryenabled no", RECOVERY),
+                ("vssadmin list shadows", None),
+                ("bcdedit /set {default} recoveryenabled yes", None),
+                ("othervssadmin delete shadows /all", None),
+            ):
+                text = 'powershell -Command "if ($result) {' + space + command + space + '}"'
+                cases.append(("security", 4688, text, expected))
+        cases.extend([
+            ("security", 4688, r"C:\Tools\tvssadmin.exe delete shadows /all", None),
+            ("security", 4688, r"C:\Tools\nbcdedit.exe /set {default} recoveryenabled no", None),
+        ])
+        self.assert_evtx_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_grouped_commands_keep_argument_checks(self):
         # An opening parenthesis can immediately precede the executable or cmdlet.
         cases = [

@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `c3234157be8a4117425b8a80c0887096c9c98349a67532a3c62487886b0810f6`
+- CSV SHA-256 `471451e9787f1721d3c2ade90be9cbedb237bd10e29e3537ce49c3d4ff7144dd`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -503,10 +503,10 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 Source `security` · Event IDs `^(4688)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{])(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[(\s\\/"'=:;&|{]|(?:^|[^\\])(?:\\[tnr])+)(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
+Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable or contain indentation and line breaks serialized by EVTX. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
 
 ### 10. `win_ntdsutil_execution`
 
