@@ -171,8 +171,9 @@ class EventlogsDetectionTests(unittest.TestCase):
             rule = self.rules[detection["ID"]]
             self.assertEqual(detection["Name"], rule["name"])
             self.assertEqual(detection["Regex"], rule["rule"])
-            self.assertIn("EventId", detection)
-            self.assertIn("Ignore", detection)
+            self.assertEqual(detection["EventId"], rule["eventid"])
+            self.assertEqual(detection["IgnoreRegex"], rule["ignore"])
+            self.assertNotIn("Ignore", detection)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_one_hunter_call_per_glob_with_editable_rules(self):

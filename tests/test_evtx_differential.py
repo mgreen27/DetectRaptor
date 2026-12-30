@@ -106,9 +106,12 @@ class EvtxDifferentialTests(unittest.TestCase):
         self.assertGreater(len(hits["ps-overlap"]), 1)
         self.assertTrue({"security-clear", "system-clear", "proxy", "web"} <= hits.keys())
         self.assertFalse({"bits-ignored", "wrong-channel", "wrong-id"} & hits.keys())
-        # Only HitString is absent from the reference. Compare every other field and duplicate.
+        # The reference predates HitString and calls the exclusion Ignore.
+        # Compare all other fields, the exact exclusion text and row multiplicity.
         for row in shipped:
             detection = row["Detection"]
+            self.assertNotIn("Ignore", detection)
+            detection["Ignore"] = detection.pop("IgnoreRegex")
             matches = detection.pop("HitString")
             self.assertIsInstance(matches, list)
             if detection["Regex"] == ".":
@@ -118,6 +121,50 @@ class EvtxDifferentialTests(unittest.TestCase):
                 self.assertTrue(all(isinstance(text, str) and text for text in matches))
                 self.assertEqual(len(matches), len(set(matches)))
         self.assertCountEqual(shipped, previous)
+
+    def test_all_shipped_exclusions_suppress_matching_events(self):
+        # Each pair has the same positive text. Only the second event includes
+        # a matching exclusion for every rule triggered by the first.
+        cases = [
+            ("bits", 59, "fixture.zip", "edgedl.me.gvt1.com"),
+            ("powershell", 4104, "Invoke-WebRequest Invoke-Expression FromBase64String(",
+             "Windows Defender Advanced Threat Protection"),
+            ("powershell", 4104, "MemoryStream Assembly.Load",
+             "Windows Defender Advanced Threat Protection"),
+            ("powershell", 4104, "Invoke-Mimikatz Add-Exfiltration",
+             "namespace PS_LSA Microsoft System Center Microsoft Azure AD Sync"),
+            ("powershell", 4103, "Net.Sockets.TCPClient New-NetRoute",
+             r"\ProgramData\Microsoft\Windows Defender Advanced Threat Protection\Downloads"
+             r"\PSScript_fixture.ps1 Microsoft.PowerShell.Cmdletization.MethodParameter"),
+            ("powershell", 4103, "powershell -version 2", "Microsoft Azure AD Sync"),
+        ]
+        events = {}
+        for i, (log, code, text, exclusion) in enumerate(cases):
+            events[f"control-{i}"] = event(log, code, text)
+            events[f"excluded-{i}"] = event(log, code, f"{text} {exclusion}")
+        rows = collect(self.artifact, event_source(events), args=self.args)
+        with (ROOT / "csv/Eventlogs.csv").open(newline="") as stream:
+            ids = {r["id"] for r in csv.DictReader(stream) if r["ignore"]}
+        self.assertEqual({r["OSPath"] for r in rows}, {f"control-{i}" for i in range(len(cases))})
+        self.assertEqual({r["Detection"]["ID"] for r in rows}, ids)
+
+    def test_ignore_regex_only_suppresses_its_own_rule(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            "security,win_filtered,Filtered,^4688$,alpha|beta,skip-one|skip-1\n"
+            "security,win_always,Always,^4688$,alpha|beta,\n")
+        source = event_source({
+            "both": event("security", 4688, "alpha beta alpha"),
+            "excluded": event("security", 4688, "alpha beta alpha", user={"Reason": "SKIP-1"}),
+        })
+        rows = collect(self.artifact, source, args=self.args)
+        self.assertCountEqual(
+            [(r["OSPath"], r["Detection"]["ID"], r["Detection"]["IgnoreRegex"]) for r in rows],
+            [("both", "win_filtered", "skip-one|skip-1"), ("both", "win_always", ""),
+             ("excluded", "win_always", "")])
+        for row in rows:
+            self.assertEqual(row["Detection"]["HitString"], ["alpha", "beta"])
 
     def test_unique_matches_stay_in_one_row_per_event_and_rule(self):
         source = event_source({

@@ -49,7 +49,7 @@ The [EVTX template](../templates/Evtx.template) runs three steps.
    `UserData` and `Message` against each original row. Apply only that row's
    `ignore`. An event containing both example strings returns two rows for
    4688 and only the discovery row for 4648. Each result preserves the
-   original `Detection.ID`, `Name`, `EventId`, `Regex` and `Ignore`, with
+   original `Detection.ID`, `Name`, `EventId`, `Regex` and `IgnoreRegex`, with
    the matching text in `Detection.HitString`.
    Result order may change. Compare matches by identity and multiplicity.
 
@@ -105,15 +105,16 @@ rule IDs, case-insensitively by default. A blank value or `.*` selects all
 `win_proxy_hunter`. Use `^win_powershell_web$` for just the web request rule.
 If no ID qualifies, the artifact skips the source entirely.
 
-All three artifacts return `Detection.ID`, `Detection.Name`, `Detection.Regex`
-and `Detection.HitString`. PSReadLine and ISEAutoSave use the same five-field
-object, including the original exclusion expression.
+All three artifacts return `Detection.ID`, `Detection.Name`, `Detection.Regex`,
+`Detection.IgnoreRegex` and `Detection.HitString`. The `IgnoreRegex` field
+contains the original `ignore` expression from the CSV, or an empty string
+when the rule has no exclusion.
 
-| Artifact | One row per matching rule per | Exclusion | Source context |
-| --- | --- | --- | --- |
-| EVTX | Event | `Detection.Ignore` | `Detection.EventId` is the event ID filter |
-| PSReadLine | History line | `Detection.IgnoreRegex` | `Username`, `LineNum`, `Line`, `FileInfo` |
-| ISEAutoSave | Autosave file | `Detection.IgnoreRegex` | `Content`, `FileInfo` |
+| Artifact | One row per matching rule per | Source context |
+| --- | --- | --- |
+| EVTX | Event | `Detection.EventId` is the rule's filter. `EventID` is the observed value. |
+| PSReadLine | History line | `Username`, `LineNum`, `Line`, `FileInfo` |
+| ISEAutoSave | Autosave file | `Content`, `FileInfo` |
 
 For example, `Invoke-WebRequest Net.WebClient Invoke-WebRequest` produces
 one web request row with `["Invoke-WebRequest", "Net.WebClient"]`.
@@ -153,6 +154,17 @@ existing glob reuses the scan and a new glob gets its own scan.
 ## Filter migration
 
 Use `Detection.ID` in all three artifacts for stable filters.
+
+New EVTX results use `Detection.IgnoreRegex`. Older collections retain
+`Detection.Ignore`. To read either layout and preserve empty strings, use
+this projection in notebooks and exports.
+
+```vql
+SELECT EventTime, Computer, Detection.ID,
+       get(item=Detection, field='IgnoreRegex', default=Detection.Ignore) AS IgnoreRegex
+FROM source(artifact="DetectRaptor.Windows.Detection.Evtx")
+```
+
 For new PSReadLine collections, update queries and exports using this mapping.
 
 | Previous PSReadLine field | Current field |
@@ -167,7 +179,6 @@ the previous layout. Existing collections keep their original fields. The
 MFT **Cross-artifact correlation pivots** notebook reads both layouts and
 orders the combined rows by event time.
 
-The EVTX `Detection` object keeps `Name`, `EventId`, `Regex` and `Ignore`.
 Replace exact name filters for the three updated labels.
 
 | Rule ID | Previous label | Current label |

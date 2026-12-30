@@ -8,6 +8,8 @@ description: |
    - Edit one rule per row in csv/Eventlogs.csv and regenerate this artifact.
    - Use DetectionRegex to select rule IDs before scanning logs.
    - Rules with the same log glob share one scan. Each hit keeps its own ID.
+   - Detection.IgnoreRegex contains the rule's exclusion expression, or an
+     empty string when the rule has no exclusion.
    - Detection.HitString lists distinct matches in first-seen order, preserving
      case. Event ID checks using a single dot return an empty list.
    - Use suggested notebooks to speed up triage.
@@ -55,7 +57,7 @@ sources:
       -- Filter by stable ID before building any scan or combined expression.
       LET Scans <= SELECT eventlog AS LogPattern,
           enumerate(items=dict(Rule=dict(
-              Name=name, EventId=eventid, Regex=rule, Ignore=ignore, ID=id))) AS Rules
+              Name=name, EventId=eventid, Regex=rule, IgnoreRegex=ignore, ID=id))) AS Rules
         FROM parse_csv(accessor='data', filename=IOCs)
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
         GROUP BY eventlog
@@ -82,7 +84,7 @@ sources:
               FROM foreach(row=Rules)
               WHERE str(str=EventID) =~ Rule.EventId
                 AND SearchText =~ Rule.Regex
-                AND NOT (Rule.Ignore AND SearchText =~ Rule.Ignore)
+                AND NOT (Rule.IgnoreRegex AND SearchText =~ Rule.IgnoreRegex)
           })
       })
 
