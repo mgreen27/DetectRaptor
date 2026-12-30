@@ -113,6 +113,31 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         self.assertCountEqual([(r["Inode"], r["AdsContent"]["HostUrl"]) for r in rows],
                               list(enumerate(urls[:len(filenames)])))
 
+    def test_download_extension_must_precede_the_fragment(self):
+        urls = [
+            "https://rclone.org/setup.exe#details",
+            "https://rclone.org?name=setup.zip#section",
+            "https://rclone.org/download?name=%22part%232.exe%22#info",
+            "https://rclone.org/part%232.dll#info",
+        ]
+        negatives = [
+            "https://rclone.org/download#readme.exe",
+            "https://rclone.org/?id=42#download?name=setup.zip",
+            "https://rclone.org/setup.exe.txt#preview.dll",
+        ]
+        referrer = "https://anydesk.com/"
+        rows = self.replay([download(i, url, referrer)
+                            for i, url in enumerate(urls + negatives)])
+        self.assertCountEqual(
+            [(r["Inode"], r["AdsContent"]["HostUrl"], r["MatchedField"]) for r in rows],
+            [(i, url, field) for i, url in enumerate(urls)
+             for field in ("HostUrl", "ReferrerUrl")])
+
+    def test_custom_host_url_regex_can_match_the_fragment(self):
+        url = "https://rclone.org/download#readme.exe"
+        rows = self.replay([download(1, url)], HostUrlRegex=r"#readme\.exe$")
+        self.assertEqual([r["AdsContent"]["HostUrl"] for r in rows], [url])
+
     def test_indented_stream_fields(self):
         sample = download(1, "https://rclone.org/tool.exe", "https://anydesk.com/")
         sample["AdsContent"] = sample["AdsContent"].replace("\r\n", "\r\n \t")
