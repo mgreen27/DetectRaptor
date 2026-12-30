@@ -1,5 +1,7 @@
 """Replay Zone.Identifier matching against synthetic NTFS stream contents."""
 
+import csv
+import io
 from pathlib import Path
 import re
 import sys
@@ -32,6 +34,27 @@ class ZoneIdentifierTests(unittest.TestCase):
         template = zoneidentifier.render_template(template)
         table = zoneidentifier.build_lookup_table(ROOT / "csv" / "WebBrowsers.csv")
         self.assertEqual(ARTIFACT.read_text(), template.replace("%splitme%", table))
+
+    def test_padded_addresses_keep_the_same_ip_exclusions_as_decimal(self):
+        params = yaml.safe_load(ARTIFACT.read_text())["parameters"]
+        table = next(p["default"] for p in params if p["name"] == "IOCs")
+        rules = {r["Category"]: r for r in csv.DictReader(io.StringIO(table))}
+        direct = rules["Direct IP address"]
+        public = re.compile(direct["DomainRegex"])
+        excluded = re.compile(direct["AllowRegex"])
+        local = re.compile(rules["Direct Local IP address"]["DomainRegex"])
+
+        # Preserve even the existing 127.0.0.1 prefix exclusion. In octal the
+        # decimal suffix ranges 1, 10-19 and 100-199 have different boundaries.
+        for octet in range(256):
+            for address in ((octet, 4, 5, 6), (172, octet, 1, 2), (192, octet, 2, 1),
+                            (10, 1, octet, 1), (127, 0, 0, octet)):
+                decimal = ".".join(str(v) for v in address)
+                padded = ".".join(f"0{v:o}" for v in address)
+                self.assertRegex(padded, public)
+                for pattern in (excluded, local):
+                    self.assertEqual(bool(pattern.search(padded)), bool(pattern.search(decimal)),
+                                     (padded, decimal))
 
     def test_literal_names_alternatives_and_explicit_regexes(self):
         for pattern, host in (("anydesk.com", "anydesk.com"),
@@ -308,3 +331,24 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
             self.assertCountEqual([(r["Inode"], r["MatchedField"], r["Category"]) for r in rows],
                                   [(1, "HostUrl", "Other"), (2, "HostUrl", "Strict"),
                                    (2, "ReferrerUrl", "Other")])
+
+    def test_padded_ipv4_classifies_public_and_private_without_rewriting_evidence(self):
+        public = ["192.0.2.01", "192.000.002.001", "010.0.0.1", "0254.040.0.1"]
+        private = ["012.0.0.1", "0300.0250.1.2", "0254.020.0.1", "172.037.0.1"]
+        negatives = ["192.0.2.08", "10.1.2.09", "192.0.2.0400", "192.000.002.001.example",
+                     "012.0.0.1.example", "127.000.0.001", "0177.0.0.01", "0177.0.0.013"]
+        rows = self.replay([download(i, f"https://{host}/tool.exe", f"https://{local}/")
+                            for i, (host, local) in enumerate(zip(public, private))] +
+                           [download(i + len(public), f"https://{host}/tool.exe")
+                            for i, host in enumerate(negatives)])
+        self.assertCountEqual(
+            [(r["MatchedField"], r["MatchedDomain"], r["Category"]) for r in rows],
+            [("HostUrl", host, "Direct IP address") for host in public] +
+            [("ReferrerUrl", host, "Direct Local IP address") for host in private])
+
+    def test_padded_ipv4_keeps_custom_host_patterns_literal(self):
+        iocs = ("Category,DomainRegex,AllowRegex,Comment\n"
+                r"Exact,^192\.0\.2\.01$,,fixture" "\n")
+        rows = self.replay([download(1, "https://192.0.2.01/tool.exe", "https://192.0.2.1/")], IOCs=iocs)
+        self.assertEqual([(r["MatchedField"], r["MatchedDomain"]) for r in rows],
+                         [("HostUrl", "192.0.2.01")])

@@ -7,7 +7,7 @@ Data Transfer,filezilla-project.org,,FileZilla
 Data Transfer,freefilesync.org,,FreeFileSync
 Data Transfer,rclone.org,,Rclone
 Data Transfer,winscp.net,,WinSCP
-Direct IP address,"^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$",^(127\.0\.0\.1|10\.|192\.168\.|172\.1[6-9]\.|172\.2[0-9]\.|172\.3[0-1]\.),Generic IP regex
+Direct IP address,"^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d?|0+(?:[0-3]?[0-7]?[0-7])?)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d?|0+(?:[0-3]?[0-7]?[0-7])?)$",^(?:(?:127|0+177)\.0+\.0+\.(?:1|0+(?:1|1[2-7]|2[0-3]|14[4-7]|1[5-7][0-7]|2[0-7][0-7]|30[0-7])$)|(?:(?:10|0+12)|(?:192|0+300)\.(?:168|0+250)|(?:172|0+254)\.(?:1[6-9]|2\d|3[01]|0+[23][0-7]))\.),IPv4 including leading-zero octal labels
 Enumeration,advanced-ip-scanner.com,,Advanced IP Scanner
 Enumeration,advanced-port-scanner.com,,Advanced Port Scanner
 Enumeration,angryip.org,,Angry IP Scanner

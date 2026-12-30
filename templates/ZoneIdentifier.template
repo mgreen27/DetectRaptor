@@ -29,7 +29,7 @@ parameters:
   - name: IOCs
     type: csv
     default: |
-%splitme%        Direct Local IP address,"^(?:10\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){2}$",,Local IP regex
+%splitme%        Direct Local IP address,"^(?:(?:10|0+12)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d?|0+(?:[0-3]?[0-7]?[0-7])?)|(?:192|0+300)\.(?:168|0+250)|(?:172|0+254)\.(?:1[6-9]|2\d|3[01]|0+[23][0-7]))(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d?|0+(?:[0-3]?[0-7]?[0-7])?)){2}$",,Private IPv4 including leading-zero octal labels
 
 sources:
   - precondition:

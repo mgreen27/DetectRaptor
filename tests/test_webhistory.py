@@ -178,3 +178,17 @@ class WebhistoryReplayTests(unittest.TestCase):
                 "ALPHA.example": ("ALPHA.example", "Other"),
                 "beta.example": ("beta.example", "Strict"),
             }, ["BETA.example"], IOCs=iocs)
+
+    def test_padded_ipv4_uses_octal_octets_for_exclusions(self):
+        # A leading zero marks an octal octet. 010 is public 8, 012 is private 10.
+        public = ["192.0.2.01", "192.000.002.001", "192.0.2.0377", "010.0.0.1", "0254.040.0.1"]
+        self.check_hosts({host: (host, "Direct IP address") for host in public}, [
+            "192.0.2.08", "192.09.2.1", "192.0.2.0400", "192.000.002.001.example",
+            "012.000.0.1", "0300.0250.1.2", "0254.020.0.1", "172.037.0.1",
+            "0177.0.0.01", "127.000.0.001", "0177.0.0.013",
+        ])
+
+    def test_padded_ipv4_keeps_custom_host_patterns_literal(self):
+        iocs = ("Category,DomainRegex,AllowRegex,Comment\n"
+                r"Exact,^192\.0\.2\.01$,,fixture" "\n")
+        self.check_hosts({"192.0.2.01": ("192.0.2.01", "Exact")}, ["192.0.2.1"], IOCs=iocs)
