@@ -8,6 +8,11 @@ on:
     - cron: '0 15 * * 0' # Runs at 15:00 every Sunday
   workflow_dispatch:
 
+# Hold the branch queue through the reusable release, including health-only writes.
+concurrency:
+  group: detectraptor-update-${{ github.ref }}
+  queue: max
+
 jobs:
   build:
     outputs:

@@ -152,6 +152,62 @@ class WorkflowTests(unittest.TestCase):
     def workflow(name):
         return yaml.safe_load((ROOT / ".github/workflows" / (name + ".yaml")).read_text())
 
+    def test_refresh_and_publication_share_a_queue_without_blocking_reusable_calls(self):
+        # The lock must cover health-only writes as well as successful releases.
+        # A single pending slot would discard a waiting feed on the next arrival.
+        for name in ("OtherProjects", "Webshell", "YaraProcess", "YaraFile"):
+            with self.subTest(workflow=name):
+                workflow = self.workflow(name)
+                self.assertEqual(workflow["concurrency"], {
+                    "group": "detectraptor-update-${{ github.ref }}", "queue": "max"})
+                checkout = workflow["jobs"]["build"]["steps"][0]
+                self.assertEqual(checkout["with"]["ref"], "${{ github.ref_name }}")
+        shared = self.workflow("ZipVQL")
+        self.assertEqual(shared["concurrency"], {
+            "group": "detectraptor-update-${{ (inputs.revision || github.event_name == 'pull_request') && github.run_id || github.ref }}",
+            "queue": "max"})
+        select, checkout = shared["jobs"]["build"]["steps"][:2]
+        self.assertEqual(select["id"], "queued")
+        self.assertEqual(select["if"], "github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && !inputs.revision")
+        self.assertFalse(checkout["with"]["persist-credentials"])
+
+    @unittest.skipUnless(shutil.which("jq"), "Install jq for workflow replay")
+    def test_queued_master_build_only_follows_health_records(self):
+        steps = self.workflow("ZipVQL")["jobs"]["build"]["steps"]
+        select, = [step for step in steps if step.get("id") == "queued"]
+        original, current = "1" * 40, "2" * 40
+        record = {"filename": "catalog/feed-health/webshell.json", "status": "modified"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gh, output = root / "gh", root / "output"
+            gh.write_text(
+                '#!/bin/sh\ncase "$2" in\n'
+                '  repos/team/fork/commits/master) echo "$TIP";;\n'
+                '  repos/team/fork/compare/"$GITHUB_SHA"..."$TIP") echo "$COMPARE";;\n'
+                '  *) exit 2;;\nesac\n')
+            gh.chmod(0o700)
+            for tip, base, files, follow in (
+                (original, original, [], False),
+                (current, original, [record], True),
+                (current, original, [record, dict(record, filename="catalog/feed-health/file.json", status="added")], True),
+                (current, original, [record, dict(record, filename="vql/Evtx.yaml")], False),
+                (current, original, [dict(record, filename="catalog/feed-health/unrelated.json")], False),
+                (current, original, [dict(record, filename=".github/workflows/ZipVQL.yaml")], False),
+                (current, original, [dict(record, status="renamed", previous_filename="csv/MFT.csv")], False),
+                (current, "3" * 40, [record], False),
+                (current, original, [], False),
+                (current, original, [record] * 9, False),
+            ):
+                with self.subTest(tip=tip, base=base, files=files):
+                    output.write_text("")
+                    comparison = {"status": "ahead", "merge_base_commit": {"sha": base}, "files": files}
+                    env = dict(os.environ, PATH=directory + os.pathsep + os.environ["PATH"],
+                               GITHUB_OUTPUT=str(output), GITHUB_REPOSITORY="team/fork",
+                               GITHUB_SHA=original, TIP=tip, COMPARE=json.dumps(comparison))
+                    subprocess.run(["bash", "-c", select["run"]], cwd=root, env=env,
+                                   capture_output=True, check=True, timeout=10)
+                    self.assertEqual(output.read_text(), f"sha={current}\n" if follow else "")
+
     def test_only_the_shared_gate_publishes_the_verified_revision(self):
         for name in ("OtherProjects", "Webshell", "YaraProcess", "YaraFile"):
             with self.subTest(name=name):
@@ -168,7 +224,7 @@ class WorkflowTests(unittest.TestCase):
                 self.assertNotIn("zip -r", str(steps))
         jobs = self.workflow("ZipVQL")["jobs"]
         steps = jobs["build"]["steps"]
-        self.assertEqual(steps[0]["with"]["ref"], "${{ inputs.revision || github.sha }}")
+        self.assertEqual(steps[1]["with"]["ref"], "${{ inputs.revision || steps.queued.outputs.sha || github.sha }}")
         self.assertFalse(any(step.get("continue-on-error") for step in steps))
         runs = "\n".join(step.get("run", "") for step in steps)
         self.assertLess(runs.index("git diff --exit-code"), runs.index("bash scripts/test_detections.sh"))

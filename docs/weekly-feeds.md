@@ -94,6 +94,23 @@ the other project refreshes still run and CI blocks publication of stale history
 - Fix the feed or generator, then rerun its workflow. Regenerate the complete
   group together. Editing a generated YAML alone can leave its table stale.
 
+## Release queue
+
+The four weekly workflows and direct master builds share a queue per Git ref.
+A weekly run holds its place from checkout through publication, including any
+health-only commit. A later refresh therefore waits while a validated archive
+is being published. GitHub's [maximum queue mode](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+allows up to 100 pending runs. Nested release calls use their own run ID
+to avoid waiting for the caller. Pull requests run separately.
+
+A direct master build may start after a health-only commit has advanced master.
+The [release workflow](../.github/workflows/ZipVQL.yaml) checks the comparison
+with the triggering SHA before checkout. If only known feed reports were added
+or modified on a descendant, it validates and packages that exact newer SHA.
+Any other change keeps the original SHA and leaves publication of newer code
+to its own run. The checksum and current-master checks still apply. A retained
+Forge refresh alone does not initiate a release.
+
 ## Release validation
 
 After a successful refresh on master, each job passes the checked-out commit

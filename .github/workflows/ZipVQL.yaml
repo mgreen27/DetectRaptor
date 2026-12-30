@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# Weekly callers already own the ref queue. A nested build must never wait
+# for its own caller. Direct master builds share the queue with all writers.
+concurrency:
+  group: detectraptor-update-${{ (inputs.revision || github.event_name == 'pull_request') && github.run_id || github.ref }}
+  queue: max
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -21,9 +27,31 @@ jobs:
       revision: ${{ steps.revision.outputs.sha }}
       checksum: ${{ steps.package.outputs.checksum }}
     steps:
+      - name: Resolve health-only changes while waiting for master
+        id: queued
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && !inputs.revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            exit 0
+          fi
+          # A health-only commit does not start a new release. Validate the
+          # exact newer SHA only if the diff is limited to the eight reports.
+          comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$latest")"
+          if jq -e --arg base "$GITHUB_SHA" '
+            .status == "ahead" and .merge_base_commit.sha == $base and
+            (.files | length > 0 and length <= 8 and all(.[];
+              (.status == "added" or .status == "modified") and
+              (.filename | test("^catalog/feed-health/(bootloaders|hijacklibs|loldrivers|lolrmm|driver|webshell|process|file)[.]json$"))))
+          ' <<< "$comparison" >/dev/null; then
+            echo "sha=$latest" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.revision || github.sha }}
+          ref: ${{ inputs.revision || steps.queued.outputs.sha || github.sha }}
           persist-credentials: false
       - id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
