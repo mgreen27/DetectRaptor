@@ -173,6 +173,44 @@ class EventlogsDetectionTests(unittest.TestCase):
             self.assertIn("Ignore", detection)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_one_hunter_call_per_glob_with_editable_rules(self):
+        # Give every rule the same inert positive. Each invocation of the
+        # source supplies a distinct path so repeated scans cannot pass.
+        artifact = self.shipped("Evtx")
+        table = next(p for p in artifact["parameters"] if p["name"] == "IOCs")
+        source = stub("Windows.EventLogs.EvtxHunter",
+                      ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
+                       "DateBefore", "DateAfter", "VSSAnalysisAge"], [])
+        source["sources"][0]["query"] = """
+            SELECT uuid() AS OSPath, EvtxGlob AS Channel, 42 AS EventID,
+                   1 AS EventTime, 'test' AS Computer, 'test' AS UserSID,
+                   'test' AS Username, Null AS EventData, Null AS UserData,
+                   'test marker' AS Message
+            FROM scope()
+            WHERE '42' =~ IdRegex AND 'test marker' =~ IocRegex
+        """
+        rules = [dict(row, eventid="^42$", rule="marker", ignore="") for row in self.rows]
+        for log in (None, "security", "custom.evtx"):
+            with self.subTest(added_log=log):
+                if log:
+                    rules.append(dict(rules[0], eventlog=log, id="example_" + log, name="Example, edited"))
+                data = io.StringIO()
+                writer = csv.DictWriter(data, fieldnames=list(rules[0]))
+                writer.writeheader()
+                writer.writerows(rules)
+                table["default"] = data.getvalue()
+                rows = collect(artifact, source)
+                self.assertCountEqual([item["Detection"]["ID"] for item in rows],
+                                      [row["id"] for row in rules])
+                self.assertEqual(len({item["OSPath"] for item in rows}),
+                                 len({row["eventlog"] for row in rules}))
+                by_id = {row["id"]: row for row in rules}
+                for item in rows:
+                    row = by_id[item["Detection"]["ID"]]
+                    self.assertEqual(item["Detection"]["Name"], row["name"])
+                    self.assertTrue(item["Channel"].endswith("*" + row["eventlog"] + "*"))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_powershell_history_and_autosave(self):
         lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(CASES)
                  if log == "powershell"]

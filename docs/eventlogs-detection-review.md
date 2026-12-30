@@ -14,10 +14,56 @@ Regenerate all three artifacts from the scripts directory after editing the CSV.
 
 ## How matching currently works
 
-- EVTX passes each row to `Windows.EventLogs.EvtxHunter` as `EvtxGlob`, `IdRegex`, `IocRegex`, and `WhitelistRegex`.
+- EVTX shares one `Windows.EventLogs.EvtxHunter` call per exact `eventlog` value. Every result still points to one CSV row. See the [walkthrough](#evtx-walkthrough).
 - PSReadLine ignores `eventid`; it searches command-history lines with the same PowerShell rule and applies `ignore` against the complete command line.
 - The `ignore` field is a suppression regex, not a contextual exception object. A broad match can hide malicious content anywhere in the event or command line.
 - EVTX and PSReadLine currently share rules even though event XML/script-block content and interactive command history have different noise characteristics.
+
+## EVTX walkthrough
+
+The editable source remains [Eventlogs.csv](../csv/Eventlogs.csv). Each row
+owns its log glob, stable ID, name, event ID filter, match pattern and optional
+ignore pattern. You can review a single rule without reading any other rule.
+
+For example, two existing Security rules overlap on event 4688.
+
+| ID | Event IDs | Example matching text |
+| --- | --- | --- |
+| `win_domain_trust_discovery_execution` | 4688 or 4648 | `nltest` |
+| `win_exfiltration_programs` | 4688 | `rclone` |
+
+The [EVTX template](../templates/Evtx.template) runs three steps.
+
+1. **Group rows.** `Scans` groups the CSV by the exact `eventlog` string.
+   Five Security rules share one call and 15 PowerShell rules share another.
+   Five other globs each have a single rule. This gives seven calls for 25
+   rules. Brace globs such as `{Powershell,Security,Sysmon}` stay intact.
+   Overlapping globs can still read the same physical file.
+2. **Find candidates.** For each group, `Candidates` joins event IDs and
+   positive patterns in memory. The resulting filters exist only during
+   collection. EvtxHunter keeps responsibility for date bounds, VSS and
+   log resolution. An event can pass the two filters via different rules.
+3. **Attribute hits.** Recheck the event ID and the formatted `EventData`,
+   `UserData` and `Message` against each original row. Apply only that row's
+   `ignore`. An event containing both example strings returns two rows for
+   4688 and only the discovery row for 4648. Each result preserves the
+   original `Detection.ID`, `Name`, `EventId`, `Regex` and `Ignore`.
+   Result order may change. Compare matches by identity and multiplicity.
+
+To change a rule, edit its CSV row, keep its ID stable, then run the
+following from the repository root with a local Velociraptor binary.
+
+```sh
+(cd scripts && python evtx.py && python psreadline.py && python iseautosave.py)
+python -m unittest discover -s tests -p 'test_ev*.py' -v
+```
+
+Add a positive case for each new ID in
+[the differential replay](../tests/test_evtx_differential.py). Cover nearby
+negative cases and exclusions too. A malformed expression can affect the
+whole group's temporary filter, so check the native replay before release.
+The [scan test](../tests/test_eventlogs.py) checks that a rule added to an
+existing glob reuses the scan and a new glob gets its own scan.
 
 ## Filter migration
 
