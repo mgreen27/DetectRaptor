@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `63ca32dfa7e4f098c2063071da42daab0dbd8f0fe62f9659a40b714bbb8d0def`
+- CSV SHA-256 `e255479801f1981b6160042987660e55dc7903e4654eca5915b420643e28156e`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -885,10 +885,10 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
-(?:^|[\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoProfile|NoLogo|NonInteractive|NoExit|Sta|Mta|nop|(?:ExecutionPolicy|EP|WindowStyle|W|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoExit|Sta|Mta|(?:ExecutionPolicy|EP|WindowStyle|W|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 

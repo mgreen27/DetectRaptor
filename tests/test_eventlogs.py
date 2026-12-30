@@ -164,6 +164,31 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_version_after_abbreviated_host_options(self):
+        cases = []
+        # Only complete prefixes of these host options may precede the version.
+        for option, minimum in (("NoLogo", 3), ("NonInteractive", 4), ("NoProfile", 3)):
+            for length in range(minimum, len(option) + 1):
+                prefix = "powershell -" + option[:length]
+                # The existing keyword rule independently detects the short -NoP form.
+                other = ("win_powershell_suspicious_keywords",) if prefix.endswith("-NoP") else ()
+                cases.append(("powershell", 4104, prefix + " -version 2", (*other, VERSION)))
+                cases.append(("powershell", 4104, prefix + " -version 2.1", other))
+        cases.extend([
+            ("powershell", 4103, 'powershell.exe -NoProf -NonI -NoL -Ver "2.0"', VERSION),
+            ("powershell", 4104, "powershell -NoProf -File test.ps1 -Version 2", None),
+            ("powershell", 4104, "powershell -NoL -Command 'other.exe -Version 2'", None),
+            ("powershell", 4104, "powershell -NonI -Version 20", None),
+            ("powershell", 4104, "powershell -NoLogin -Version 2", None),
+            ("powershell", 4104, "powershell -NoProfiles -Version 2", None),
+            ("powershell", 4104, "powershell -NonInteger -Version 2", None),
+            ("powershell", 4104, "powershell -No -Version 2", None),
+            ("powershell", 4104, "powershell -NoL -Version 2 Microsoft Azure AD Sync", None),
+        ])
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_grouped_commands_keep_argument_checks(self):
         # An opening parenthesis can immediately precede the executable or cmdlet.
         cases = [
@@ -183,6 +208,11 @@ class EventlogsDetectionTests(unittest.TestCase):
         with self.subTest(source="EVTX"):
             self.assert_evtx_matches(cases)
         self.assert_powershell_matches(cases)
+
+    @staticmethod
+    def expected_hits(indexed):
+        return [(index, rule_id) for index, expected in indexed if expected
+                for rule_id in (expected if isinstance(expected, tuple) else (expected,))]
 
     def assert_evtx_matches(self, cases):
         # Supply synthetic Windows rows. Match against EvtxHunter's formatted fields.
@@ -204,7 +234,7 @@ class EventlogsDetectionTests(unittest.TestCase):
         rows = collect(self.shipped("Evtx"), source)
         self.assertCountEqual(
             [(int(r["OSPath"]), r["Detection"]["ID"]) for r in rows],
-            [(i, expected) for i, (_, _, _, expected) in enumerate(cases) if expected])
+            self.expected_hits((i, expected) for i, (_, _, _, expected) in enumerate(cases)))
         for row in rows:
             detection = row["Detection"]
             rule = self.rules[detection["ID"]]
@@ -293,7 +323,7 @@ class EventlogsDetectionTests(unittest.TestCase):
     def assert_powershell_matches(self, cases):
         lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(cases)
                  if log == "powershell"]
-        expected_hits = [(i, expected) for i, _, expected in lines if expected]
+        expected_hits = self.expected_hits((i, expected) for i, _, expected in lines)
         stat = dict(OSPath="fixture", Size=123, Mtime=1, Ctime=2, Btime=3)
         source = stub("Windows.System.Powershell.PSReadline", ["SearchStrings"], [
             dict(LineNum=i, Line=text, Username="fixture", Stat=stat) for i, text, _ in lines
