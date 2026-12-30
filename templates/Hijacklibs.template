@@ -39,8 +39,11 @@ sources:
       -- shared MFT filter and compare complete names when assigning hits.
       -- Group every location alternative between the same anchors. Expanded
       -- environment paths omit the drive, but explicit drives must still match.
+      -- The feed joins literal vendor names with pipes. Escape all other regex
+      -- metacharacters once and keep the original vendor text in the result.
       LET IocCsv <= SELECT *, '''\Q''' + DllName + '''\E''' AS LiteralName,
             lowcase(string=DllName) AS DllKey,
+            regex_replace(source=Vendor, re='''[\\.^$*+?()\[\]{}]''', replace='''\$0''') AS VendorPattern,
             '''^(?:[a-z]:)?(?:''' + ExpectedLocation + ')$' AS ExpectedParent
         FROM parse_csv(filename=AllCsv,accessor='data')
         WHERE DllName AND NOT DllName =~ '''[\\/]'''
@@ -62,7 +65,7 @@ sources:
       
       LET hits= SELECT * FROM foreach(row=dllname_hits,query={
             SELECT 
-                OSPath, FileName, LiteralName, FileSize,ReferenceCount,SI_Lt_FN,
+                OSPath, FileName, LiteralName, VendorPattern, FileSize,ReferenceCount,SI_Lt_FN,
                 EntryNumber,InUse,ParentEntryNumber,
                 dict(
                     LastModified0x10=LastModified0x10,
@@ -91,10 +94,10 @@ sources:
         FROM hits
         WHERE Folder AND DllInfo AND DllAuthenticode
             AND ( NOT DllAuthenticode.Trusted = 'trusted' 
-                OR NOT DllAuthenticode.SubjectName =~ HijackLibInfo.Vendor )
-            AND NOT (  DllInfo.VersionInformation.CompanyName =~ HijackLibInfo.Vendor
-                OR DllInfo.VersionInformation.LegalCopyright =~ HijackLibInfo.Vendor
-                OR DllInfo.VersionInformation.ProductName =~ HijackLibInfo.Vendor
+                OR NOT DllAuthenticode.SubjectName =~ VendorPattern )
+            AND NOT (  DllInfo.VersionInformation.CompanyName =~ VendorPattern
+                OR DllInfo.VersionInformation.LegalCopyright =~ VendorPattern
+                OR DllInfo.VersionInformation.ProductName =~ VendorPattern
                 OR DllInfo.VersionInformation.OriginalFilename =~
                     ('''(?:^|[\\/])''' + LiteralName + '$') )
 

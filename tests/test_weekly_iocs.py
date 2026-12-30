@@ -3,6 +3,7 @@
 import csv
 from contextlib import redirect_stdout
 import io
+import json
 from pathlib import Path
 import re
 import sys
@@ -89,6 +90,47 @@ class BootloaderTests(unittest.TestCase):
                 if digest:
                     self.assertRegex(digest, "^[a-f0-9]{64}$")
 
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_blank_bootloader_digests_cannot_select_files_or_add_attribution(self):
+        raw, auth, other = ("A" * 64, "B" * 64, "F" * 64)
+        records = [
+            dict(Id=name, Category="Revoked", CVE=[name], KnownVulnerableSamples=[
+                dict(Filename="", MachineType="AMD64", SHA256=a, Authentihash={"SHA256": b})])
+            for name, a, b in (("raw", raw, ""), ("auth", "", auth),
+                               ("other-raw", "C" * 64, ""), ("other-auth", "", "D" * 64))
+        ]
+        data = io.StringIO()
+        writer = csv.writer(data)
+        writer.writerow(bootloaders.FIELDS)
+        writer.writerows(bootloaders.flatten(records))
+        cases = [
+            ("raw-only", raw, ""), ("auth-only", "", auth), ("both", raw, auth),
+            ("no-pe", raw, None), ("no-hash", None, auth), ("blank", "", ""),
+            ("unknown-raw", other, ""), ("unknown-auth", "", other),
+            ("wrong-algorithm", auth, raw), ("missing", None, None),
+        ]
+        files = stub("Fixture.Efi", [], [
+            dict(OSPath=path, Hash=dict(SHA256=a) if a is not None else None,
+                 PEInfo=dict(AuthenticodeHash=dict(SHA256=b)) if b is not None else None,
+                 PartitionInfo={}, Size=1, Mtime=None, Atime=None, Ctime=None, Btime=None,
+                 FirstCluster=1, Attr=0, IsDeleted=False, ShortName="", Authenticode=None)
+            for path, a, b in cases])
+        # Swap out physical device reads and retain both shipped matching stages.
+        artifact = yaml.safe_load((ROOT / "vql/Bootloaders.yaml").read_text())
+        source, = artifact["sources"]
+        table, device = source["query"].split("LET efi =", 1)
+        scan, final = device.split("})", 1)
+        hits = table + "LET hits = SELECT * FROM Artifact.Fixture.Efi() WHERE " + scan.rsplit("WHERE ", 1)[1]
+        source["query"] = hits + "\nSELECT OSPath FROM hits"
+        args = {"IOCs": data.getvalue()}
+        self.assertCountEqual([r["OSPath"] for r in collect(artifact, files, args=args)],
+                              ["raw-only", "auth-only", "both", "no-pe", "no-hash"])
+        source["query"] = hits + final
+        self.assertCountEqual(
+            [(r["OSPath"], r["Detection"]["Name"]) for r in collect(artifact, files, args=args)],
+            [("raw-only", "raw"), ("auth-only", "auth"), ("both", "raw"), ("both", "auth"),
+             ("no-pe", "raw"), ("no-hash", "auth")])
+
 
 def hijack_feed(*rows):
     text = io.StringIO()
@@ -112,6 +154,7 @@ class HijackLibsTests(unittest.TestCase):
                      valid + '"truncated', hijack_feed(self.row, dict(self.row, Name="")),
                      hijack_feed(dict(self.row, Name=r"invalid\E.dll")),
                      hijack_feed(dict(self.row, Name="folder/demo.dll")),
+                     hijack_feed(dict(self.row, Vendor="Example| ")),
                      hijack_feed(dict(self.row, VulnerableExecutablePath="one.exe, ")),
                      hijack_feed(self.row, dict(self.row, VulnerableExecutableSHA256="abc")),
                      hijack_feed(dict(self.row, VulnerableExecutableType="Environment Variable"))):
@@ -137,7 +180,7 @@ class HijackLibsTests(unittest.TestCase):
         grouped, = hijacklibs.parse_feed(hijack_feed(blank, dict(blank, ExpectedLocations=" ")))
         self.assertEqual(grouped[2], "")
 
-    def mft_hits(self, paths, feed=None, lookalikes=(), inspect_metadata=False):
+    def mft_hits(self, paths, feed=None, lookalikes=(), metadata=None):
         # Exercise the shipped query through candidate selection and attribution.
         # Stop before PE inspection or supply inert metadata. No DLLs are needed.
         artifact = yaml.safe_load((ROOT / "vql/HijackLibsMFT.yaml").read_text())
@@ -145,16 +188,16 @@ class HijackLibsTests(unittest.TestCase):
         source.pop("precondition")
         prefix, inspect = source["query"].split("SELECT HijackLibInfo,", 1)
         source["query"] = prefix + "SELECT OSPath, HijackLibInfo.DllName AS Name"
-        if inspect_metadata:
-            # Use the fixture path before the final separator as OriginalFilename.
-            source["query"] += r"""
-                , TRUE AS Folder, dict(Trusted='untrusted', SubjectName='Other') AS DllAuthenticode,
-                dict(VersionInformation=dict(CompanyName='Other', LegalCopyright='Other',
-                     ProductName='Other', OriginalFilename=regex_replace(
-                         source=OSPath, re='''\\[^\\]+$''', replace=''))) AS DllInfo
+        if metadata:
+            self.assertEqual(len(paths), len(metadata))
+            artifact["parameters"].append(dict(name="Metadata", default=json.dumps(metadata)))
+            source["query"] = "LET Fixtures <= parse_json_array(data=Metadata)\n" + source["query"]
+            source["query"] += """
+                , TRUE AS Folder, Fixtures[EntryNumber] AS DllAuthenticode,
+                dict(VersionInformation=Fixtures[EntryNumber]) AS DllInfo
             """
         source["query"] += " FROM hits"
-        if inspect_metadata:
+        if metadata:
             source["query"] += inspect.split("FROM hits", 1)[1]
         if feed:
             data = io.StringIO()
@@ -243,8 +286,42 @@ class HijackLibsTests(unittest.TestCase):
         ignored = [name.upper(), "C:\\Vendor\\" + name, "Vendor/" + name]
         retained = ["prefix" + name, name + ".other", "fixture641.dll"]
         paths = [original + "\\" + name for original in ignored + retained]
-        self.assertCountEqual(self.mft_hits(paths, feed, inspect_metadata=True),
+        metadata = [dict(Trusted="untrusted", SubjectName="Other", CompanyName="Other",
+                         LegalCopyright="Other", ProductName="Other", OriginalFilename=original)
+                    for original in ignored + retained]
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata),
                               [(original + "\\" + name, name) for original in retained])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_vendor_names_are_literal_in_signer_and_version_fields(self):
+        feed = hijack_feed(*(dict(self.row, Name="mimetools.dll", Vendor=vendor)
+                             for vendor in ("Notepad++", "A.B", "Studio (Labs)")))
+        baseline = dict(Trusted="trusted", SubjectName="Unrelated", CompanyName="Other",
+                        ProductName="Other", LegalCopyright="Other", OriginalFilename="other.dll")
+        excluded = [dict(baseline, **{field: "Vendor " + value + " Ltd"})
+                    for field in ("SubjectName", "CompanyName", "ProductName", "LegalCopyright")
+                    for value in ("NOTEPAD++", "A.B", "Studio (Labs)")]
+        retained = [dict(baseline, SubjectName="Notepad++", Trusted="untrusted"),
+                    dict(baseline, SubjectName="Notepad", CompanyName="AxB", ProductName="Studio Labs"),
+                    baseline]
+        paths = [rf"C:\Fixture\{i}\mimetools.dll" for i in range(len(retained + excluded))]
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=retained + excluded),
+                              [(path, "mimetools.dll") for path in paths[:len(retained)]])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_every_shipped_vendor_alternative_requires_a_trusted_signer(self):
+        with (ROOT / "csv/hijacklibs.csv").open(newline="", encoding="utf-8") as stream:
+            pairs = [(row["DllName"], name) for row in csv.DictReader(stream)
+                     for name in row["Vendor"].split("|")]
+        paths = [rf"C:\Fixture\{i}\{dll}" for i, (dll, _) in enumerate(pairs)]
+        for trust in ("trusted", "untrusted"):
+            metadata = [dict(SubjectName="Signed by " + name, Trusted=trust, CompanyName="",
+                             ProductName="", LegalCopyright="", OriginalFilename="")
+                        for _, name in pairs]
+            expected = [] if trust == "trusted" else [
+                (path, dll) for path, (dll, _) in zip(paths, pairs)]
+            with self.subTest(trust=trust):
+                self.assertCountEqual(self.mft_hits(paths, metadata=metadata), expected)
 
     def test_shipped_hijacklibs_pair(self):
         rows = check_pair(self, hijacklibs, "Hijacklibs", "HijackLibsMFT", "AllCsv")
@@ -254,6 +331,7 @@ class HijackLibsTests(unittest.TestCase):
             self.assertNotRegex(row["DllName"], r"[\\/]")
             for key in ("DllName", "Vendor", "ExecutablePath", "Type", "Url"):
                 self.assertTrue(row[key].strip())
+            self.assertTrue(all(name.strip() for name in row["Vendor"].split("|")))
             self.assertNotIn("Environment Variable", row["Type"].split("|"))
             re.compile(row["ExpectedLocation"])
             for digest in re.split("[,|]", row["ExecutableSHA256"]):

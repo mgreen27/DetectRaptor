@@ -54,6 +54,9 @@ def parse_feed(text):
         if row["VulnerableExecutableType"] == "Environment Variable":
             continue
 
+        if not all(name.strip() for name in row["Vendor"].split("|")):
+            raise ValueError(f"Empty HijackLibs vendor alternative at row {reader.line_num}")
+
         name = row["Name"]
         if re.search(r"[\\/]", name):
             raise ValueError(f"HijackLibs DLL name contains a path separator at row {reader.line_num}")

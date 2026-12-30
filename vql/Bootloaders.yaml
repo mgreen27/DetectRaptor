@@ -596,8 +596,10 @@ sources:
                                    DelegateAccessor="raw_file",
                                    DelegatePath=ImagePath,
                                    Path=format(format="%d", args=StartOffset))))
-                WHERE lowcase(string=Hash.SHA256) in IOCcsv.SHA256
-                    OR lowcase(string=PEInfo.AuthenticodeHash.SHA256) in IOCcsv.AuthentiSHA256
+                -- A missing file or PE digest must never match an empty feed column.
+                WHERE (Hash.SHA256 AND lowcase(string=Hash.SHA256) in IOCcsv.SHA256)
+                    OR (PEInfo.AuthenticodeHash.SHA256 AND
+                        lowcase(string=PEInfo.AuthenticodeHash.SHA256) in IOCcsv.AuthentiSHA256)
                 })
     
       SELECT * FROM foreach(row= hits,
@@ -618,6 +620,7 @@ sources:
                 FirstCluster,Attr,IsDeleted,
                 PEInfo,Authenticode,Hash
             FROM IOCcsv
-            WHERE lowcase(string=Hash.SHA256) = SHA256
-               OR lowcase(string=PEInfo.AuthenticodeHash.SHA256) = AuthentiSHA256
+            WHERE (SHA256 AND Hash.SHA256 AND lowcase(string=Hash.SHA256) = SHA256)
+               OR (AuthentiSHA256 AND PEInfo.AuthenticodeHash.SHA256 AND
+                   lowcase(string=PEInfo.AuthenticodeHash.SHA256) = AuthentiSHA256)
         })

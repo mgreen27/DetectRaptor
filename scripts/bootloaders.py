@@ -49,17 +49,22 @@ def flatten(data):
     return rows
 
 
+def build_artifact(root=ROOT):
+    """Render the validated CSV without requiring a new feed download."""
+    table = root / "csv/bootloaders.csv"
+    template = (root / "templates/Bootloaders.template").read_text(encoding="utf-8")
+    lookup = "".join("        " + line for line in table.read_text(encoding="utf-8").splitlines(True))
+    build_vql(lookup, template, str(root / "vql") + "/")
+
+
 def main(root=ROOT):
     print("Building Bootloaders artifact")
     rows = flatten(download_feed(URL).json())
-    table = root / "csv/bootloaders.csv"
-    template = (root / "templates/Bootloaders.template").read_text(encoding="utf-8")
-    with table.open("w", newline="", encoding="utf-8") as handle:
+    with (root / "csv/bootloaders.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)
         writer.writerows(rows)
-    lookup = "".join("        " + line for line in table.read_text(encoding="utf-8").splitlines(True))
-    build_vql(lookup, template, str(root / "vql") + "/")
+    build_artifact(root)
 
 
 if __name__ == "__main__":
