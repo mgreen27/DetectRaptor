@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 import requests
 import yaml
 
+from native_vql import BINARY, collect, stub
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -107,6 +108,8 @@ class HijackLibsTests(unittest.TestCase):
         valid = hijack_feed(self.row)
         for text in ("", hijack_feed(), valid.replace("Vendor", "Changed"), valid + "bad,row\n",
                      valid + '"truncated', hijack_feed(self.row, dict(self.row, Name="")),
+                     hijack_feed(dict(self.row, Name=r"invalid\E.dll")),
+                     hijack_feed(dict(self.row, Name="folder/demo.dll")),
                      hijack_feed(dict(self.row, VulnerableExecutablePath="one.exe, ")),
                      hijack_feed(self.row, dict(self.row, VulnerableExecutableSHA256="abc")),
                      hijack_feed(dict(self.row, VulnerableExecutableType="Environment Variable"))):
@@ -122,12 +125,90 @@ class HijackLibsTests(unittest.TestCase):
                                    r"one\.exe|two\.exe|three\.exe"])
         self.assertEqual(row[5], "|" + other["VulnerableExecutableSHA256"])
 
+    def test_blank_locations_do_not_create_empty_exclusion_alternatives(self):
+        blank = dict(self.row, ExpectedLocations="")
+        for rows in ((blank, self.row), (self.row, blank),
+                     (dict(self.row, ExpectedLocations=" %SYSTEM32%, , %SYSWOW64%, "),)):
+            with self.subTest(rows=rows):
+                grouped, = hijacklibs.parse_feed(hijack_feed(*rows))
+                self.assertEqual(grouped[2], r"\\Windows\\System32|\\Windows\\SysWOW64")
+        grouped, = hijacklibs.parse_feed(hijack_feed(blank, dict(blank, ExpectedLocations=" ")))
+        self.assertEqual(grouped[2], "")
+
+    def mft_hits(self, paths, feed=None, lookalikes=(), inspect_metadata=False):
+        # Exercise the shipped query through candidate selection and attribution.
+        # Stop before PE inspection or supply inert metadata. No DLLs are needed.
+        artifact = yaml.safe_load((ROOT / "vql/HijackLibsMFT.yaml").read_text())
+        source, = artifact["sources"]
+        source.pop("precondition")
+        prefix, inspect = source["query"].split("SELECT HijackLibInfo,", 1)
+        source["query"] = prefix + "SELECT OSPath, HijackLibInfo.DllName AS Name"
+        if inspect_metadata:
+            # Use the fixture path before the final separator as OriginalFilename.
+            source["query"] += r"""
+                , TRUE AS Folder, dict(Trusted='untrusted', SubjectName='Other') AS DllAuthenticode,
+                dict(VersionInformation=dict(CompanyName='Other', LegalCopyright='Other',
+                     ProductName='Other', OriginalFilename=regex_replace(
+                         source=OSPath, re='''\\[^\\]+$''', replace=''))) AS DllInfo
+            """
+        source["query"] += " FROM hits"
+        if inspect_metadata:
+            source["query"] += inspect.split("FROM hits", 1)[1]
+        if feed:
+            data = io.StringIO()
+            writer = csv.writer(data)
+            writer.writerow(hijacklibs.FIELDS)
+            writer.writerows(hijacklibs.parse_feed(feed))
+            next(p for p in artifact["parameters"] if p["name"] == "AllCsv")["default"] = data.getvalue()
+        times = {name + suffix: None for suffix in ("0x10", "0x30")
+                 for name in ("LastModified", "LastAccess", "LastRecordChange", "Created")}
+        mft = stub("Windows.NTFS.MFT", ["FileRegex"], [
+            dict(EntryNumber=i, InUse=True, ParentEntryNumber=1, ReferenceCount=1,
+                 FileName=path.rsplit("\\", 1)[-1], FileSize=1, OSPath=path, SI_Lt_FN=False,
+                 Lookalike=path in lookalikes, **times) for i, path in enumerate(paths)])
+        mft["sources"][0]["query"] += """
+            WHERE FileName =~ FileRegex
+              AND (NOT Lookalike OR log(level='ERROR', message='Unexpected DLL candidate'))
+        """
+        return [(r["OSPath"], r["Name"]) for r in collect(artifact, mft)]
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shipped_dlls_match_only_their_own_indicator(self):
+        with (ROOT / "csv/hijacklibs.csv").open(newline="", encoding="utf-8") as stream:
+            names = [r["DllName"] for r in csv.DictReader(stream)]
+        expected = [("C:\\Fixture\\" + name.upper(), name) for name in names]
+        self.assertCountEqual(self.mft_hits([p for p, _ in expected]), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_literal_names_and_expected_path_exclusions(self):
+        feed = hijack_feed(self.row, dict(self.row, ExpectedLocations=""),
+                           dict(self.row, Name="prefixdemo.dll", ExpectedLocations=""),
+                           dict(self.row, Name="fixture+64[1].dll", ExpectedLocations=""))
+        expected = [(r"C:\Fixture\DEMO.dll", "demo.dll"),
+                    (r"C:\Fixture\prefixdemo.dll", "prefixdemo.dll"),
+                    (r"C:\Fixture\fixture+64[1].DLL", "fixture+64[1].dll")]
+        excluded = [r"C:\Windows\System32\demo.dll", r"C:\Windows\SysWOW64\demo.dll",
+                    r"C:\Windows\WinSxS\prefixdemo.dll"]
+        lookalikes = [r"C:\Fixture\demoXdll", r"C:\Fixture\fixture641.dll"]
+        paths = [p for p, _ in expected] + excluded + lookalikes
+        self.assertCountEqual(self.mft_hits(paths, feed, lookalikes), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_pe_original_name_exclusion_requires_a_complete_literal_basename(self):
+        name = "fixture+64[1].dll"
+        feed = hijack_feed(dict(self.row, Name=name, ExpectedLocations=""))
+        ignored = [name.upper(), "C:\\Vendor\\" + name, "Vendor/" + name]
+        retained = ["prefix" + name, name + ".other", "fixture641.dll"]
+        paths = [original + "\\" + name for original in ignored + retained]
+        self.assertCountEqual(self.mft_hits(paths, feed, inspect_metadata=True),
+                              [(original + "\\" + name, name) for original in retained])
+
     def test_shipped_hijacklibs_pair(self):
         rows = check_pair(self, hijacklibs, "Hijacklibs", "HijackLibsMFT", "AllCsv")
         names = [row["DllName"] for row in rows]
         self.assertEqual(names, sorted(set(names)))
-        re.compile("|".join(names))
         for row in rows:
+            self.assertNotRegex(row["DllName"], r"[\\/]")
             for key in ("DllName", "Vendor", "ExecutablePath", "Type", "Url"):
                 self.assertTrue(row[key].strip())
             self.assertNotIn("Environment Variable", row["Type"].split("|"))

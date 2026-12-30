@@ -599,19 +599,24 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
-      LET IocCsv <= SELECT * FROM parse_csv(filename=AllCsv,accessor='data') 
+      -- The feed contains literal DLL filenames. Quote each one for the
+      -- shared MFT filter and compare complete names when assigning hits.
+      LET IocCsv <= SELECT *, '''\Q''' + DllName + '''\E''' AS LiteralName,
+            lowcase(string=DllName) AS DllKey
+        FROM parse_csv(filename=AllCsv,accessor='data')
+        WHERE DllName AND NOT DllName =~ '''[\\/]'''
     
       LET dllname_hits = SELECT EntryNumber,InUse,ParentEntryNumber,
             regex_replace(source=OSPath,re='''^\\\\\.\\''',replace='') as OSPath, 
-            FileName, FileSize,ReferenceCount,SI_Lt_FN,
+            FileName, lowcase(string=FileName) AS FileKey, FileSize,ReferenceCount,SI_Lt_FN,
             LastModified0x10,LastAccess0x10,LastRecordChange0x10,Created0x10,
             LastModified0x30,LastAccess0x30,LastRecordChange0x30,Created0x30
-        FROM Artifact.Windows.NTFS.MFT(FileRegex='^(' + join(array=IocCsv.DllName,sep='|') + ')$')
+        FROM Artifact.Windows.NTFS.MFT(FileRegex='^(' + join(array=IocCsv.LiteralName,sep='|') + ')$')
         WHERE NOT OSPath =~ GlobalPathExclusions
       
       LET hits= SELECT * FROM foreach(row=dllname_hits,query={
             SELECT 
-                OSPath, FileName, FileSize,ReferenceCount,SI_Lt_FN,
+                OSPath, FileName, LiteralName, FileSize,ReferenceCount,SI_Lt_FN,
                 EntryNumber,InUse,ParentEntryNumber,
                 dict(
                     LastModified0x10=LastModified0x10,
@@ -625,8 +630,8 @@ sources:
                     Created0x30=Created0x30 ) AS FNTimestamps,
                 dict(DllName=DllName,Vendor=Vendor,ExpectedLocation=ExpectedLocation,ExecutablePath=ExecutablePath,Type=Type,ExecutableSHA256=ExecutableSHA256,Url=Url) as HijackLibInfo
             FROM IocCsv
-            WHERE FileName =~ DllName
-                AND NOT OSPath =~ ExpectedLocation
+            WHERE FileKey = DllKey
+                AND NOT (ExpectedLocation AND OSPath =~ ExpectedLocation)
       }, workers = 20 )
 
       SELECT HijackLibInfo,
@@ -642,8 +647,8 @@ sources:
             AND NOT (  DllInfo.VersionInformation.CompanyName =~ HijackLibInfo.Vendor
                 OR DllInfo.VersionInformation.LegalCopyright =~ HijackLibInfo.Vendor
                 OR DllInfo.VersionInformation.ProductName =~ HijackLibInfo.Vendor
-                OR DllInfo.VersionInformation.OriginalFilename =~ HijackLibInfo.DllName
-                OR DllInfo.VersionInformation.OriginalFilename =~ HijackLibInfo.DllName )
+                OR DllInfo.VersionInformation.OriginalFilename =~
+                    ('''(?:^|[\\/])''' + LiteralName + '$') )
 
     notebook:
       - type: vql_suggestion

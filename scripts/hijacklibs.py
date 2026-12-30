@@ -54,18 +54,24 @@ def parse_feed(text):
         if row["VulnerableExecutableType"] == "Environment Variable":
             continue
 
+        name = row["Name"]
+        if re.search(r"[\\/]", name):
+            raise ValueError(f"HijackLibs DLL name contains a path separator at row {reader.line_num}")
+
         hashes = row["VulnerableExecutableSHA256"]
         if hashes and not all(re.fullmatch("[0-9a-fA-F]{64}", h.strip()) for h in hashes.split(",")):
             raise ValueError(f"Invalid HijackLibs hash at row {reader.line_num}")
 
         # Preserve the first occurrence of each value within a DLL group.
-        # ExpectedLocations can be empty for legitimate entries.
-        name = row["Name"]
+        # No expected location means no path exclusion. Joining an empty
+        # alternative with real paths would suppress every location.
+        expected = [convert_env(path.strip()) for path in row["ExpectedLocations"].split(",")
+                    if path.strip()]
         if name not in grouped:
             grouped[name] = [dict() for _ in FIELDS[1:]]
         values = (
             [row["Vendor"]],
-            convert_env(row["ExpectedLocations"]).split(","),
+            expected,
             convert_env(row["VulnerableExecutablePath"]).split(","),
             [row["VulnerableExecutableType"]],
             [hashes],
@@ -82,17 +88,22 @@ def parse_feed(text):
     return [[name, *("|".join(column) for column in grouped[name])] for name in sorted(grouped)]
 
 
+def build_artifact(root=ROOT):
+    """Render the validated CSV without requiring a new feed download."""
+    table = root / "csv/hijacklibs.csv"
+    template = (root / "templates/Hijacklibs.template").read_text(encoding="utf-8")
+    lookup = "".join("        " + line for line in table.read_text(encoding="utf-8").splitlines(True))
+    build_vql(lookup, template, str(root / "vql") + "/")
+
+
 def main(root=ROOT):
     print("Building HijackLibs artifact")
     rows = parse_feed(download_feed(URL).content.decode("utf-8-sig"))
-    table = root / "csv/hijacklibs.csv"
-    template = (root / "templates/Hijacklibs.template").read_text(encoding="utf-8")
-    with table.open("w", newline="", encoding="utf-8") as handle:
+    with (root / "csv/hijacklibs.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)
         writer.writerows(rows)
-    lookup = "".join("        " + line for line in table.read_text(encoding="utf-8").splitlines(True))
-    build_vql(lookup, template, str(root / "vql") + "/")
+    build_artifact(root)
 
 
 if __name__ == "__main__":
