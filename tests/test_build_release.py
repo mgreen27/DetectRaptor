@@ -18,7 +18,7 @@ from native_vql import BINARY, ROOT
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_release as release
 from artifact_catalog import read_catalog
-from starthunts import hunt_list
+from starthunts import render
 
 
 class ReleaseTests(unittest.TestCase):
@@ -40,9 +40,7 @@ class ReleaseTests(unittest.TestCase):
         rows = read_catalog(ROOT)
         self.assertEqual(len(rows), 30)
         self.assertEqual(sum(row["cost"] != "server" for row in rows), 28)
-        template = (ROOT / "templates/StartHunts.template").read_text()
-        self.assertEqual((ROOT / "vql/StartHunts.yaml").read_text(),
-                         template.replace("%splitme%", hunt_list(ROOT)))
+        self.assertEqual((ROOT / "vql/StartHunts.yaml").read_text(), render(ROOT))
 
     def test_reject_missing_renamed_duplicate_and_unreviewed_artifacts(self):
         self.assertEqual(read_catalog(self.root)[0]["name"], "DetectRaptor.Local")

@@ -1,0 +1,52 @@
+# Preview and create DetectRaptor hunts
+
+`DetectRaptor.Server.StartHunts` previews the **standard** client artifacts by
+default. Preview returns `Artifact`, `CostClass`, `Warning` and
+`RunHunt = Only testing`. It creates no hunts. Existing automations that
+previously relied on the broad default should review the new selection before
+changing their arguments.
+
+## Choose targets
+
+1. Leave `TestTargeting` enabled and set `TargetCost`. Each class selects
+   only the named class. Choose `all` to include every class.
+2. Narrow the selection with `ArtifactRegex` and, if needed, a shorter
+   `HuntList`. Both filters apply within the chosen class.
+3. Check the preview for overlap warnings and confirm the intended resource
+   limits. To create paused hunts, clear `TestTargeting`. To start immediately,
+   also select `JustRun`. Selecting `JustRun` alone leaves preview enabled.
+
+| TargetCost | Current count | Typical checks |
+| --- | ---: | --- |
+| `standard` | 4 | Applications, network providers |
+| `extended` | 13 | Amcache, browser history |
+| `expensive` | 11 | Broad disk, event log and YARA scans |
+| `all` | 28 | Every catalog client artifact |
+
+For example, preview the combined Amcache driver check by choosing
+`extended` and setting `ArtifactRegex` to
+`^DetectRaptor\.Windows\.Detection\.LolDrivers$`. Selecting both the
+combined check and either category-specific check can duplicate hits.
+StartHunts warns on the overlapping rows and preserves the selection.
+The separate driver file scan is an expensive check.
+
+## Existing lists and automations
+
+The five columns remain `Artifact,Tag,Timeout,CpuLimit,IopsLimit`. Blank
+limits use artifact defaults. On every request the generated artifact looks
+up the exact, case-sensitive artifact name in its embedded client catalog.
+Extra CSV columns, including cost and execution settings, are ignored.
+Unknown names and server artifacts are excluded even with `TargetCost=all`.
+
+An automation that needs all previously available targets must now explicitly
+set `TargetCost=all`. Preview first. Only set `TestTargeting=N` when ready to
+create hunts. Leaving `JustRun` disabled creates paused hunts.
+
+## Maintenance
+
+Edit [catalog/artifacts.csv](../catalog/artifacts.csv) to change reviewed
+costs. Regenerate StartHunts last with `(cd scripts && python starthunts.py)`.
+Both the editable default list and the internal cost lookup come from the
+same catalog. [Offline regression tests](../tests/test_starthunts.py) replace
+the hunt function with an inert dictionary and inspect the selected targets
+and requested parameters.
