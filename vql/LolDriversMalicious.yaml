@@ -4,6 +4,8 @@ description: |
    Match SHA1 values in Windows Amcache against LOLDrivers.
    The combined list prefers the malicious category for shared hashes.
    AdditionalSources records other LOLDrivers entries for the same SHA1.
+   When an IOC override repeats a SHA1, the final row supplies primary
+   metadata. Other source names, categories and URLs are retained once.
 
    Amcache records do not establish driver execution. For large files
    Amcache may only hash the first 21 MB.
@@ -358,9 +360,29 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
+      -- Legacy overrides may have several rows per digest and no AdditionalSources.
+      -- GROUP BY retains the final row as the primary, like the original lookup.
+      LET Groups = SELECT *, upcase(string=SHA1) AS Digest,
+          enumerate(items=dict(Name=Name, Category=Category, LolDriversUrl=LolDriversUrl,
+              More=get(item=scope(), field='AdditionalSources', default=[]))) AS Sources
+        FROM parse_csv(accessor='data', filename=IOCs)
+        GROUP BY Digest
+
+      LET OtherSources(Rows) = SELECT Name, Category, LolDriversUrl
+        FROM chain(
+            direct={ SELECT * FROM foreach(row=Rows) },
+            nested={ SELECT * FROM foreach(row=Rows, query={
+                SELECT * FROM foreach(row=More)
+            }) })
+        WHERE NOT (Name = Rows[-1].Name AND Category = Rows[-1].Category
+                   AND LolDriversUrl = Rows[-1].LolDriversUrl)
+        GROUP BY Name, Category, LolDriversUrl
+
+      -- The shipped tables already contain one row per hash. Merge only duplicates.
       LET by_hash <= memoize(key='Digest', period=100000, query={
-          SELECT *, upcase(string=SHA1) AS Digest
-          FROM parse_csv(accessor='data', filename=IOCs)
+          SELECT *, if(condition=len(list=Sources) > 1,
+              then=OtherSources(Rows=Sources), else=Sources[0].More) AS OtherEntries
+          FROM Groups
       })
 
       LET hits = SELECT *, get(item=by_hash, field=upcase(string=SHA1)) AS IOC
@@ -374,7 +396,7 @@ sources:
           IOC.ProductVersion AS ProductVersion, IOC.FileVersion AS FileVersion,
           IOC.MachineType AS MachineType, IOC.Category AS Category,
           IOC.Usecase AS Usecase, IOC.LolDriversUrl AS LolDriversUrl,
-          IOC.AdditionalSources AS AdditionalSources
+          IOC.OtherEntries AS AdditionalSources
         FROM hits
 
 column_types:

@@ -146,8 +146,55 @@ class LolDriversTests(unittest.TestCase):
                         [(hit["EntryKey"], hit["SHA1"]) for hit in hits],
                         [(digest, digest.upper()) for digest in group],
                     )
+                    expected = {row["SHA1"]: row for row in embedded_rows(definition)}
                     for hit in hits:
                         self.assertEqual(hit["HivePath"], "test.hve")
+                        entry = expected[hit["EntryKey"]]
+                        self.assertEqual(hit["LolDriversUrl"], entry["LolDriversUrl"])
+                        self.assertEqual(hit["AdditionalSources"], json.loads(entry["AdditionalSources"]))
                     if root == self.root and suffix == "":
                         shared = next(hit for hit in hits if hit["EntryKey"] == "a" * 40)
                         self.assertEqual(shared["AdditionalSources"][0]["Name"], "shared")
+
+    def replay_override(self, suffix, rows, *, legacy):
+        fields = [key for key in loldrivers.FIELDS if not legacy or key != "AdditionalSources"]
+        stream = io.StringIO()
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+        source = stub("Windows.Detection.Amcache", ["AMCacheGlob", "KeyPathGlob"], [
+            dict(SHA1=digest, HivePath="fixture.hve", EntryKey=key,
+                 KeyMTime=1700000000, EntryType="InventoryDriverBinary")
+            for key, digest in [("one", "a" * 40), ("two", "A" * 40), ("other", "f" * 40)]
+        ])
+        definition = artifact(ROOT, suffix)
+        definition["sources"][0].pop("precondition")
+        hits = collect(definition, source, args={"IOCs": stream.getvalue()})
+        self.assertCountEqual([hit["EntryKey"] for hit in hits], ["one", "two"])
+        return hits
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN to replay the Amcache queries")
+    def test_legacy_override_keeps_distinct_sources_for_each_amcache_record(self):
+        for suffix, category in [("Malicious", "malicious"), ("Vulnerable", "vulnerable driver"),
+                                 ("", "malicious")]:
+            with self.subTest(suffix=suffix):
+                first = dict(Name="a.sys", Category=category, LolDriversUrl="https://example.org/a/")
+                last = dict(Name="b.sys", Category=category, LolDriversUrl="https://example.org/b/")
+                rows = [dict(first, SHA1="a" * 40), dict(first, SHA1="A" * 40),
+                        dict(first, SHA1="b" * 40), dict(last, SHA1="A" * 40, Product="Primary")]
+                for hit in self.replay_override(suffix, rows, legacy=True):
+                    self.assertEqual(hit["SHA1"], "A" * 40)
+                    self.assertEqual(hit["Product"], "Primary")
+                    self.assertEqual({k: hit[k] for k in last}, last)
+                    self.assertEqual(hit["AdditionalSources"], [first])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN to replay the Amcache queries")
+    def test_repeated_override_keeps_nested_sources_without_duplicate_attribution(self):
+        sources = [dict(Name="same.sys", Category="vulnerable", LolDriversUrl=f"https://example.org/{n}/")
+                   for n in range(4)]
+        primary = dict(sources[3], Category="malicious")
+        rows = [dict(sources[0], SHA1="a" * 40, AdditionalSources=json.dumps([sources[1]])),
+                dict(primary, SHA1="A" * 40, AdditionalSources=json.dumps([sources[0], sources[2]]))]
+        for hit in self.replay_override("", rows, legacy=False):
+            self.assertEqual({k: hit[k] for k in primary}, primary)
+            self.assertCountEqual(hit["AdditionalSources"], sources[:3])
