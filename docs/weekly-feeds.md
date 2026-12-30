@@ -48,8 +48,13 @@ with the same counts and changes inside a group still need review. Check
 the warning for the affected file, count and field before accepting a bulk removal.
 
 Forge validation checks the source package count during download, tests
-the deployed rules with a positive control and compares embedded rules with
-their source files. The file job also checks the size limits in YaraFile.
+all seven deployed bundles with an injected positive control and compares
+embedded rules with their source files. Before promotion, each feed must
+also pass its own [release self-matches](../golden/validate_yara.json).
+These scan each bundle against its own rules. The six checks cover the
+three file bundles, Windows and Linux process bundles and webshells.
+The macOS process bundle has no release self-match. A retained feed runs
+the same checks as a candidate. The file job also checks the size limits in YaraFile.
 The projects job runs the full detection suite and MFT replay after refresh.
 Driver YARA has its own download integrity and replay checks.
 

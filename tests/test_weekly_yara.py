@@ -1,8 +1,10 @@
 """Offline YARA Forge update controls. Use inert rules and no live processes."""
 
 import base64
+import contextlib
 import gzip
 import io
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -18,6 +20,8 @@ from native_vql import BINARY, ROOT
 sys.path.insert(0, str(ROOT / "scripts"))
 import base_functions_yara as forge
 import validate_weekly_yara as check
+import validate_yara_golden as golden
+import weekly_feeds as weekly
 
 
 RULE = b'rule Example { strings: $a = "fixture" condition: $a }\n'
@@ -71,11 +75,12 @@ class WeeklyYaraTests(unittest.TestCase):
         (self.vql / f"YaraProcess{check.PROCESS[platform]}.yaml").write_text(
             yaml.safe_dump({"parameters": params}))
 
-    def webshell(self, data):
-        (self.rules / "webshells.yar").write_bytes(data)
+    def webshell(self, data, root=None):
+        root = root or self.root
+        (root / "yara/webshells.yar").write_bytes(data)
         payload = base64.b64encode(gzip.compress(data)).decode()
-        query = f'LET YaraRules = gunzip(string=base64decode(string="{payload}"))'
-        (self.vql / "YaraWebshell.yaml").write_text(yaml.safe_dump({"sources": [{"query": query}]}))
+        template = (ROOT / "templates/YaraWebshell.template").read_text()
+        (root / "vql/YaraWebshell.yaml").write_text(template.replace("%splitme%", payload))
 
     def files(self):
         (self.rules / "yara-rules-full.yar").write_bytes(PACKAGE)
@@ -117,6 +122,75 @@ class WeeklyYaraTests(unittest.TestCase):
                 returncode=0, stdout="", stderr="ERROR:yara: invalid rule")):
             with self.assertRaisesRegex(ValueError, "Native YARA replay failed"):
                 check.validate(self.root, "webshell", "unused")
+
+    def test_weekly_validation_scopes_release_self_matches_to_each_feed(self):
+        self.webshell(RULE)
+        self.files()
+        for platform in check.PROCESS:
+            self.process(platform, RULE)
+
+        def match(binary, path):
+            return [{"Filename": path.name.removesuffix(".gz")}]
+
+        # Staging has no trusted golden manifest. The checkout defines the
+        # six self-matches. macOS process rules still get the positive control.
+        with patch.object(weekly, "verify_yaml"), patch.object(check, "_replay") as replay, \
+                patch.object(golden, "self_match", side_effect=match) as self_match:
+            for name, feed in weekly.FORGE.items():
+                self_match.reset_mock()
+                weekly.validate(self.root, name, feed, "unused")
+                expected = [self.rules / f for f in golden.BUNDLES.values()
+                            if f"yara/{f}" in feed.outputs]
+                self.assertCountEqual([c.args[1] for c in self_match.call_args_list], expected)
+            self.assertEqual(replay.call_count, 7)
+
+    def test_staged_webshell_cannot_override_checkout_golden_expectations(self):
+        manifest = Path("golden/validate_yara.json")
+        stage = self.root / "stage"
+        (self.root / manifest).parent.mkdir()
+        (self.root / manifest).write_text("{}")
+        (stage / manifest).parent.mkdir(parents=True)
+        (stage / manifest).write_bytes((ROOT / manifest).read_bytes())
+        with patch.object(golden, "ROOT", self.root), \
+                patch.object(golden, "self_match", return_value=[{"Filename": "webshells.yar"}]), \
+                self.assertRaisesRegex(ValueError, "golden file"):
+            golden.validate_feed(stage, weekly.FORGE["webshell"].outputs, "unused")
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_webshell_refresh_requires_self_match_before_promotion_and_on_fallback(self):
+        # Both candidates compile and pass the injected positive control.
+        # Only the smaller-size condition can match the bundle itself.
+        good = b"rule Candidate { condition: filesize < 4096 }\n"
+        bad = b"rule Candidate { condition: filesize > 4096 }\n"
+        feed = weekly.FORGE["webshell"]
+
+        def build(root, stage, group):
+            (stage / "yara").mkdir()
+            (stage / "vql").mkdir()
+            self.webshell(candidate, stage)
+
+        for installed, candidate, status in ((RULE, bad, "retained"), (bad, bad, "failed"),
+                                             (RULE, good, "healthy")):
+            self.webshell(installed)
+            previous = [(self.root / name).read_bytes() for name in feed.outputs]
+            with self.subTest(status=status), patch.object(weekly, "build", build), \
+                    patch.object(weekly, "promote", wraps=weekly.promote) as promote, \
+                    patch.dict(os.environ, GITHUB_OUTPUT="", GITHUB_STEP_SUMMARY=""), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as log:
+                if status == "failed":
+                    with self.assertRaisesRegex(ValueError, "self-match"):
+                        weekly.refresh(self.root, "webshell", feed, BINARY)
+                else:
+                    updated = weekly.refresh(self.root, "webshell", feed, BINARY)
+                    self.assertEqual(updated, status == "healthy", log.getvalue())
+                self.assertEqual(weekly.feed_health.read_state(self.root, "webshell")["status"], status)
+                if status == "healthy":
+                    promote.assert_called_once()
+                    self.assertEqual((self.rules / "webshells.yar").read_bytes(), good)
+                else:
+                    self.assertIn("self-match", log.getvalue())
+                    promote.assert_not_called()
+                    self.assertEqual([(self.root / name).read_bytes() for name in feed.outputs], previous)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_native_replay_covers_all_platforms_and_missing_private_helper(self):

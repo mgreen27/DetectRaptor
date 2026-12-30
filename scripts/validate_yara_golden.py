@@ -53,8 +53,25 @@ def self_match(binary, path):
     return [{"Filename": hits[0]["Filename"].removesuffix(".gz")}]
 
 
-def validate(root, binary):
+def _expected(root):
     expected = json.loads((root / "golden/validate_yara.json").read_text(encoding="utf-8"))
+    if not isinstance(expected, dict):
+        raise ValueError("Invalid YARA golden file.")
+    return expected
+
+
+def validate_feed(root, outputs, binary):
+    """Apply the release self-matches owned by one weekly feed."""
+    # The checkout supplies the expectations, even for a candidate in staging.
+    expected = _expected(ROOT)
+    for key, filename in BUNDLES.items():
+        if f"yara/{filename}" in outputs:
+            if self_match(binary, root / "yara" / filename) != expected.get(key):
+                raise ValueError(f"{filename} did not match the golden file.")
+
+
+def validate(root, binary):
+    expected = _expected(root)
     actual = {}
     for key, filename in BUNDLES.items():
         print(f"=== {key.replace('_', ' ')} ===", flush=True)

@@ -193,7 +193,9 @@ def validate(root, name, feed, binary):
     verify_yaml(root, feed.outputs, binary)
     if name in FORGE:
         import validate_weekly_yara
+        import validate_yara_golden
         validate_weekly_yara.validate(root, name, binary)
+        validate_yara_golden.validate_feed(root, feed.outputs, binary)
     if feed.tests:
         subprocess.run([sys.executable, "-m", "unittest", *feed.tests], cwd=root / "tests",
                        env=dict(os.environ, VELOCIRAPTOR_BIN=str(binary)), check=True, timeout=300)
