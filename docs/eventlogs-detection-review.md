@@ -25,7 +25,14 @@ The editable source remains [Eventlogs.csv](../csv/Eventlogs.csv). Each row
 owns its log glob, stable ID, name, event ID filter, match pattern and optional
 ignore pattern. You can review a single rule without reading any other rule.
 
-For example, two existing Security rules overlap on event 4688.
+Use a bare decimal `eventid` for one exact event ID. For example, `4688`
+matches only event 4688. The CSV reader converts decimal IDs to integers,
+including quoted values and zero. Both the shared scan and the per-rule check
+use `^4688$`. The result keeps `Detection.EventId` as the string `4688`
+without leading zeros. An explicit regex such as `^(4688|4648)$` retains
+its original text and matching behavior.
+
+Two existing Security rules overlap on event 4688.
 
 | ID | Event IDs | Example matching text |
 | --- | --- | --- |
@@ -45,9 +52,9 @@ The [EVTX template](../templates/Evtx.template) runs three steps.
    event ID expression and each positive pattern in its own noncapturing
    group before joining alternatives. For example, `(?-i)Alpha` and `beta`
    become `(?:(?-i)Alpha)|(?:beta)`. Only the first rule is case-sensitive.
-   A single rule passes through unchanged. These filters exist only during
-   collection. EvtxHunter keeps responsibility for date bounds, VSS and
-   log resolution. An event can pass the two filters via different rules.
+   A single rule uses its event ID filter and match pattern directly.
+   These filters exist only during collection. EvtxHunter handles date bounds,
+   VSS and log resolution. An event can pass the two filters via different rules.
 3. **Attribute hits.** Recheck the event ID and the formatted `EventData`,
    `UserData` and `Message` against each original row. Apply only that row's
    `ignore`. An event containing both example strings returns two rows for

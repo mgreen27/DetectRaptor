@@ -166,6 +166,47 @@ class EvtxDifferentialTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row["Detection"]["HitString"], ["alpha", "beta"])
 
+    def test_bare_numeric_event_ids_are_exact_in_grouped_and_selected_rules(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            "security,win_number,Number,4688,beta,skip\n"
+            'security,win_zero,Zero,"0",.,\n'
+            "security,win_pattern,Pattern,^(4688|14688)$,alpha,\n")
+        source = event_source({
+            "exact": event("security", 4688, "BETA beta BETA alpha"),
+            "zero": event("security", 0, "zero"),
+            "prefix": event("security", 46880, "beta"),
+            # The pattern admits this event to the shared scan. Recheck the number.
+            "suffix": event("security", 14688, "alpha beta"),
+            "excluded": event("security", 4688, "beta skip"),
+            "wrong": event("security", 10, "zero"),
+        })
+        number = dict(ID="win_number", Name="Number", EventId="4688", Regex="beta",
+                      IgnoreRegex="skip", HitString=["BETA", "beta"])
+        zero = dict(ID="win_zero", Name="Zero", EventId="0", Regex=".",
+                    IgnoreRegex="", HitString=[])
+        pattern = dict(ID="win_pattern", Name="Pattern", EventId="^(4688|14688)$",
+                       Regex="alpha", IgnoreRegex="", HitString=["alpha"])
+        expected = [("exact", number), ("zero", zero), ("exact", pattern), ("suffix", pattern)]
+        for selector in (".*", "^win_number$", "^win_zero$", "^win_pattern$"):
+            with self.subTest(selector=selector):
+                rows = collect(self.artifact, source, args=dict(self.args, DetectionRegex=selector))
+                self.assertCountEqual(
+                    [(r["OSPath"], r["Detection"]) for r in rows],
+                    [(path, d) for path, d in expected if re.search(selector, d["ID"])])
+
+    def test_bare_numeric_event_id_is_anchored_before_hunter_scans(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        table["default"] = "eventlog,id,name,eventid,rule,ignore\nsecurity,win_id,ID,4688,.,\n"
+        source = event_source({"exact": event("security", 4688, "hit")})
+        # Inspect the actual hunter input independently of the final attribution filter.
+        source["sources"][0]["query"] += """
+          AND NOT ('14688' =~ IdRegex OR '46880' =~ IdRegex)
+        """
+        rows = collect(self.artifact, source, args=self.args)
+        self.assertEqual([r["Detection"]["ID"] for r in rows], ["win_id"])
+
     def test_custom_inline_flags_are_local_to_each_candidate_pattern(self):
         table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
         strict = "security,win_exact,Exact,(?-i)^4688$,(?-i)Alpha,skip\n"

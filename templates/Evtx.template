@@ -6,6 +6,7 @@ description: |
    - Use DateAfter and DateBefore to box timeframe.
    - VSS is supported but keep in mind potential performance impact.
    - Edit one rule per row in csv/Eventlogs.csv and regenerate this artifact.
+   - A decimal eventid matches that exact event ID. Regexes are also supported.
    - Use DetectionRegex to select rule IDs before scanning logs.
    - Rules with the same log glob share one scan. Each hit keeps its own ID.
    - Detection.IgnoreRegex contains the rule's exclusion expression, or an
@@ -54,10 +55,17 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
+      -- parse_csv returns decimal IDs as integers. Anchor them once for both
+      -- filters and keep the decimal ID in the detection.
+      LET EventIdPattern(Value) = if(condition=typeof(value=Value) = 'int',
+          then='^' + str(str=Value) + '$', else=Value)
+
       -- Filter by stable ID before building any scan or combined expression.
       LET Scans <= SELECT eventlog AS LogPattern,
-          enumerate(items=dict(Rule=dict(
-              Name=name, EventId=eventid, Regex=rule, IgnoreRegex=ignore, ID=id))) AS Rules
+          enumerate(items=dict(
+              EventIdRegex=EventIdPattern(Value=eventid),
+              Rule=dict(Name=name, EventId=str(str=eventid), Regex=rule,
+                  IgnoreRegex=ignore, ID=id))) AS Rules
         FROM parse_csv(accessor='data', filename=IOCs)
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
         GROUP BY eventlog
@@ -72,7 +80,7 @@ sources:
           format(format='%v %v %v', args=[EventData, get(field='UserData'), Message]) AS SearchText
         FROM Artifact.Windows.EventLogs.EvtxHunter(
             EvtxGlob='C:\\Windows\\System32\\Winevt\\Logs\\*' + LogPattern + '*',
-            IdRegex=CandidateRegex(Patterns=Rules.Rule.EventId),
+            IdRegex=CandidateRegex(Patterns=Rules.EventIdRegex),
             IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
 
@@ -86,7 +94,7 @@ sources:
                          Text=SearchText, Pattern=Rule.Regex, Seen=dict())) AS Detection,
                      Channel, EventID, UserSID, Username, EventData, Message, OSPath
               FROM foreach(row=Rules)
-              WHERE str(str=EventID) =~ Rule.EventId
+              WHERE str(str=EventID) =~ EventIdRegex
                 AND SearchText =~ Rule.Regex
                 AND NOT (Rule.IgnoreRegex AND SearchText =~ Rule.IgnoreRegex)
           })
