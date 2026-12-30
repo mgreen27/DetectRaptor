@@ -45,7 +45,12 @@ The endpoint needs no LOLDrivers download for a built-in scan.
    digests in either category rejects the refresh. Each digest counts once
    per category even when several records refer to it. A larger vulnerable
    list cannot compensate for a depleted malicious list or vice versa.
-   Smaller losses and substitutions can still pass this check.
+   For every digest retained in the same category, the runner also checks
+   every previous rule name and source pair. A missing or reassigned pair
+   rejects the candidate even when digest totals stay unchanged. Entire
+   digests can still retire within the count threshold. Review those
+   removals separately. The health record reports association changes
+   independently of digest changes.
 5. The runner verifies the full YAML and runs the driver tests against the
    staged artifact, including native replay and hashing of harmless files.
    It keeps a backup during replacement and checks that the installed
@@ -59,7 +64,9 @@ The endpoint needs no LOLDrivers download for a built-in scan.
 If download, parsing, coverage or replay fails, the weekly job discards the
 candidate. If the installed file disappears or changes during promotion,
 the runner restores the backup. It verifies and replays the retained YAML
-from the checked-out revision before continuing. The warning
+from the checked-out revision before continuing. If a previous validated
+snapshot exists, the installed file must match its recorded SHA-256 and
+coverage. Repeated failures preserve that baseline. The warning
 and GitHub job summary flag that its indicators may be stale. The other
 weekly changes can still ship alongside the retained artifact.
 

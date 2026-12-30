@@ -36,7 +36,7 @@ nonempty values after trimming whitespace and ignoring case.
 | HijackLibs | DLL names and DLL / expected-location pairs |
 | LOLDrivers Amcache | Raw SHA-1 values in each category |
 | LolRMM | Product names, path patterns, domain patterns, product / path pairs and product / domain pairs |
-| Driver YARA | Distinct digests in each category |
+| Driver YARA | Distinct digests per category and each retained digest’s rule and source pairs |
 | YARA Forge | Public rule names in each deployed platform bundle |
 
 For example, repeating one hash across 520 rows cannot replace 517 distinct
@@ -51,10 +51,13 @@ Forge validation checks the source package count during download, tests
 all seven deployed bundles with an injected positive control and compares
 embedded rules with their source files. Before promotion, each feed must
 also pass its own [release self-matches](../golden/validate_yara.json).
-These scan each bundle against its own rules. The six checks cover the
-three file bundles, Windows and Linux process bundles and webshells.
-The macOS process bundle has no release self-match. A retained feed runs
-the same checks as a candidate. The file job also checks the size limits in YaraFile.
+Each of the three file bundles, three process bundles and the webshell
+bundle must match its own rules. For Windows, Linux and macOS, the unmodified
+process rules must also return exactly the reviewed public rule ID on an inert
+[platform fixture](../scripts/validate_yara_golden.py) and no hits on benign
+text. If an upstream rule retires, review a replacement fixture and rule ID
+together. A retained feed runs the same checks as a candidate. The file job
+also checks the size limits in YaraFile.
 The projects job runs the full detection suite and MFT replay after refresh.
 Driver YARA has its own download integrity and replay checks.
 
@@ -67,21 +70,34 @@ includes all eight reports in `manifest.json` under `feed_health`.
 
 - `healthy` means the candidate passed, including a successful refresh with
   identical files. It resets the failure counter.
-- `retained` means the refresh failed and the previous files passed validation.
-  Source hashes carry over only when those files still match the prior report.
+- `retained` means the refresh failed and the installed files passed validation.
+  When history exists, all output SHA-256 values and recorded coverage counts
+  must agree with the last validated set. Only then can the runner carry over
+  the source hashes and previous success date.
 - `failed` means the updater could not establish a valid installed set. The
-  affected job fails. Only its failure record can be committed.
+  affected job fails. Only its failure record can be committed. The report
+  keeps the previous verified snapshot under `last_validated` for recovery.
 - `unknown` means no usable history was recorded. `changed` means installed
   files differ from the record. Neither state claims a last successful refresh.
 
 Health reports count primary CSV records including repeats, distinct Driver YARA
 digests per category and public Forge rule names per deployed bundle.
+For Driver YARA, the separate `associations` field tracks counts, additions
+and removals by category, digest, source and rule. An existing digest may
+gain records, but dropping or changing a source and rule pair on a retained
+digest triggers fallback even if the digest count stays constant.
 The same rule on two platforms counts twice. Replacing one identity with
 another shows one addition and one removal. A change inside a rule with the
 same name changes the file hash without changing those counts.
 
-The first observed attempt starts the history. If a report cannot be written,
-the other project refreshes still run and CI blocks publication of stale history.
+With no prior report, the first fully validated set starts the history.
+A corrupt report cannot establish a trusted fallback. Restore the verified
+files and report together, or run a successful refresh to repair the history.
+If installed files differ from the recorded hashes, the runner also checks
+candidate totals against the recorded counts. An exact restoration can
+recover a missing or inflated local set and still has to pass validation.
+If a report cannot be written, the other project refreshes still run and CI
+blocks publication of stale history.
 
 ## When a refresh fails
 
