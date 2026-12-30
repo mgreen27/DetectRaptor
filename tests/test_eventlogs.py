@@ -315,6 +315,31 @@ class EventlogsDetectionTests(unittest.TestCase):
             self.assertEqual(row["Detection"]["HitString"], ps[index][1])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_parameter_binding_keeps_literal_semicolon_next_to_commands(self):
+        binding = 'ParameterBinding(Set-MpPreference): name="DisableRealtimeMonitoring"; value="True"'
+        first = "Set-MpPreference -DisableScriptScanning 1"
+        second = "Set-MpPreference -DisableRealtimeMonitoring $true"
+        cases = [
+            ("powershell", 4103, binding, DEFENDER),
+            ("powershell", 4103, binding + "\n" + first + ";" + second, DEFENDER),
+            ("powershell", 4103, binding.replace("; ", ";"), DEFENDER),
+            ("powershell", 4103, binding.replace("; ", ";; "), None),
+        ]
+        evtx = self.assert_evtx_matches(cases)
+        for row in evtx:
+            i = int(row["OSPath"])
+            hits = row["Detection"]["HitString"]
+            self.assertEqual(len(hits), 3 if i == 1 else 1)
+            self.assertEqual(hits[0], json.dumps(cases[i][2].splitlines()[0])[1:-1])
+        history, autosave = self.assert_powershell_matches(cases)
+        for row in history + autosave:
+            i = row["LineNum"] if "LineNum" in row else int(Path(row["FileInfo"]["OSPath"]).stem)
+            expected = [cases[i][2].splitlines()[0]]
+            if i == 1:
+                expected.extend(["\n" + first + ";", ";" + second])
+            self.assertEqual(row["Detection"]["HitString"], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_semicolons_inside_quoted_path_are_preserved(self):
         text = r'Add-MpPreference -ExclusionPath "C:\one;two;;three"'
         cases = [("powershell", 4104, text, DEFENDER)]

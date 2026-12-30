@@ -65,9 +65,12 @@ sources:
 
       -- Three command rules consume a boundary on both sides. RE2 visits only
       -- non-overlapping matches, so give each statement its own semicolon during
-      -- extraction. Restore any semicolons inside the match before deduplication.
+      -- extraction. Double literal semicolons in the pattern too (ParameterBinding).
+      -- In a boundary class [;;] still consumes exactly one character. Undo the
+      -- transformation inside each hit before deduplication.
       LET StatementHits(Text, Pattern, Seen) = regex_replace(
-          source=regex_replace(source=Text, re=';', replace=';;'), re=Pattern,
+          source=regex_replace(source=Text, re=';', replace=';;'),
+          re=regex_replace(source=Pattern, re=';', replace=';;'),
           replace_lambda='''x=>Remember(Hit=regex_replace(
               source=x, re=";;", replace=";"), Seen=Seen)''')
 
