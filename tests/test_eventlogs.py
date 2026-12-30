@@ -146,12 +146,36 @@ class EventlogsDetectionTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_evtx_detection_identity(self):
+        self.assert_evtx_matches(CASES)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shipped_grouped_commands_keep_argument_checks(self):
+        # An opening parenthesis can immediately precede the executable or cmdlet.
+        cases = [
+            ("security", 4688, "(vssadmin.exe resize shadowstorage /for=C:)", RECOVERY),
+            ("security", 4688, "cmd /c (bcdedit /set {default} recoveryenabled no)", RECOVERY),
+            ("security", 4688, "(vssadmin.exe list shadows)", None),
+            ("security", 4688, "(bcdedit /set {default} recoveryenabled yes)", None),
+            ("powershell", 4104, "(Set-MpPreference -DisableRealtimeMonitoring $true)", DEFENDER),
+            ("powershell", 4104, r"(Add-MpPreference -ExclusionPath C:\Lab)", DEFENDER),
+            ("powershell", 4104, "(Set-MpPreference -DisableRealtimeMonitoring $false)", None),
+            ("powershell", 4104, r"(Remove-MpPreference -ExclusionPath C:\Lab)", None),
+            ("powershell", 4104, "$(powershell.exe -Version 2.0)", VERSION),
+            ("powershell", 4103, "$result = (powershell -v 2)", VERSION),
+            ("powershell", 4104, "$(powershell.exe -Version 5.1)", None),
+            ("powershell", 4103, "$result = (other.exe -v 2)", None),
+        ]
+        with self.subTest(source="EVTX"):
+            self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    def assert_evtx_matches(self, cases):
         # Supply synthetic Windows rows. Match against EvtxHunter's formatted fields.
         events = [
             dict(Log=log, EventID=code, EventTime=1, Computer="fixture", Channel=log,
                  EventData={"CommandLine" if code == 4688 else "ScriptBlockText": text},
                  Message=None, Username="fixture", UserSID="fixture", OSPath=str(i))
-            for i, (log, code, text, _) in enumerate(CASES)
+            for i, (log, code, text, _) in enumerate(cases)
         ]
         source = stub("Windows.EventLogs.EvtxHunter",
                       ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
@@ -165,7 +189,7 @@ class EventlogsDetectionTests(unittest.TestCase):
         rows = collect(self.shipped("Evtx"), source)
         self.assertCountEqual(
             [(int(r["OSPath"]), r["Detection"]["ID"]) for r in rows],
-            [(i, expected) for i, (_, _, _, expected) in enumerate(CASES) if expected])
+            [(i, expected) for i, (_, _, _, expected) in enumerate(cases) if expected])
         for row in rows:
             detection = row["Detection"]
             rule = self.rules[detection["ID"]]
@@ -249,7 +273,10 @@ class EventlogsDetectionTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_powershell_history_and_autosave(self):
-        lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(CASES)
+        self.assert_powershell_matches(CASES)
+
+    def assert_powershell_matches(self, cases):
+        lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(cases)
                  if log == "powershell"]
         expected_hits = [(i, expected) for i, _, expected in lines if expected]
         stat = dict(OSPath="fixture", Size=123, Mtime=1, Ctime=2, Btime=3)
@@ -258,16 +285,18 @@ class EventlogsDetectionTests(unittest.TestCase):
         ])
         source["sources"][0]["query"] += " WHERE Line =~ SearchStrings"
         history = collect(self.shipped("PSReadline"), source)
-        self.assertCountEqual([(r["LineNum"], r["Detection"]["ID"]) for r in history], expected_hits)
+        with self.subTest(source="PSReadLine"):
+            self.assertCountEqual([(r["LineNum"], r["Detection"]["ID"]) for r in history], expected_hits)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             for i, text, _ in lines:
                 (root / f"{i}.txt").write_text(text, encoding="utf-8")
             autosave = collect(self.shipped("ISEAutoSave"), args={"AutoSaveFiles": root / "*.txt"})
-        self.assertCountEqual(
-            [(int(Path(r["FileInfo"]["OSPath"]).stem), r["Detection"]["ID"]) for r in autosave],
-            expected_hits)
+        with self.subTest(source="ISEAutoSave"):
+            self.assertCountEqual(
+                [(int(Path(r["FileInfo"]["OSPath"]).stem), r["Detection"]["ID"]) for r in autosave],
+                expected_hits)
 
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]

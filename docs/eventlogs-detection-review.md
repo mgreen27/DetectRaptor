@@ -187,9 +187,13 @@ Replace exact name filters for the three updated labels.
 | `win_powershell_tamper_with_windows_defender` | T1562.001-Win Defender Disable using Powershell | T1562.001-PowerShell Defender disable or path exclusion request |
 | `win_powershell_downgrade` | Powershell potential downgrade attack | PowerShell version 2 requested |
 
-The regression fixtures exercise quoted recovery settings, affirmative Defender values in
-parentheses and explicit version requests after host options. They test raw input and
-escaped event fields against the generated artifacts. They do not execute commands.
+All three rules accept an opening parenthesis immediately before the executable
+or cmdlet. Grouped commands still require the same action and argument values.
+For example, `$(powershell.exe -Version 2.0)` matches the version rule and
+`$(powershell.exe -Version 5.1)` does not. The [regression fixtures](../tests/test_eventlogs.py)
+check grouped commands, quoted recovery settings, parenthesized Defender values
+and version requests after host options. They use inert text in synthetic event
+fields, history lines and autosave files.
 
 ## Implementation status
 
