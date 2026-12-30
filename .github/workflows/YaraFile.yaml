@@ -10,12 +10,14 @@ on:
 
 jobs:
   build:
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ github.head_ref }}
-    
+        ref: ${{ github.ref_name }}
+
     - name: Install Python
       uses: actions/setup-python@v6
       with:
@@ -32,10 +34,21 @@ jobs:
     - name: Refresh and verify file rules
       id: refresh
       run: bash scripts/test_detections.sh --refresh-weekly file
-          
+
     - name: Git Auto Commit
       if: steps.refresh.outputs.refreshed == 'true'
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
         file_pattern: yara/full_windows_file.yar.gz yara/full_linux_file.yar.gz yara/full_macos_file.yar.gz yara/yara-rules-full.yar
+
+    - id: revision
+      if: steps.refresh.outputs.refreshed == 'true'
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/master' && needs.build.outputs.revision != ''
+    uses: ./.github/workflows/ZipVQL.yaml
+    with:
+      revision: ${{ needs.build.outputs.revision }}

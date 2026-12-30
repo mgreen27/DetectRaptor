@@ -40,31 +40,41 @@ The endpoint needs no LOLDrivers download for a built-in scan.
    It preserves the rule name, source, category, digest type and digest.
    It groups all records for each digest, renders the template and checks
    the artifact name.
-4. The weekly job stages the candidate outside the release ZIP and commit
-   file patterns. It runs the driver tests against that candidate, including
-   native replay of the digest index and hashing of harmless files. A passing
-   candidate atomically replaces `vql/LolDriversYara.yaml`.
-5. Both the weekly job and [master push build](../.github/workflows/ZipVQL.yaml)
-   run [detection tests](../scripts/test_detections.sh) before committing
-   or publishing. The push build tests and packages the checked-in
-   driver artifact. Only the weekly job refreshes these feeds. The separate
-   YARA Forge checks cover other artifacts.
+4. The [weekly runner](../scripts/weekly_feeds.py) compares the staged
+   index with the checked-in index. A drop of more than 25% in distinct
+   digests in either category rejects the refresh. Each digest counts once
+   per category even when several records refer to it. A larger vulnerable
+   list cannot compensate for a depleted malicious list or vice versa.
+   Smaller losses and substitutions can still pass this check.
+5. The runner verifies the full YAML and runs the driver tests against the
+   staged artifact, including native replay and hashing of harmless files.
+   It keeps a backup during replacement and checks that the installed
+   `vql/LolDriversYara.yaml` matches the staged file by SHA-256.
+6. The weekly job and [release build](../.github/workflows/ZipVQL.yaml)
+   run [detection tests](../scripts/test_detections.sh) on the files selected
+   for release. Only the weekly job refreshes these feeds.
 
 ## When the driver refresh fails
 
-If the API fails, a download is incomplete, the parser rejects a rule or
-the candidate fails replay, the weekly job discards the candidate. It
-keeps the exact driver YAML from the checked-out revision. The warning
+If download, parsing, coverage or replay fails, the weekly job discards the
+candidate. If the installed file disappears or changes during promotion,
+the runner restores the backup. It verifies and replays the retained YAML
+from the checked-out revision before continuing. The warning
 and GitHub job summary flag that its indicators may be stale. The other
 weekly changes can still ship alongside the retained artifact.
 
-The full detection suite tests the actual files going into the ZIP.
-Missing or invalid fallback data, a template mismatch in a retained
-artifact or a failed release check still blocks publication. The job
+The full detection suite tests the selected driver YAML. The shared release
+workflow also verifies the final ZIP.
+Missing or invalid fallback data, a failed rollback, a template mismatch
+in a retained artifact or a failed release check blocks publication. The job
 never fetches a previous ZIP to recover a missing artifact.
 
 For an API error or changing upstream revision, check the workflow log and
-retry after the source is stable. If upstream introduces byte patterns,
+retry after the source is stable. If a category shrinks, compare the removed
+digests and their source records with the upstream changes. Use
+`python loldrivers_yara.py --output /path/to/new-candidate.yaml` from
+`scripts/` to inspect a fresh candidate separately from the baseline.
+If upstream introduces byte patterns,
 offsets, extra conditions or a different metadata layout, review the change
 and add tests before extending the parser. Dropping parts of a condition
 could create false positives. Avoid editing the generated YAML directly.
@@ -98,7 +108,7 @@ could create false positives. Avoid editing the generated YAML directly.
 ## Local verification
 
 From the repository root, use the weekly mode to refresh just the driver
-file scan and run all release checks. It can replace the local YAML on
+file scan and run the detection suite. It can replace the local YAML on
 success. It does not commit or publish.
 
 ```bash
@@ -118,7 +128,7 @@ the shipped digest table and hash harmless files with injected fixture
 rules. [Targeting tests](../tests/test_driver_targets.py) use simulated
 WMI paths and real local files, including a sparse file over 100 MiB.
 [Weekly workflow tests](../tests/test_weekly_driver_refresh.py) exercise
-successful promotion, rejected candidates, missing or invalid fallback
-files and failures outside the driver update in disposable checkouts.
+successful promotion, depleted candidates, interrupted replacements,
+rollback, invalid fallbacks and unrelated failures in disposable checkouts.
 Windows WMI acquisition and any endpoint deployment require a separate
 Windows validation.

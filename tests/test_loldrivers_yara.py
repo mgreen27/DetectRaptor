@@ -21,7 +21,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import loldrivers_yara as drivers
 
 
-# Only the weekly candidate replay overrides the artifact under test.
+# The weekly runner executes this suite inside the staged checkout. Standalone
+# candidate checks can point at a separate file and compare it to this checkout.
 ARTIFACT = Path(os.environ.get("DETECTRAPTOR_DRIVER_CANDIDATE", drivers.OUTPUT))
 
 
@@ -51,6 +52,16 @@ def controls():
     }
 
 
+def coverage_feed(malicious, vulnerable, copies=1):
+    # Share digests between categories and repeat their attributions on purpose.
+    return {
+        category: 'import "hash"\n' + "".join(
+            rule(f"test_{label}_{n}_{copy}", category, "sha256", f"fixture{n}".encode())
+            for n in range(count) for copy in range(copies))
+        for label, (category, count) in enumerate(zip(drivers.FEEDS, (malicious, vulnerable)))
+    }
+
+
 def unpack(artifact):
     payloads = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
     if len(payloads) != 1:
@@ -64,7 +75,7 @@ class DriverScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(
                 drivers, "OUTPUT", Path(directory) / "previous.yaml"), patch.object(
                 drivers, "download_rules", return_value=controls()):
-            previous = ARTIFACT.read_bytes()
+            previous = drivers.render(coverage_feed(1, 1)).encode()
             drivers.OUTPUT.write_bytes(previous)
             candidate = Path(directory) / "candidate.yaml"
             drivers.main(candidate)
@@ -82,6 +93,27 @@ class DriverScanTests(unittest.TestCase):
                          VELOCIRAPTOR_BIN=""))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Expected a single embedded LOLDrivers digest index", result.stderr)
+
+    def test_digest_coverage_counts_categories_independently_of_attributions(self):
+        previous = drivers.render(coverage_feed(4, 4, copies=2))
+        self.assertEqual(drivers.digest_counts(previous), {"malicious": 4, "vulnerable driver": 4})
+        drivers.check_coverage(previous, drivers.render(coverage_feed(3, 3)))
+        for category, counts in (("malicious", (2, 10)), ("vulnerable driver", (10, 2))):
+            with self.subTest(category=category), self.assertRaisesRegex(
+                    ValueError, f"{category} driver coverage fell from 4 to 2"):
+                drivers.check_coverage(previous, drivers.render(coverage_feed(*counts, copies=4)))
+
+    def test_complete_two_digest_candidate_cannot_replace_a_larger_index(self):
+        previous = drivers.render(coverage_feed(8, 8))
+        tiny = coverage_feed(2, 2)
+        self.assertEqual(len(unpack(drivers.render(tiny))[1]), 2)
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                drivers, "download_rules", return_value=tiny):
+            output = Path(directory) / "driver.yaml"
+            output.write_text(previous)
+            with self.assertRaisesRegex(ValueError, "fell from 8 to 2"):
+                drivers.main(output)
+            self.assertEqual(output.read_text(), previous)
 
     def test_refresh_checks_both_git_blobs_before_replacing_artifact(self):
         feeds = controls()
@@ -134,6 +166,8 @@ class DriverScanTests(unittest.TestCase):
     def test_shipped_template_and_index(self):
         artifact = ARTIFACT.read_text(encoding="utf-8")
         encoded, index = unpack(artifact)
+        if ARTIFACT != drivers.OUTPUT:
+            drivers.check_coverage(drivers.OUTPUT.read_text(encoding="utf-8"), artifact)
         template = drivers.TEMPLATE.read_text(encoding="utf-8")
         self.assertEqual(artifact, template.replace("%digest_index%", encoded))
         categories = set()

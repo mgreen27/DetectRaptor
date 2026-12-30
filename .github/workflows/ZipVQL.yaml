@@ -1,55 +1,103 @@
-name: VQL build and archive
+name: Validate and release DetectRaptor
+
 on:
+  pull_request:
   push:
-    branches:
-      - master
+    branches: [master]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      revision:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+      checksum: ${{ steps.package.outputs.checksum }}
     steps:
-    - uses: actions/checkout@v7
-      with:
-        ref: ${{ github.head_ref }}
-    
-    - name: Install Python
-      uses: actions/setup-python@v6
-      with:
-        python-version: '3.10'
-    - name: Install python requirements
-      run: |
-          pip install PyYAML==6.0 -q
-          pip install requests -q
-          pip install pandas -q
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-    - name: Update vql
-      run: |
-          mkdir -p ./vql
-          cd ./scripts
-          python amcache.py
-          python applications.py
-          python binaryrename.py
-          python evtx.py
-          python iseautosave.py
-          python mft.py
-          python namedpipes.py
-          python psreadline.py
-          python webhistory.py
-          python zoneidentifier.py
-          python starthunts.py
-          
-    - name: Replay detections with Velociraptor
-      run: bash scripts/test_detections.sh
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Install generator dependencies
+        run: python -m pip install PyYAML==6.0 requests pandas
 
-    - name: Git Auto Commit
-      uses: stefanzweifel/git-auto-commit-action@v7.2.0
-      with:
-        commit_message: AutoUpdate VQL
-        file_pattern: vql/*.yaml
-        
-    - name: Zip Folder
-      run: zip -r DetectRaptorVQL.zip vql/*.yaml
-    - uses: ncipollo/release-action@v1
-      with:
-        artifacts: DetectRaptorVQL.zip
-        tag: DetectRaptor
-        allowUpdates: true
+      - name: Prepare pinned verifier and Exchange importer
+        run: |
+          bash scripts/install_velociraptor.sh ./velociraptor
+          curl -fsSL --retry 3 --max-time 120 \
+            https://raw.githubusercontent.com/Velocidex/velociraptor-docs/141b18a924cf1f0de807ba6ca9b60a1ffb4f1e01/content/exchange/artifacts/DetectRaptor.yaml \
+            -o "$RUNNER_TEMP/import.yaml"
+
+      - name: Regenerate offline artifacts and reject drift
+        working-directory: scripts
+        run: |
+          for build in amcache applications binaryrename evtx iseautosave mft namedpipes psreadline webhistory zoneidentifier starthunts; do
+            python "$build.py"
+          done
+          git diff --exit-code
+
+      - name: Replay all detections
+        run: bash scripts/test_detections.sh
+      - name: Check YARA golden results
+        run: bash scripts/validate_yara_with_velociraptor.sh
+      - name: Verify every YARA family and the packaged artifacts
+        id: package
+        run: |
+          archive="$RUNNER_TEMP/DetectRaptorVQL.zip"
+          python scripts/build_release.py --require-clean --repository "$GITHUB_REPOSITORY" \
+            --output "$archive" --velociraptor ./velociraptor --exchange-importer "$RUNNER_TEMP/import.yaml"
+          echo "checksum=$(sha256sum "$archive" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-release
+          path: ${{ runner.temp }}/DetectRaptorVQL.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: detectraptor-release-promotion
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-release
+      - name: Confirm archive checksum and current master
+        id: confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ needs.build.outputs.revision }}
+          CHECKSUM: ${{ needs.build.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          echo "$CHECKSUM  DetectRaptorVQL.zip" | sha256sum -c -
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+          if [[ "$latest" == "$REVISION" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping superseded revision $REVISION"
+          fi
+      - uses: ncipollo/release-action@v1
+        if: steps.confirm.outputs.current == 'true'
+        with:
+          artifacts: DetectRaptorVQL.zip
+          artifactErrorsFailBuild: true
+          tag: DetectRaptor
+          allowUpdates: true

@@ -1,5 +1,7 @@
 """Exercise the release runner in disposable checkouts without downloads or nested full suites."""
 
+import contextlib
+import io
 import os
 from pathlib import Path
 import shutil
@@ -7,11 +9,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
+from test_loldrivers_yara import coverage_feed, drivers
+
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import weekly_feeds as weekly
+
 RUNNER = "scripts/test_detections.sh"
 WEEKLY = "--refresh-driver-yara"
 
@@ -19,19 +27,30 @@ WEEKLY = "--refresh-driver-yara"
 # Test doubles for the external refresh and replay processes. A failed generator
 # can leave a complete-looking output, so exit status and staged bytes both matter.
 GENERATOR = """
-import argparse
 import os
 from pathlib import Path
 
-parser = argparse.ArgumentParser()
-parser.add_argument('--output', type=Path, required=True)
-output = parser.parse_args().output
-Path('../attempted').touch()
-mode = os.environ['REFRESH']
-if mode != 'missing':
-    output.write_bytes(b'rejected' if mode == 'reject' else b'new')
-if mode == 'fail':
-    raise SystemExit(1)
+from driver_source import check_coverage
+
+if __name__ == "__main__":
+    root = Path(os.environ["FIXTURE"])
+    (root / "attempted").touch()
+    mode = os.environ["REFRESH"]
+    if mode != "missing":
+        Path("../vql/LolDriversYara.yaml").write_bytes((root / "new").read_bytes())
+    if mode == "fail":
+        raise SystemExit(1)
+"""
+
+# Verify the complete file is still present after generation.
+VERIFIER = """#!/usr/bin/env python
+import json, sys
+from pathlib import Path
+
+if sys.argv[1] == "query":
+    for item in json.loads(sys.argv[sys.argv.index("--env")+1].removeprefix("Files=")):
+        size = len(Path(item["Path"]).read_bytes())
+        print(json.dumps(dict(Path=item["Path"], Bytes=size, Verified=size, Errors=None)))
 """
 
 DRIVER_TEST = """
@@ -41,15 +60,20 @@ import unittest
 
 class DriverReplay(unittest.TestCase):
     def test_selected_artifact(self):
-        shipped = Path('vql/LolDriversYara.yaml')
-        candidate = os.environ.get('DETECTRAPTOR_DRIVER_CANDIDATE')
-        if candidate:
-            Path('candidate-replayed').touch()
-            self.assertEqual(shipped.read_bytes(), b'old')
-            self.assertNotIn(Path(candidate), Path('vql').resolve().glob('*.yaml'))
+        root = Path(os.environ["FIXTURE"]).resolve()
+        checkout = Path(__file__).resolve().parents[1]
+        name = "vql/LolDriversYara.yaml"
+        old, new = (root / "old").read_bytes(), (root / "new").read_bytes()
+        if checkout != root:
+            (root / "candidate-replayed").touch()
+            self.assertEqual((root / name).read_bytes(), old)
+            self.assertNotIn(checkout / name, (root / "vql").glob("*.yaml"))
+            self.assertNotEqual(os.environ["REFRESH"], "reject")
+        elif Path.cwd().resolve() == root:
+            (root / "full-suite-ran").touch()
         else:
-            Path('full-suite-ran').touch()
-        self.assertIn(Path(candidate or shipped).read_bytes(), (b'old', b'new'))
+            (root / "fallback-replayed").touch()
+        self.assertIn((checkout / name).read_bytes(), (old, new))
 """
 
 
@@ -57,25 +81,34 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
-        for name in ("scripts", "tests", "vql"):
+        self.root = Path(directory.name).resolve()
+        for name in ("scripts", "tests", "templates", "vql"):
             (self.root / name).mkdir()
-        shutil.copyfile(ROOT / RUNNER, self.root / RUNNER)
+        for name in (RUNNER, "scripts/weekly_feeds.py", "scripts/base_functions.py"):
+            shutil.copyfile(ROOT / name, self.root / name)
+        shutil.copyfile(ROOT / "scripts/loldrivers_yara.py", self.root / "scripts/driver_source.py")
+        self.verifier = self.root / "verifier"
+        self.verifier.write_text(VERIFIER)
+        self.verifier.chmod(0o700)
         (self.root / "scripts/loldrivers_yara.py").write_text(GENERATOR)
         (self.root / "tests/test_loldrivers_yara.py").write_text(DRIVER_TEST)
         (self.root / "scripts/replay_mft.py").write_text(
             "from pathlib import Path\nPath('mft-ran').touch()\n")
         self.artifact = self.root / "vql/LolDriversYara.yaml"
-        self.artifact.write_bytes(b"old")
+        self.old = drivers.render(coverage_feed(4, 4)).encode()
+        self.new = drivers.render(coverage_feed(3, 3)).encode()
+        (self.root / "old").write_bytes(self.old)
+        (self.root / "new").write_bytes(self.new)
+        self.artifact.write_bytes(self.old)
         self.summary = self.root / "summary"
 
     def run_release(self, mode, *args):
         env = dict(os.environ, REFRESH=mode, GITHUB_STEP_SUMMARY=str(self.summary),
-                   VELOCIRAPTOR_BIN=shutil.which("true"),
+                   VELOCIRAPTOR_BIN=str(self.verifier), FIXTURE=str(self.root),
                    PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
         result = subprocess.run(["bash", RUNNER, *args], cwd=self.root, env=env,
                                 capture_output=True, text=True, timeout=30)
-        self.assertEqual(list((self.root / "vql").glob(".driver-yara.*")), [])
+        self.assertEqual(list(self.root.glob(".weekly-*")), [])
         return result
 
     def test_weekly_uses_isolation_before_auto_commit_and_push_stays_offline(self):
@@ -98,7 +131,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("::warning", result.stderr)
         self.assertIn("LolDriversYara.yaml", self.summary.read_text())
-        self.assertEqual(self.artifact.read_bytes(), b"old")
+        self.assertEqual(self.artifact.read_bytes(), self.old)
         self.assertFalse((self.root / "candidate-replayed").exists())
         self.assertTrue((self.root / "full-suite-ran").exists())
         self.assertTrue((self.root / "mft-ran").exists())
@@ -108,16 +141,66 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / "candidate-replayed").exists())
         self.assertIn("::warning", result.stderr)
-        self.assertEqual(self.artifact.read_bytes(), b"old")
+        self.assertEqual(self.artifact.read_bytes(), self.old)
         self.assertTrue((self.root / "full-suite-ran").exists())
         self.assertTrue((self.root / "mft-ran").exists())
+
+    def test_valid_but_depleted_candidate_retains_previous_and_replays_fallback(self):
+        (self.root / "new").write_text(drivers.render(coverage_feed(2, 2, copies=5)))
+        result = self.run_release("success", WEEKLY)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("coverage fell from 4 to 2", result.stderr)
+        self.assertIn("::warning", result.stderr)
+        self.assertEqual(self.artifact.read_bytes(), self.old)
+        self.assertFalse((self.root / "candidate-replayed").exists())
+        self.assertTrue((self.root / "fallback-replayed").exists())
+        self.assertTrue((self.root / "full-suite-ran").exists())
+        self.assertTrue((self.root / "mft-ran").exists())
+
+    def test_driver_promotion_reads_back_and_recovers_from_interference(self):
+        replace = Path.replace
+
+        def candidate(root, stage, feed):
+            (stage / "vql").mkdir()
+            (stage / feed.outputs[0]).write_bytes(self.new)
+
+        def intercept(source, target):
+            if source.parent.parent.name == "previous":
+                if mode == "rollback denied":
+                    raise PermissionError("rollback denied")
+                replace(source, target)
+                if mode == "rollback changed":
+                    target.write_bytes(self.new)
+                return
+            if mode == "denied":
+                raise PermissionError("blocked replacement")
+            replace(source, target)
+            if mode == "removed":
+                target.unlink()
+            else:
+                target.write_bytes(b"changed on disk")
+
+        for mode in ("denied", "removed", "changed", "rollback denied", "rollback changed"):
+            self.artifact.write_bytes(self.old)
+            with self.subTest(mode=mode), patch.object(weekly, "build", candidate), \
+                    patch.object(Path, "replace", intercept), patch.object(weekly, "validate") as validate, \
+                    patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary)), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                if mode.startswith("rollback"):
+                    with self.assertRaisesRegex(RuntimeError, "Stop publication"):
+                        weekly.refresh(self.root, "driver", weekly.DRIVER_YARA, "unused")
+                    self.assertEqual(validate.call_count, 1)
+                else:
+                    self.assertFalse(weekly.refresh(self.root, "driver", weekly.DRIVER_YARA, "unused"))
+                    self.assertEqual(validate.call_args.args[0], self.root)
+                    self.assertEqual(self.artifact.read_bytes(), self.old)
 
     def test_missing_candidate_and_unwritable_summary_do_not_block_valid_fallback(self):
         self.summary.mkdir()
         result = self.run_release("missing", WEEKLY)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("::warning", result.stderr)
-        self.assertEqual(self.artifact.read_bytes(), b"old")
+        self.assertEqual(self.artifact.read_bytes(), self.old)
         self.assertTrue((self.root / "mft-ran").exists())
 
     def test_promotes_only_after_replay_and_tests_promoted_bytes_again(self):
@@ -125,7 +208,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("::warning", result.stderr)
         self.assertTrue((self.root / "candidate-replayed").exists())
-        self.assertEqual(self.artifact.read_bytes(), b"new")
+        self.assertEqual(self.artifact.read_bytes(), self.new)
         self.assertTrue((self.root / "full-suite-ran").exists())
         self.assertTrue((self.root / "mft-ran").exists())
 
@@ -138,18 +221,19 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.artifact.write_bytes(b"corrupt")
         result = self.run_release("fail", WEEKLY)
         self.assertNotEqual(result.returncode, 0)
-        self.assertTrue((self.root / "full-suite-ran").exists())
+        self.assertTrue((self.root / "fallback-replayed").exists())
+        self.assertFalse((self.root / "full-suite-ran").exists())
         self.assertFalse((self.root / "mft-ran").exists())
 
     def test_unrelated_failure_stays_fatal_even_on_fallback(self):
         (self.root / "scripts/replay_mft.py").write_text("raise SystemExit(42)\n")
         result = self.run_release("fail", WEEKLY)
         self.assertEqual(result.returncode, 42, result.stderr)
-        self.assertEqual(self.artifact.read_bytes(), b"old")
+        self.assertEqual(self.artifact.read_bytes(), self.old)
 
     def test_ordinary_replay_never_refreshes(self):
         result = self.run_release("success")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.root / "attempted").exists())
-        self.assertEqual(self.artifact.read_bytes(), b"old")
+        self.assertEqual(self.artifact.read_bytes(), self.old)
         self.assertTrue((self.root / "mft-ran").exists())

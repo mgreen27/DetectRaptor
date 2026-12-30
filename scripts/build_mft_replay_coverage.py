@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build deterministic synthetic positive coverage for every MFT CSV rule."""
+"""Build deterministic positive cases for every applicable MFT and Amcache rule."""
 
 import argparse
 import csv
+import ntpath
 import re
 from pathlib import Path
 
@@ -117,19 +118,35 @@ def regex_witness(pattern):
 
 
 def path_witness(rule, filename):
-    if rule["PathRegex"] == ".":
-        return rf"C:\Replay\{filename}"
-
-    witness = regex_witness(rule["PathRegex"])
-    candidates = [witness]
+    # A path expression can describe a directory, a complete path, or just
+    # a prefix of a filename. Test the basename of each completed path.
+    if filename.startswith(".") and re.search(
+            rule["KeywordRegex"], "Replay" + filename, re.IGNORECASE):
+        filename = "Replay" + filename
+    witness = ("C:\\Replay\\" if rule["PathRegex"] == "."
+               else regex_witness(rule["PathRegex"]))
     if witness.startswith("\\"):
-        candidates.insert(0, "C:" + witness)
+        witness = "C:" + witness
     elif not re.match(r"^[A-Za-z]:\\", witness):
-        candidates.insert(0, rf"C:\Replay\{witness}")
+        witness = rf"C:\Replay\{witness}"
 
+    candidates = (
+        witness,
+        ntpath.join(ntpath.dirname(witness), filename),
+        ntpath.join(witness, filename),
+    )
     for candidate in candidates:
-        if not re.search(
-                rule["PathRegex"], candidate, re.IGNORECASE):
+        basename = ntpath.basename(candidate)
+        if not basename or not re.search(
+                rule["KeywordRegex"], basename, re.IGNORECASE):
+            continue
+        if not re.match(r"^[A-Za-z]:\\", candidate):
+            continue
+        if any(not part or part.endswith((" ", "."))
+               or re.search(r'[<>:"/|?*\x00-\x1f]', part)
+               for part in candidate[3:].split("\\")):
+            continue
+        if not re.search(rule["PathRegex"], candidate, re.IGNORECASE):
             continue
         if (rule["IgnoreRegex"]
                 and re.search(
@@ -137,38 +154,38 @@ def path_witness(rule, filename):
             continue
         return candidate
     raise ValueError(
-        f"Unable to create non-ignored path for {rule['RuleID']}")
+        f"Unable to create a consistent filename and path for {rule['RuleID']}")
 
 
 def build_coverage(rules):
     output = []
     for rule in rules:
-        artifact = "Amcache" if rule["Scope"] == "Amcache" else "MFT"
-        entry_type = (
-            "File" if rule["EntryType"] == "Any"
-            else rule["EntryType"])
-        filename = regex_witness(rule["KeywordRegex"])
-        case = {
-            "CaseID": f"COVERAGE-{rule['RuleID']}",
-            "Artifact": artifact,
-            "EntryType": entry_type,
-            "FileName": filename,
-            "OSPath": path_witness(rule, filename),
-            "Description": "Synthetic positive rule coverage",
-        }
-        matches = replay_mft.replay(rules, [case])
-        matched_ids = [row["RuleID"] for row in matches]
-        output.append({
-            "RuleID": rule["RuleID"],
-            "CaseID": case["CaseID"],
-            "Artifact": artifact,
-            "EntryType": entry_type,
-            "FileName": filename,
-            "OSPath": case["OSPath"],
-            "Verified": str(rule["RuleID"] in matched_ids),
-            "AdditionalRuleIDs": "|".join(
-                item for item in matched_ids if item != rule["RuleID"]),
-        })
+        if rule["KeywordRegex"] == ".":
+            raise ValueError(f"Both artifact queries exclude {rule['RuleID']} with KeywordRegex '.'")
+        artifacts = [name for name in ("MFT", "Amcache")
+                     if replay_mft.rule_applies_to_artifact(rule, name)]
+        if not artifacts:
+            raise ValueError(f"No applicable artifact for {rule['RuleID']}")
+        path = path_witness(rule, regex_witness(rule["KeywordRegex"]))
+        for artifact in artifacts:
+            # Keep existing CaseIDs stable when adding the second source.
+            case_id = f"COVERAGE-{rule['RuleID']}"
+            if artifact != artifacts[0]:
+                case_id += "-" + artifact
+            case = {
+                "RuleID": rule["RuleID"],
+                "CaseID": case_id,
+                "Artifact": artifact,
+                "EntryType": "File" if rule["EntryType"] == "Any" else rule["EntryType"],
+                "FileName": ntpath.basename(path),
+                "OSPath": path,
+            }
+            matches = replay_mft.replay(rules, [case])
+            matched_ids = [row["RuleID"] for row in matches]
+            case["Verified"] = str(rule["RuleID"] in matched_ids)
+            case["AdditionalRuleIDs"] = "|".join(
+                item for item in matched_ids if item != rule["RuleID"])
+            output.append(case)
     return output
 
 
@@ -180,8 +197,9 @@ def main():
 
     rules = replay_mft.read_csv(args.rules)
     coverage = build_coverage(rules)
-    replay_mft.write_csv(args.output, FIELDS, coverage)
     failed = [row for row in coverage if row["Verified"] != "True"]
+    if not failed:
+        replay_mft.write_csv(args.output, FIELDS, coverage)
     print(
         f"Generated {len(coverage)} replay coverage rows; "
         f"failed={len(failed)}")

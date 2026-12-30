@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import tempfile
+import zlib
 
 import requests
 import yaml
@@ -77,6 +78,40 @@ def render(feeds):
     return result
 
 
+def digest_counts(artifact):
+    """Count a shared digest once in each applicable category."""
+    try:
+        encoded, = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
+        index = json.loads(gzip.decompress(base64.b64decode(encoded, validate=True)))
+        counts = dict.fromkeys(FEEDS, 0)
+        for digest, entries in index.items():
+            categories = set()
+            for entry in entries:
+                meta = entry["Meta"]
+                if meta["hash"] != digest:
+                    raise ValueError("Mismatched driver digest")
+                categories.add(meta["category"])
+            if not categories:
+                raise ValueError("Missing driver attribution")
+            for category in categories:
+                counts[category] += 1
+    except (AttributeError, KeyError, TypeError, ValueError, EOFError, OSError, zlib.error) as error:
+        raise ValueError("Invalid LOLDrivers digest index") from error
+    if not all(counts.values()):
+        raise ValueError("Missing LOLDrivers digest category")
+    return counts
+
+
+def check_coverage(previous, candidate):
+    # A complete Git blob can contain an unexpectedly small upstream snapshot.
+    # Duplicate attributions or growth in the other category must not mask it.
+    before, after = digest_counts(previous), digest_counts(candidate)
+    for category in FEEDS:
+        if after[category] * 4 < before[category] * 3:
+            raise ValueError(f"{category} driver coverage fell from {before[category]} "
+                             f"to {after[category]} distinct digests")
+
+
 def download_rules():
     # A truncated response can end cleanly after a complete rule. Check both
     # raw files against one Git tree listing, including their actual blob IDs.
@@ -102,6 +137,8 @@ def download_rules():
 def main(output=None):
     output = output or OUTPUT
     artifact = render(download_rules())
+    if output.is_file():
+        check_coverage(output.read_text(encoding="utf-8"), artifact)
     with tempfile.TemporaryDirectory(dir=output.parent) as directory:
         staged = Path(directory) / output.name
         staged.write_text(artifact, encoding="utf-8")

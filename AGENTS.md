@@ -33,7 +33,7 @@
   - `python amcache.py`
   - `python applications.py`
 - If you need to rebuild multiple artifacts, follow the same grouping used by the GitHub Actions workflows instead of inventing a new sequence.
-- `scripts/starthunts.py` depends on the current contents of `vql/`; run it after the other artifact generators so it can enumerate the latest artifact names.
+- `scripts/starthunts.py` depends on the current contents of `vql/`; run it after the other artifact generators so it can verify the reviewed names in `catalog/artifacts.csv` against the generated definitions.
 
 ## Python Dependencies
 - Core dependencies used across workflows: `PyYAML`, `requests`, `pandas`, `regex`, `plyara`, and for file-YARA generation `yara-python`.
@@ -41,28 +41,9 @@
 - There is no pinned local project environment in the repo. If you need repeatable local execution, mirror the versions used in `.github/workflows/`.
 
 ## GitHub Actions
-- `.github/workflows/ZipVQL.yaml`
-  - Trigger: push to `master`
-  - Purpose: rebuilds the template/CSV-driven artifacts that do not require remote IOC feeds beyond the checked-in inputs.
-  - Runs: `amcache.py`, `applications.py`, `binaryrename.py`, `evtx.py`, `iseautosave.py`, `mft.py`, `namedpipes.py`, `psreadline.py`, `webhistory.py`, `zoneidentifier.py`, `starthunts.py`
-  - Then auto-commits updated `vql/*.yaml`, zips them, and refreshes the `DetectRaptor` release.
-- `.github/workflows/OtherProjects.yaml`
-  - Trigger: weekly Sunday schedule plus manual dispatch
-  - Purpose: refreshes external IOC projects and rebuilds the affected artifacts.
-  - Runs: `bootloaders.py`, `hijacklibs.py`, `loldrivers.py`, `loldrivers_yara.py`, `lolrmm.py`
-  - Auto-commits regenerated `vql/*.yaml` and `csv/*.csv`, then refreshes the release zip.
-- `.github/workflows/YaraProcess.yaml`
-  - Trigger: weekly Sunday schedule plus manual dispatch
-  - Purpose: downloads YARA Forge process-oriented rules, filters them per OS, writes `yara/full_*_process.yar`, then rebuilds the YARA process VQL artifacts with `yaraprocess.py`.
-  - Auto-commits regenerated `vql/*.yaml` and `yara/*.yar`, then refreshes the release zip.
-- `.github/workflows/Webshell.yaml`
-  - Trigger: weekly Sunday schedule plus manual dispatch
-  - Purpose: downloads YARA Forge rules, extracts webshell-related rules with `get_webshell_yara.py`, then embeds them into `YaraWebshell.yaml` via `yarawebshell.py`.
-  - Auto-commits regenerated `vql/*.yaml` and `yara/*.yar`, then refreshes the release zip.
-- `.github/workflows/YaraFile.yaml`
-  - Trigger: weekly Sunday schedule plus manual dispatch
-  - Purpose: downloads YARA Forge file-oriented rules, filters them per OS, writes `yara/full_*_file.yar.gz`, and updates `yara/yara-rules-full.yar`.
-  - Auto-commits only the YARA outputs. This workflow does not rebuild the release zip because the checked-in `vql/YaraFile.yaml` is static and downloads the gzipped rule files from the repository at runtime.
+- `.github/workflows/ZipVQL.yaml` is the shared release gate for pull requests, pushes to master and weekly refreshes. Regenerate and commit changed artifacts locally. The release job rejects drift.
+- The release builder reads `catalog/artifacts.csv`, includes a manifest in the ZIP and pins repository-hosted tool downloads. Use the pinned Exchange importer for native verification. Only the current master revision can publish.
+- `OtherProjects.yaml`, `YaraProcess.yaml`, `Webshell.yaml` and `YaraFile.yaml` keep their existing schedules. See [weekly feed updates](docs/weekly-feeds.md) for independent fallback, validation and release checks.
 
 ## External Data Feeds
 - `bootloaders.py`: `bootloaders.io` API
@@ -79,7 +60,7 @@
 - Be careful with broad file patterns in the workflows. Scheduled jobs commit whatever matches their `file_pattern`.
 
 ## Validation
-- There is no formal test suite in this repo.
+- Run `python -m unittest discover -s tests -v`. Set `VELOCIRAPTOR_BIN` to a host-compatible executable for native replay. Use `bash scripts/test_detections.sh` to include the manual MFT replay.
 - Minimum safe checks after changes:
   - Run the affected generator script(s) from `scripts/`
   - Confirm expected output files changed

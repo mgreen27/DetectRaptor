@@ -1,8 +1,11 @@
-import csv
 import re
 import sys
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+
+import yaml
+
+from native_vql import BINARY, collect, stub
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +28,8 @@ class MFTReplayTests(unittest.TestCase):
             REPO_ROOT / "tests" / "fixtures" / "mft_expected.csv")
         cls.whitelists = replay_mft.read_csv(
             REPO_ROOT / "csv" / "MFT_Whitelist.csv")
+        cls.coverage = replay_mft.read_csv(
+            REPO_ROOT / "csv" / "MFT_Replay_Coverage.csv")
         cls.raw_matches = replay_mft.replay(cls.rules, cls.cases)
         cls.matches, cls.suppressed = replay_mft.apply_whitelists(
             cls.raw_matches, cls.whitelists)
@@ -102,32 +107,84 @@ class MFTReplayTests(unittest.TestCase):
     def test_committed_rule_coverage_is_current(self):
         generated = build_mft_replay_coverage.build_coverage(
             self.rules)
-        with (
-                REPO_ROOT / "csv" / "MFT_Replay_Coverage.csv"
-        ).open(newline="", encoding="utf-8") as handle:
-            committed = list(csv.DictReader(handle))
+        self.assertEqual(self.coverage, generated)
+        expected = []
+        for rule in self.rules:
+            if rule["Scope"] in ("MFT", "Both"):
+                expected.append((rule["RuleID"], "MFT"))
+            if rule["Scope"] in ("Amcache", "Both") and rule["EntryType"] != "Directory":
+                expected.append((rule["RuleID"], "Amcache"))
+        self.assertCountEqual(expected, [(r["RuleID"], r["Artifact"]) for r in generated])
+        self.assertEqual(len(generated), len({r["CaseID"] for r in generated}))
+        for row in generated:
+            with self.subTest(case=row["CaseID"]):
+                path = PureWindowsPath(row["OSPath"])
+                self.assertTrue(path.is_absolute())
+                self.assertFalse(row["OSPath"].endswith("\\"))
+                self.assertEqual(path.name, row["FileName"])
+                self.assertEqual(row["Verified"], "True")
 
-        self.assertEqual(committed, generated)
-        self.assertEqual(len(generated), len(self.rules))
-        self.assertTrue(
-            all(row["Verified"] == "True" for row in generated))
+    def test_impossible_or_ignored_filename_path_pair_is_rejected(self):
+        rule = dict(self.rules[0], Scope="Both", KeywordRegex=r"^fixture\.exe$",
+                    PathRegex=r"^C:\\Only\\other\.exe$", IgnoreRegex="")
+        for invalid in (rule, dict(rule, PathRegex=r"\\Only\\", IgnoreRegex=r"fixture\.exe$"),
+                        dict(rule, KeywordRegex=".", PathRegex="."),
+                        dict(rule, KeywordRegex=r"^file[?]name$", PathRegex="."),
+                        dict(rule, Scope="Amcache", EntryType="Directory")):
+            with self.subTest(rule=invalid), self.assertRaisesRegex(ValueError, rule["RuleID"]):
+                build_mft_replay_coverage.build_coverage([invalid])
 
-        covered = {row["RuleID"] for row in generated}
-        high_confidence = {
-            row["RuleID"] for row in self.rules
-            if row["Confidence"] == "High"
-        }
-        self.assertTrue(high_confidence <= covered)
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_native_mft_and_amcache_replay(self):
+        # Exercise both shipped queries including their aggregate name filters.
+        # Only substitute the Windows reader. Derive names from the supplied paths
+        # so an inconsistent fixture cannot conceal a missing match.
+        for name in ("MFT", "Amcache"):
+            with self.subTest(artifact=name):
+                cases = [row for row in self.coverage + self.cases if row["Artifact"] == name]
+                artifact = yaml.safe_load((REPO_ROOT / f"vql/{name}.yaml").read_text())
+                artifact["sources"][0].pop("precondition")
+                # Carry the fixture index through an output column so repeated
+                # paths and matching file/directory names remain distinguishable.
+                if name == "MFT":
+                    timestamps = {field + suffix: None for suffix in ("0x10", "0x30")
+                                  for field in ("Created", "LastModified", "LastRecordChange",
+                                                "LastAccess")}
+                    reader = stub("Windows.NTFS.MFT",
+                                  ["FileRegex", "DateBefore", "DateAfter", "AllDrives"], [
+                        dict(EntryNumber=i, OSPath=c["OSPath"], InUse=True, FileSize=1,
+                             FileName=PureWindowsPath(c["OSPath"]).name,
+                             IsDir=c["EntryType"] == "Directory", **timestamps)
+                        for i, c in enumerate(cases)])
+                    reader["sources"][0]["query"] += " WHERE FileName =~ FileRegex"
+                    key = "EntryNumber"
+                else:
+                    reader = stub("Windows.Detection.Amcache", ["KeyPathGlob", "NameRegex"], [
+                        dict(Publisher=i, EntryPath=c["OSPath"],
+                             EntryName=PureWindowsPath(c["OSPath"]).name,
+                             SHA1="", KeyMTime=None, OriginalFileName="")
+                        for i, c in enumerate(cases)])
+                    reader["sources"][0]["query"] += " WHERE EntryName =~ NameRegex"
+                    key = "Publisher"
+                results = collect(artifact, reader)
+                observed = [(cases[r[key]]["CaseID"], r["RuleID"]) for r in results]
+                expected = [(row["CaseID"], row["RuleID"])
+                            for row in self.matches if row["Artifact"] == name]
+                for row in self.coverage:
+                    if row["Artifact"] == name:
+                        expected.append((row["CaseID"], row["RuleID"]))
+                        expected.extend((row["CaseID"], rule_id) for rule_id in
+                                        replay_mft.split_rule_ids(row["AdditionalRuleIDs"]))
+                self.assertCountEqual(observed, expected)
 
     def test_replay_benchmark_reports_expansion_and_path_metrics(self):
         cases = benchmark_mft_replay.build_cases(self.rules)
         result = benchmark_mft_replay.benchmark(
             self.rules, self.whitelists, cases, iterations=1)
 
-        # Feed refreshes change the rule count. The benchmark includes the
-        # manual fixtures plus one synthetic positive case per current rule.
+        # Include one synthetic positive for each applicable rule and artifact.
         expected_rules = len(self.rules)
-        expected_cases = len(self.cases) + expected_rules
+        expected_cases = len(self.cases) + len(self.coverage)
         self.assertEqual(expected_cases, result["Cases"])
         self.assertEqual(expected_rules, result["Rules"])
         self.assertEqual(

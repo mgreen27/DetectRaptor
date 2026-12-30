@@ -59,6 +59,8 @@ Some contributing repositories:
 
 [Weekly feed updates](docs/weekly-feeds.md) lists which files update together,
 how to check stale indicators and when a failed refresh blocks publication.
+The [release gate](docs/weekly-feeds.md#release-validation) verifies the
+catalog, all seven Forge bundles and the complete ZIP before publication.
 
 [Generate and remove lab fixtures for detection testing](detection-data-generation/README.md).
 
@@ -73,7 +75,8 @@ how to check stale indicators and when a failed refresh blocks publication.
   records. Refreshes reject empty categories or a drop of more than 25%
   in distinct SHA1s per category.
 - **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
-  VQL hashing. One file may match multiple upstream records. If the weekly
+  VQL hashing. A drop of more than 25% in distinct digests in either category
+  rejects the update. One file may match multiple upstream records. If the weekly
   driver refresh or candidate replay fails, the job warns and tests the
   previous artifact with the other updates. `CustomYara` replaces both
   built-in checks.
@@ -85,6 +88,9 @@ how to check stale indicators and when a failed refresh blocks publication.
 - **ZoneIdentifier** reports the matching URL field and domain. The same
   download may return a row for each of HostUrl and ReferrerUrl. HostUrl
   must pass the configured download filter.
+- **Webhistory** uses the visited hostname on Windows, Linux and macOS.
+  Built-in literal domains match the domain and its subdomains. Custom
+  DomainRegex and AllowRegex values remain regular expressions.
 - **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
   Defender settings and PowerShell version requests by their arguments.
   Confirm the result of a requested change independently.
@@ -143,7 +149,8 @@ generation. Curated split overrides retain generic filenames only beneath
 stable upstream product paths.
 
 `build_mft_replay_coverage.py` creates a deterministic synthetic positive for
-every MFT rule and records overlapping rule matches in
+each applicable rule and artifact pair. It derives the filename from the
+Windows path, exercises both MFT and Amcache for shared rules and records overlaps in
 `csv/MFT_Replay_Coverage.csv`. `replay_mft.py --check` evaluates the sanitized
 positive and negative fixtures under `tests/fixtures/`. It can also compare a
 candidate rules file with a baseline using `--baseline-rules`, and write
@@ -157,8 +164,8 @@ customer-specific RMM approvals remain runtime parameters and are not
 committed to the repository.
 
 `benchmark_mft_replay.py` combines the sanitized fixtures with one generated
-positive per rule. It reports raw, retained, and suppressed matches; unique
-files and path strings; multi-match expansion; estimated rule evaluations; and
+positive per applicable rule and artifact pair. It reports raw, retained and suppressed
+matches, unique files and paths, multi-match expansion, estimated rule evaluations and
 runtime. Additional replay-format CSV inputs may be supplied with `--input`.
 Benchmark JSON is written only when `--output` is explicitly provided.
 

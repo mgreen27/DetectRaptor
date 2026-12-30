@@ -516,13 +516,22 @@ Phase 9 adds two complementary regression layers:
   RuleID expectations.
 - `scripts/replay_mft.py` reproduces scope, entry-type, filename, path, and
   ignore-regex matching and retains every matching rule.
-- Candidate rules can be compared with `--baseline-rules`; the comparison
-  reports Added, Removed, and Unchanged matches by CaseID and RuleID.
-- `scripts/build_mft_replay_coverage.py` generates one deterministic synthetic
-  positive per rule in `csv/MFT_Replay_Coverage.csv`.
-- All 369 current rules have a verified synthetic positive. Thirty-nine generated
-  cases also match another rule; `AdditionalRuleIDs` preserves those overlaps
-  for collision review.
+- `--baseline-rules` reports Added, Removed, and Unchanged matches by CaseID
+  and RuleID.
+- `scripts/build_mft_replay_coverage.py` generates one synthetic positive for
+  each applicable rule and artifact pair in `csv/MFT_Replay_Coverage.csv`.
+  It derives the filename from the completed Windows path and rejects cases
+  that cannot satisfy the filename, path and exclusion expressions together.
+  Rules scoped to both artifacts retain their MFT CaseID. The Amcache case
+  adds `-Amcache`. Directory indicators apply only to MFT.
+- The 396-rule snapshot yields 394 MFT and 364 Amcache positives.
+  `AdditionalRuleIDs` records overlaps for collision review. `Verified`
+  indicates the expected rule matched in Python before whitelist processing.
+- With `VELOCIRAPTOR_BIN` set, `tests/test_mft_replay.py` runs both generated
+  artifact queries against the coverage cases and the 31 manual fixtures.
+  Synthetic source rows replace Windows acquisition and use each query's
+  aggregate filename filter. The test compares every returned RuleID by case
+  after default whitelist suppression, including expected overlaps.
 
 Synthetic positives prove that rules remain reachable under the implemented
 matching semantics. They do not prove that a detection is malicious, precise,
@@ -565,7 +574,7 @@ the same file.
 Phase 11 adds measurable match expansion and analyst-facing pivots:
 
 - `scripts/benchmark_mft_replay.py` benchmarks the sanitized fixtures plus one
-  generated positive per rule.
+  generated positive per applicable rule and artifact pair.
 - Replay now reports unique file records separately from unique path strings
   and total rule matches.
 - The whitelist table is indexed once and retrieved once per rule match.
@@ -583,8 +592,8 @@ Phase 11 adds measurable match expansion and analyst-facing pivots:
 - A normalized cross-artifact pivot stacks MFT, Amcache, BinaryRename, EVTX,
   and PSReadLine evidence by endpoint, path, and event time.
 
-The benchmark covers 400 cases and 369 rules, or 147,600 estimated rule
-evaluations per iteration. Exact match and timing metrics are regenerated
+The 396-rule snapshot covers 789 cases, or 312,444 estimated rule evaluations
+per iteration. Exact match and timing metrics are regenerated
 during validation because they vary with rule tuning and development-host
 performance.
 

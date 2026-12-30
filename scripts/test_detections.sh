@@ -16,14 +16,8 @@ if [[ -z "${VELOCIRAPTOR_BIN:-}" ]]; then
   elif [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    asset=velociraptor-v0.77.3-linux-amd64-musl.gz
-    sha256=b4699d7ecfd5c0d656d86379e41f0eb34b0f12c3cb45398f1e747f10844d7930
-    curl -fsSL --retry 3 --max-time 120 \
-      "https://github.com/Velocidex/velociraptor/releases/download/v0.77.3/$asset" -o "$tmp/vr.gz"
-    echo "$sha256  $tmp/vr.gz" | sha256sum -c -
     VELOCIRAPTOR_BIN="$tmp/velociraptor"
-    gzip -dc "$tmp/vr.gz" > "$VELOCIRAPTOR_BIN"
-    chmod 700 "$VELOCIRAPTOR_BIN"
+    bash scripts/install_velociraptor.sh "$VELOCIRAPTOR_BIN"
   else
     echo "Set VELOCIRAPTOR_BIN to a host-compatible executable." >&2
     exit 1
@@ -32,37 +26,16 @@ fi
 export VELOCIRAPTOR_BIN
 "$VELOCIRAPTOR_BIN" version
 
-# Keep the candidate out of the commit and ZIP globs until native replay passes.
-# This function runs in an if condition, so every failure is checked explicitly.
-refresh_driver_yara() (
-  stage="$(mktemp -d "$PWD/vql/.driver-yara.XXXXXXXX")" || exit 1
-  trap 'rm -rf "$stage"' EXIT
-  candidate="$stage/LolDriversYara.yaml"
-  (cd scripts && python loldrivers_yara.py --output "$candidate") || exit 1
-  [[ -f "$candidate" && -s "$candidate" ]] || exit 1
-  DETECTRAPTOR_DRIVER_CANDIDATE="$candidate" PYTHONPATH="$PWD/tests${PYTHONPATH:+:$PYTHONPATH}" \
-    python -m unittest -v test_loldrivers_yara || exit 1
-  mv "$candidate" vql/LolDriversYara.yaml
-)
-
+# Each project and Forge family stages, replays and verifies its own output.
 unset DETECTRAPTOR_DRIVER_CANDIDATE
 if [[ "${1:-}" == --refresh-weekly ]]; then
   python scripts/weekly_feeds.py "$weekly"
-  # Each Forge workflow publishes just its own verified family.
-  if [[ "$weekly" != projects ]]; then
+  if [[ "$weekly" != projects && "$weekly" != driver ]]; then
     exit 0
   fi
 fi
-if [[ $# -gt 0 ]] && ! refresh_driver_yara; then
-  if [[ ! -f vql/LolDriversYara.yaml || ! -s vql/LolDriversYara.yaml ]]; then
-    echo "::error::Driver YARA refresh failed and no previous artifact is available." >&2
-    exit 1
-  fi
-  warning="Driver YARA refresh failed. Keeping the previous LolDriversYara.yaml for full validation. Its indicators may be stale."
-  echo "::warning file=vql/LolDriversYara.yaml::$warning" >&2
-  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-    echo "**$warning**" >> "$GITHUB_STEP_SUMMARY" || echo "Could not write the job summary." >&2
-  fi
+if [[ "${1:-}" == --refresh-driver-yara || "${2:-}" == projects ]]; then
+  python scripts/weekly_feeds.py driver
 fi
 
 # The shipped artifact (new or retained) and every other detection must pass.

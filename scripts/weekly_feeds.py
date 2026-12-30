@@ -49,6 +49,8 @@ PROJECTS = {
          "csv/MFT_RMM_Exclusions.csv", "csv/MFT_Whitelist.csv", "vql/LolRMM.yaml")),
 }
 
+DRIVER_YARA = Feed(("loldrivers_yara",), ("vql/LolDriversYara.yaml",), ("test_loldrivers_yara",))
+
 FORGE = {
     "webshell": Feed(
         ("get_webshell_yara", "yarawebshell"),
@@ -88,6 +90,13 @@ def check_counts(root, stage, feed):
     def csv_count(path):
         with path.open(encoding="utf-8-sig", newline="") as stream:
             return sum(1 for _ in csv.DictReader(stream, strict=True))
+
+    if feed == DRIVER_YARA:
+        from loldrivers_yara import check_coverage
+        name, = feed.outputs
+        check_coverage((root / name).read_text(encoding="utf-8"),
+                       (stage / name).read_text(encoding="utf-8"))
+        return
 
     for name in feed.outputs:
         if name.startswith("csv/") and not name.startswith("csv/MFT"):
@@ -151,15 +160,19 @@ def promote(root, stage, outputs):
     # if a later rename fails, before the next feed or the release checks run.
     backup = stage / "previous"
     installed = []
+    previous = {}
     expected = {name: sha256sum(stage / name) for name in outputs}
     try:
         for name in outputs:
             target = root / name
             if target.exists():
-                if sha256sum(target) == expected[name]:
+                previous[name] = sha256sum(target)
+                if previous[name] == expected[name]:
                     continue
                 (backup / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(target, backup / name)
+                if sha256sum(backup / name) != previous[name]:
+                    raise OSError(f"Backup changed during promotion: {name}")
             (stage / name).replace(target)
             installed.append(name)
         # A replacement may disappear or become unreadable after a successful rename.
@@ -169,10 +182,13 @@ def promote(root, stage, outputs):
     except OSError:
         try:
             for name in reversed(installed):
-                if (backup / name).exists():
+                if name in previous:
                     (backup / name).replace(root / name)
                 else:
                     (root / name).unlink(missing_ok=True)
+            for name in installed:
+                if name in previous and sha256sum(root / name) != previous[name]:
+                    raise OSError(f"Restored output differs from original: {name}")
         except OSError as error:
             raise RuntimeError("Could not restore previous feed files. Stop publication.") from error
         raise
@@ -191,7 +207,11 @@ def refresh(root, name, feed, binary):
         except (OSError, ValueError, csv.Error, subprocess.SubprocessError) as error:
             print(f"{name} refresh failed: {error}", file=sys.stderr)
     # Invalid fallback files must still fail the release.
-    validate(root, name, feed, binary)
+    try:
+        validate(root, name, feed, binary)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"::error::No valid fallback for {name}: {error}", file=sys.stderr)
+        raise
     message = f"Weekly {name} refresh failed. Retained the previous validated files. Indicators may be stale."
     print(f"::warning::{message}", file=sys.stderr)
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
@@ -205,7 +225,7 @@ def refresh(root, name, feed, binary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["projects", *FORGE])
+    parser.add_argument("group", choices=["projects", "driver", *FORGE])
     args = parser.parse_args()
     binary = shutil.which(os.environ.get("VELOCIRAPTOR_BIN", str(ROOT / "velociraptor")))
     if not binary:
@@ -214,6 +234,8 @@ def main():
     if args.group == "projects":
         for name, feed in PROJECTS.items():
             refresh(ROOT, name, feed, binary)
+    elif args.group == "driver":
+        refresh(ROOT, "Driver YARA (LolDriversYara.yaml)", DRIVER_YARA, binary)
     else:
         refreshed = refresh(ROOT, args.group, FORGE[args.group], binary)
         if output := os.getenv("GITHUB_OUTPUT"):

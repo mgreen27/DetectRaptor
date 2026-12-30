@@ -10,12 +10,14 @@ on:
 
 jobs:
   build:
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ github.head_ref }}
-    
+        ref: ${{ github.ref_name }}
+
     - name: Install Python
       uses: actions/setup-python@v6
       with:
@@ -29,20 +31,21 @@ jobs:
     - name: Refresh and verify webshell rules
       id: refresh
       run: bash scripts/test_detections.sh --refresh-weekly webshell
-          
+
     - name: Git Auto Commit
       if: steps.refresh.outputs.refreshed == 'true'
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
         file_pattern: vql/YaraWebshell.yaml yara/webshells.yar
-        
-    - name: Zip Folder
+
+    - id: revision
       if: steps.refresh.outputs.refreshed == 'true'
-      run: zip -r DetectRaptorVQL.zip vql/*.yaml
-    - uses: ncipollo/release-action@v1
-      if: steps.refresh.outputs.refreshed == 'true'
-      with:
-        artifacts: DetectRaptorVQL.zip
-        tag: DetectRaptor
-        allowUpdates: true
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/master' && needs.build.outputs.revision != ''
+    uses: ./.github/workflows/ZipVQL.yaml
+    with:
+      revision: ${{ needs.build.outputs.revision }}

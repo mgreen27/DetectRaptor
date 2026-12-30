@@ -1,37 +1,20 @@
-#!/usr/bin/python3
-"""
-This script builds DetectRaptor.Server.StartHunts.
+#!/usr/bin/env python3
+"""Generate StartHunts in catalog order with the existing five-column schema."""
 
-Simply set variables and run the script.
+from pathlib import Path
 
-"""
+from artifact_catalog import read_catalog
+from base_functions import build_vql
 
-from base_functions import *
 
-# set variables
-template_vql = '../templates/StartHunts.template'
-output_path = '../vql/'
-    
+def hunt_list(root):
+    rows = read_catalog(root, building_hunt_list=True)
+    lines = ["Artifact,Tag,Timeout,CpuLimit,IopsLimit"]
+    lines.extend(row["name"] + ",,,," for row in rows if row["cost"] != "server")
+    return "".join(f"        {line}\n" for line in lines)
+
+
 if __name__ == "__main__":
-    print('Building Server.StartHunts')
-
-    lookup_table = ['Artifact,Tag,Timeout,CpuLimit,IopsLimit\n']
-
-    # grab each yaml file's name
-    for artifact in os.listdir(output_path):
-      if not (artifact=='StartHunts.yaml' or artifact=='ManageContent.yaml'):
-        with open(output_path + artifact, 'r') as stream:
-          try:
-              lookup_table.append(yaml.safe_load(stream)['name'] + ',,,,' + '\n')
-          except yaml.YAMLError as exc:
-              print(exc)
-
-    # format lookup table txt for VQL insertion
-    lookup_table = ''.join(["        " + x for x in lookup_table])
-    
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-      template = file.read()
-
-    # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "templates/StartHunts.template").read_text(encoding="utf-8")
+    build_vql(hunt_list(root), template, str(root / "vql") + "/")
