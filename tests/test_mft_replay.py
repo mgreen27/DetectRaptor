@@ -1,3 +1,5 @@
+import csv
+import io
 import re
 import sys
 import unittest
@@ -134,6 +136,65 @@ class MFTReplayTests(unittest.TestCase):
             with self.subTest(rule=invalid), self.assertRaisesRegex(ValueError, rule["RuleID"]):
                 build_mft_replay_coverage.build_coverage([invalid])
 
+    @staticmethod
+    def native_inputs(name, cases):
+        artifact = yaml.safe_load((REPO_ROOT / f"vql/{name}.yaml").read_text())
+        artifact["sources"][0].pop("precondition")
+        # Carry the fixture index through an output column so repeated
+        # paths and matching file/directory names remain distinguishable.
+        if name == "MFT":
+            timestamps = {field + suffix: None for suffix in ("0x10", "0x30")
+                          for field in ("Created", "LastModified", "LastRecordChange",
+                                        "LastAccess")}
+            reader = stub("Windows.NTFS.MFT",
+                          ["FileRegex", "DateBefore", "DateAfter", "AllDrives"], [
+                dict(EntryNumber=i, OSPath=c["OSPath"], InUse=True, FileSize=1,
+                     FileName=PureWindowsPath(c["OSPath"]).name,
+                     IsDir=c["EntryType"] == "Directory", **timestamps)
+                for i, c in enumerate(cases)])
+            reader["sources"][0]["query"] += " WHERE FileName =~ FileRegex"
+            key = "EntryNumber"
+        else:
+            reader = stub("Windows.Detection.Amcache", ["KeyPathGlob", "NameRegex"], [
+                dict(Publisher=i, EntryPath=c["OSPath"],
+                     EntryName=PureWindowsPath(c["OSPath"]).name,
+                     SHA1="", KeyMTime=None, OriginalFileName=c.get("OriginalFileName", ""))
+                for i, c in enumerate(cases)])
+            reader["sources"][0]["query"] += (
+                " WHERE (EntryName =~ NameRegex OR OriginalFileName =~ NameRegex)")
+            key = "Publisher"
+        return artifact, reader, key
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_filename_filter_scopes_inline_flags_to_each_custom_rule(self):
+        patterns = {"strict": r"(?-i)^Strict\.exe$", "other": r"^alpha\.exe$"}
+        cases = [dict(OSPath="C:\\Fixture\\" + filename, EntryType="File")
+                 for filename in ("Strict.exe", "STRICT.EXE", "ALPHA.EXE", "unrelated.exe")]
+        cases[-1]["OriginalFileName"] = "Alpha.Exe"
+        for name, parameter in (("MFT", "FileRegex"), ("Amcache", "NameRegex")):
+            artifact, reader, key = self.native_inputs(name, cases)
+            # An overbroad source filter could hide behind correct per-rule filtering.
+            reader["sources"][0]["query"] += (
+                f" AND (NOT 'STRICT.EXE' =~ {parameter} OR log(level='ERROR', message='Unscoped filter'))")
+            table = next(p for p in artifact["parameters"] if p["name"] == "IOCs")
+            expected = [(0, "strict"), (2, "other")]
+            if name == "Amcache":
+                expected.append((3, "other"))
+            for order in (list(patterns), list(reversed(patterns))):
+                with self.subTest(artifact=name, order=order):
+                    data = io.StringIO()
+                    writer = csv.DictWriter(data, fieldnames=self.rules[0].keys())
+                    writer.writeheader()
+                    for rule_id in order:
+                        writer.writerow(dict(self.rules[0], RuleID=rule_id,
+                                             KeywordRegex=patterns[rule_id], Scope="Both",
+                                             EntryType="File", PathRegex=".", IgnoreRegex=""))
+                    table["default"] = data.getvalue()
+                    rows = collect(artifact, reader)
+                    self.assertCountEqual([(r[key], r["RuleID"]) for r in rows], expected)
+                    for row in rows:
+                        self.assertEqual(row["Detection"]["KeywordRegex"], patterns[row["RuleID"]])
+
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_native_mft_and_amcache_replay(self):
         # Exercise both shipped queries including their aggregate name filters.
@@ -142,30 +203,7 @@ class MFTReplayTests(unittest.TestCase):
         for name in ("MFT", "Amcache"):
             with self.subTest(artifact=name):
                 cases = [row for row in self.coverage + self.cases if row["Artifact"] == name]
-                artifact = yaml.safe_load((REPO_ROOT / f"vql/{name}.yaml").read_text())
-                artifact["sources"][0].pop("precondition")
-                # Carry the fixture index through an output column so repeated
-                # paths and matching file/directory names remain distinguishable.
-                if name == "MFT":
-                    timestamps = {field + suffix: None for suffix in ("0x10", "0x30")
-                                  for field in ("Created", "LastModified", "LastRecordChange",
-                                                "LastAccess")}
-                    reader = stub("Windows.NTFS.MFT",
-                                  ["FileRegex", "DateBefore", "DateAfter", "AllDrives"], [
-                        dict(EntryNumber=i, OSPath=c["OSPath"], InUse=True, FileSize=1,
-                             FileName=PureWindowsPath(c["OSPath"]).name,
-                             IsDir=c["EntryType"] == "Directory", **timestamps)
-                        for i, c in enumerate(cases)])
-                    reader["sources"][0]["query"] += " WHERE FileName =~ FileRegex"
-                    key = "EntryNumber"
-                else:
-                    reader = stub("Windows.Detection.Amcache", ["KeyPathGlob", "NameRegex"], [
-                        dict(Publisher=i, EntryPath=c["OSPath"],
-                             EntryName=PureWindowsPath(c["OSPath"]).name,
-                             SHA1="", KeyMTime=None, OriginalFileName="")
-                        for i, c in enumerate(cases)])
-                    reader["sources"][0]["query"] += " WHERE EntryName =~ NameRegex"
-                    key = "Publisher"
+                artifact, reader, key = self.native_inputs(name, cases)
                 results = collect(artifact, reader)
                 observed = [(cases[r[key]]["CaseID"], r["RuleID"]) for r in results]
                 expected = [(row["CaseID"], row["RuleID"])

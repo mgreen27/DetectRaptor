@@ -48,14 +48,34 @@ sources:
               replace_lambda='x=>PathTerm(Term=x, Product=Product)') + ''')(?:$|[\\/])''',
           else='')
 
+      -- Product names are literal labels. Keep the older spelling without
+      -- parentheses too, and accept attached versions such as TeamViewer15.
+      LET Literal(Label) = regex_replace(source=Label,
+          re='''[\\.+*?()|[\]{}^$]''', replace='''\$0''')
+      LET ProductPattern(Label) = if(condition=Label,
+          then='''(?:^|[^\pL\pN])(?:''' + Literal(Label=Label)
+              + if(condition=Label =~ ''' \([^)]+\)$''',
+                  then='|' + Literal(Label=regex_replace(source=Label, re='[()]', replace='')),
+                  else='')
+              + ')' + if(condition=Label =~ '''\d$''', then='', else='''(?:v?\d+)?''')
+              + '''(?:$|[^\pL\pN])''',
+          else='')
+
+      -- The feed ends each DNS alternative with $. Apply that anchor once
+      -- after the optional root dot. Keep the leading ^ on exact IPs.
+      LET DomainPattern(Pattern) = if(condition=Pattern,
+          then='''(?:^|\.)(?:''' + regex_replace(source=Pattern,
+              re='''\$(\||$)''', replace='$1') + ''')\.?$''', else='')
+
       -- Servers may still cache a Controlio launcher pattern with an invalid range.
       LET lolrmm_csv <= SELECT Name, Description, LolRMMLink,
+            ProductPattern(Label=Name) AS NameRegex,
             PathPattern(Pattern=regex_replace(source=PathRegex,
                 re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]'), Product=Name) AS PathRegex,
-            DomainRegex
+            DomainPattern(Pattern=DomainRegex) AS DomainRegex
         FROM parse_csv(filename=lolrmm[0].OSPath)
 
-      LET AllNameRegex <= join(array=filter(list=lolrmm_csv.Name, regex="^[^$]"),sep='|')
+      LET AllNameRegex <= join(array=filter(list=lolrmm_csv.NameRegex, regex="^[^$]"),sep='|')
       LET AllPathRegex <= join(array=filter(list=lolrmm_csv.PathRegex, regex="^[^$]"),sep='|')
                 
       -- InstallLocation may omit its terminal separator. Never append one
@@ -85,7 +105,7 @@ sources:
                                 ) as Event
                     FROM lolrmm_csv
                     WHERE 
-                        ( Name AND DisplayName =~ Name )
+                        ( NameRegex AND DisplayName =~ NameRegex )
                         OR ( PathRegex AND InstallMatch(Location=InstallLocation, Pattern=PathRegex) )
                 },workers=20)
       WHERE NOT ( Name = 'ToDesk' AND Event.DisplayName =~ '^Autodesk' )
@@ -128,8 +148,10 @@ sources:
 
   - name: ResolvedDomains
     query: |
-      LET dns_hits = SELECT Name as DNSName, *, _Source as Source FROM Artifact.Windows.System.DNSCache()
-        WHERE DNSName =~ join(array=filter(list=lolrmm_csv.DomainRegex, regex="^[^$]"),sep='|')
+      LET AllDomainRegex <= join(array=filter(list=lolrmm_csv.DomainRegex, regex="^[^$]"),sep='|')
+      LET dns_hits = SELECT Name as DNSName, *, _Source as Source
+        FROM Artifact.Windows.System.DNSCache()
+        WHERE NOT DNSName =~ '''^\.|\.\.''' AND DNSName =~ AllDomainRegex
         
       SELECT * FROM foreach(row=dns_hits, 
                 query={
@@ -218,4 +240,4 @@ sources:
                 -- Try to filter by individual event to ensure we dont filter out TPs masquerading
                 AND NOT Event.DisplayName = 'Rapid7 Insight Agent' 
                 AND NOT ( Event.Authenticode.SubjectName = "C=US, ST=Massachusetts, L=Boston, O=Rapid7 LLC, CN=Rapid7 LLC" AND Event.Authenticode.Trusted = "trusted" ) 
-                AND NOT Event.DNSName =~ '''\.rapid7\.com$'''
+                AND NOT Event.DNSName =~ '''\.rapid7\.com\.?$'''

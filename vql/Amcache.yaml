@@ -475,14 +475,15 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
-      LET keyword_patterns <= SELECT KeywordRegex
+      -- Inline flags such as (?-i) must not affect the next filename rule.
+      LET keyword_patterns <= SELECT '(?:' + KeywordRegex + ')' AS Pattern
         FROM all_the_things
         GROUP BY KeywordRegex
       
       LET hits = SELECT *
         FROM Artifact.Windows.Detection.Amcache(
             KeyPathGlob='/Root/{Inventory, File}*/**',
-            NameRegex=join(array=keyword_patterns.KeywordRegex,sep='|'))
+            NameRegex=join(array=keyword_patterns.Pattern,sep='|'))
         WHERE (after_unset AND before_unset)
            OR (KeyMTime != NULL AND KeyMTime != unset_time
                AND (after_unset OR KeyMTime > DateAfter)

@@ -463,7 +463,8 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
-      LET keyword_patterns <= SELECT KeywordRegex
+      -- Inline flags such as (?-i) must not affect the next filename rule.
+      LET keyword_patterns <= SELECT '(?:' + KeywordRegex + ')' AS Pattern
         FROM all_the_things
         GROUP BY KeywordRegex
 
@@ -471,7 +472,7 @@ sources:
             Created0x10,LastModified0x10,LastRecordChange0x10,LastAccess0x10,
             Created0x30,LastModified0x30,LastRecordChange0x30,LastAccess0x30
         FROM Artifact.Windows.NTFS.MFT(
-                                FileRegex=join(array=keyword_patterns.KeywordRegex,sep='|'),
+                                FileRegex=join(array=keyword_patterns.Pattern,sep='|'),
                                 DateBefore=DateBefore,
                                 DateAfter=DateAfter,
                                 AllDrives=AllDrives )

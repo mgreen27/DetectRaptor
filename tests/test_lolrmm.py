@@ -2,6 +2,7 @@
 
 import csv
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -89,14 +90,16 @@ class LolRMMTests(unittest.TestCase):
             old_feed.write_bytes(current.replace(b"wec_launcher_[a-zA-Z0-9]", b"wec_launcher_[a-Z0-9]"))
             self.replay(old_feed)
 
-    def collect_rows(self, feed, installs, paths, domains=()):
+    def collect_rows(self, feed, installs, paths, domains=(), displays=()):
         artifact = yaml.safe_load((ROOT / "vql" / "LolRMM.yaml").read_text(encoding="utf-8"))
         artifact.pop("tools")  # Avoid eager downloads. Only replace the external data sources.
+        programs = [("Helpdesk Fixture", location) for location in installs]
+        programs.extend((name, r"C:\Fixture") for name in displays)
         programs = [
-            dict(DisplayName="Helpdesk Fixture", InstallLocation=location,
+            dict(DisplayName=display, InstallLocation=location,
                  Publisher="Fixture", DisplayVersion="1", InstallSource="Fixture",
                  UninstallString="Remove", InstallDate="20250101")
-            for location in installs
+            for display, location in programs
         ]
         processes = [dict(Pid=i, Name=path.split("\\")[-1], Exe=path,
                           CommandLine=path, Authenticode={}) for i, path in enumerate(paths, 1)]
@@ -153,6 +156,64 @@ class LolRMMTests(unittest.TestCase):
         ]
         rows = self.collect_rows(FEED, [], controls + [path for path, _ in expected])
         self.assertCountEqual([(r["Event"]["Exe"], r["Name"]) for r in rows], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_every_feed_label_recognizes_its_own_program(self):
+        with FEED.open(encoding="utf-8", newline="") as handle:
+            names = {row["Name"] for row in csv.DictReader(handle)}
+        rows = self.collect_rows(FEED, [], [], displays=sorted(names))
+        # Some labels also contain shorter product names or parent brands.
+        self.assertEqual({r["Name"] for r in rows if r["Name"] == r["Event"]["DisplayName"]}, names)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_program_labels_are_literal_with_version_boundaries(self):
+        label = "RG System (RG Supervision)"
+        expected = [
+            (label, label),
+            ("RG System RG Supervision", label),  # Previously recognized spelling.
+            (label + " 2.1 (x64)", label),
+            ("Acme Yandex.Disk 3.2", "Yandex.Disk"),
+            ("rustdesk", "RustDesk"),
+            ("TeamViewer15", "TeamViewer"),
+            ("TeamViewer v15.0.1", "TeamViewer"),
+            ("AnyDesk (x64)", "AnyDesk"),
+            ("MSP360", "MSP360"),
+            ("HopToDesk", "HopToDesk"),
+            ("ToDesk", "ToDesk"),
+        ]
+        controls = [
+            "YandexXDisk", "NotRustDesk", "RustDeskBackup", "TestMate",
+            "TeamViewer3D", "MSP3600", "Autodesk", "FastPuTTYClone",
+        ]
+        names = controls + [display for display, _ in expected]
+        rows = self.collect_rows(FEED, [], [], displays=names)
+        self.assertCountEqual([(r["Event"]["DisplayName"], r["Name"]) for r in rows], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_dns_respects_labels_root_dot_wildcards_and_exact_ips(self):
+        expected = [
+            ("rustdesk.com", "RustDesk"),
+            ("RustDesk.COM.", "RustDesk"),
+            ("api.rustdesk.com.", "RustDesk"),
+            ("custom.rustdesk.com", "RustDesk"),
+            ("relay.net.anydesk.com.", "AnyDesk"),
+            ("edge.client.teamviewer.com.", "TeamViewer"),
+            ("RADMIN.COM.", "RAdmin"),
+            ("192.3.95.152", "NetBird"),
+            ("api.hoptodesk.com", "HopToDesk"),
+            ("hoptodesk.com.", "HopToDesk"),
+            ("todesk.com.", "ToDesk"),
+        ]
+        controls = [
+            "notrustdesk.com", "notradmin.com.", "not-rustdesk.com.",
+            "rustdesk.com.example", "rustdesk.com..", "bad..rustdesk.com",
+            "host.192.3.95.152", "1192.3.95.152", "net.anydesk.com",
+        ]
+        domains = controls + [name for name, _ in expected]
+        rows = self.collect_rows(FEED, [], [], domains)
+        self.assertCountEqual([(r["Event"]["DNSName"], r["Name"]) for r in rows], expected)
+        for row in rows:
+            self.assertRegex(row["Event"]["DNSName"], re.compile(row["HitRegex"]["DomainRegex"], re.I))
 
     def replay(self, feed):
         paths = [
