@@ -69,12 +69,18 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
 
 - **LolRMM** checks installed programs, active processes and cached DNS records
   separately. `Event.ProcessName` is the observed process and `Name` is the
-  matched product. The query handles the older cached Controlio range.
+  matched product. Product names use literal terms. DNS matches start at a
+  label boundary and accept a final dot. The query handles the older cached
+  Controlio range.
+- **HijackLibsMFT** checks the expected DLL directories, including per-user
+  paths. Elsewhere, suppression requires a trusted signature for the expected
+  vendor. Version metadata alone cannot suppress a result.
 - **LolDrivers** compares Amcache SHA1 values with the combined malicious and
   vulnerable lists. Use either the combined query or the category-specific
   queries to avoid duplicate results. Shared hashes retain additional source
   records. Refreshes reject empty categories or a drop of more than 25%
-  in distinct SHA1s per category.
+  in distinct SHA1s per category. Each retained hash must keep its source
+  URLs in that category.
 - **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
   VQL hashing. A drop of more than 25% in distinct digests in either category
   rejects the update. One file may match multiple upstream records. If the weekly
@@ -88,10 +94,14 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   Invalid dates log an error and return no rows.
 - **ZoneIdentifier** reports the matching URL field and domain. The same
   download may return a row for each of HostUrl and ReferrerUrl. HostUrl
-  must pass the configured download filter.
+  must pass the configured download filter. The default filter distinguishes
+  filenames from domain endings in nested links and email addresses.
 - **Webhistory** uses the visited hostname on Windows, Linux and macOS.
   Built-in literal domains match the domain and its subdomains. Custom
-  DomainRegex and AllowRegex values remain regular expressions.
+  DomainRegex and AllowRegex values remain regular expressions. Webhistory
+  and ZoneIdentifier normalize encoded ASCII host characters and DNS dot
+  variants. Built-in address checks also recognize short and hexadecimal
+  IPv4 forms. The original URL remains available for review.
 - **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
   Defender settings and PowerShell version requests by their arguments.
   Confirm the result of a requested change independently. Use

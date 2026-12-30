@@ -39,6 +39,8 @@ class HuntGenerationTests(unittest.TestCase):
         parameters = {p["name"]: p for p in definition["parameters"]}
         self.assertEqual(parameters["TargetCost"]["default"], "standard")
         self.assertEqual(parameters["TargetCost"]["choices"], ["standard", "extended", "expensive", "all"])
+        self.assertEqual(parameters["TestTargeting"]["type"], "choices")
+        self.assertEqual(parameters["TestTargeting"]["choices"], ["Y", "N"])
         self.assertEqual(parameters["TestTargeting"]["default"], "Y")
         table = csv.DictReader(io.StringIO(parameters["HuntList"]["default"]))
         self.assertEqual(table.fieldnames, HEADER.split(","))
@@ -67,6 +69,19 @@ class StartHuntsTests(unittest.TestCase):
             self.assertEqual([r["Artifact"] for r in rows], expected)
             self.assertTrue(all(r["RunHunt"] == "Only testing" for r in rows))
 
+    def test_unrecognized_preview_values_cannot_create_hunts(self):
+        # The CLI can supply values outside the UI choices. Only a deliberate
+        # negative preview selection may reach the inert creation branch.
+        selection = HEADER + "\n" + STANDARD + ",,,,\n"
+        for value in ("1", "yes", "y", "true", "True", "ON", "enabled", "invalid", "N ", "", "0"):
+            with self.subTest(value=value):
+                row, = self.replay(HuntList=selection, TestTargeting=value, JustRun="Y")
+                self.assertEqual(row["RunHunt"], "Only testing")
+        for value in ("N", "false", "False"):
+            with self.subTest(value=value):
+                row, = self.replay(HuntList=selection, TestTargeting=value)
+                self.assertEqual(row["RunHunt"]["pause"], "Y")
+
     def test_filter_each_class_and_preserve_all_legacy_targets(self):
         costs = catalog()
         legacy = HEADER + "\n" + "".join(name + ",,,,\n" for name in costs)
@@ -83,8 +98,8 @@ class StartHuntsTests(unittest.TestCase):
     def test_unknown_server_and_forged_columns_cannot_bypass_settings(self):
         names = (STANDARD, EXPENSIVE, COMBINED, "Unknown.Client",
                  "DetectRaptor.Server.StartHunts", STANDARD.lower(), STANDARD + ".suffix")
-        injected = HEADER + ",Cost,CostClass,TargetCost,ArtifactRegex,TestTargeting,JustRun\n"
-        injected += "".join(n + ",,,,,standard,standard,all,.*,N,Y\n" for n in names)
+        injected = HEADER + ",Cost,CostClass,TargetCost,ArtifactRegex,TestTargeting,JustRun,CreateHunts\n"
+        injected += "".join(n + ",,,,,standard,standard,all,.*,N,Y,Y\n" for n in names)
         row, = self.replay(HuntList=injected)
         self.assertEqual((row["Artifact"], row["RunHunt"]), (STANDARD, "Only testing"))
         rows = self.replay(HuntList=injected, TargetCost="all", TestTargeting="N")

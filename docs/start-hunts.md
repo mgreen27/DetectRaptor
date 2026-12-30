@@ -8,12 +8,12 @@ changing their arguments.
 
 ## Choose targets
 
-1. Leave `TestTargeting` enabled and set `TargetCost`. Each class selects
+1. Leave `TestTargeting=Y` and set `TargetCost`. Each class selects
    only the named class. Choose `all` to include every class.
 2. Narrow the selection with `ArtifactRegex` and, if needed, a shorter
    `HuntList`. Both filters apply within the chosen class.
 3. Check the preview for overlap warnings and confirm the intended resource
-   limits. To create paused hunts, clear `TestTargeting`. To start immediately,
+   limits. To create paused hunts, select `TestTargeting=N`. To start immediately,
    also select `JustRun`. Selecting `JustRun` alone leaves preview enabled.
 
 | TargetCost | Current count | Typical checks |
@@ -41,6 +41,10 @@ Unknown names and server artifacts are excluded even with `TargetCost=all`.
 An automation that needs all previously available targets must now explicitly
 set `TargetCost=all`. Preview first. Only set `TestTargeting=N` when ready to
 create hunts. Leaving `JustRun` disabled creates paused hunts.
+
+The UI offers `Y` and `N`. The CLI also accepts the legacy values `false`
+and `False` to create hunts. All other values preview, including empty input,
+`1`, `yes`, `y` and unrecognized strings, even with `JustRun=Y`.
 
 ## Maintenance
 
