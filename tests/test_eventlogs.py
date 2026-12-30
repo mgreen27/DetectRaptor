@@ -105,9 +105,11 @@ class EventlogsDetectionTests(unittest.TestCase):
                 self.assertEqual(hits, [expected] if expected else [])
 
     def test_generated_rule_tables(self):
+        helpers = (REPO_ROOT / "templates/unique_hits.vql").read_text(encoding="utf-8").strip()
         for name in ("Evtx", "PSReadline", "ISEAutoSave"):
             with self.subTest(name=name):
                 artifact = yaml.safe_load((REPO_ROOT / "vql" / (name + ".yaml")).read_text())
+                self.assertEqual(artifact["sources"][0]["query"].count(helpers), 1)
                 table = next(p["default"] for p in artifact["parameters"] if p["name"] == "IOCs")
                 expected = [r for r in self.rows
                             if name == "Evtx" or "powershell" in r["eventlog"].lower()]

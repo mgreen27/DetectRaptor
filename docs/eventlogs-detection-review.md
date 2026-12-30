@@ -15,9 +15,9 @@ Regenerate all three artifacts from the scripts directory after editing the CSV.
 ## How matching currently works
 
 - EVTX shares one `Windows.EventLogs.EvtxHunter` call per exact `eventlog` value. Every result still points to one CSV row. See the [walkthrough](#evtx-walkthrough).
-- PSReadLine ignores `eventid`; it searches command-history lines with the same PowerShell rule and applies `ignore` against the complete command line.
+- [PSReadLine and ISEAutoSave](#powershell-history-and-autosave) use the 16 PowerShell-compatible rows. They ignore `eventid` and apply each rule's exclusions to the history line or the autosave content.
 - The `ignore` field is a suppression regex, not a contextual exception object. A broad match can hide malicious content anywhere in the event or command line.
-- EVTX and PSReadLine currently share rules even though event XML/script-block content and interactive command history have different noise characteristics.
+- Event logs, command history and autosave files share the PowerShell rules. Review each source separately for false positives.
 
 ## EVTX walkthrough
 
@@ -97,7 +97,37 @@ SELECT EventTime, Computer, Detection.ID, Detection.Regex,
 FROM source(artifact="DetectRaptor.Windows.Detection.Evtx")
 ```
 
-### Editing EVTX rules
+## PowerShell history and autosave
+
+Both artifacts accept `DetectionRegex` before scanning. It matches stable
+rule IDs, case-insensitively by default. A blank value or `.*` selects all
+16 compatible rules. `^win_powershell_` selects 15, excluding
+`win_proxy_hunter`. Use `^win_powershell_web$` for just the web request rule.
+If no ID qualifies, the artifact skips the source entirely.
+
+| Artifact | One row for each matching rule per | Rule ID | Original expression | Match array |
+| --- | --- | --- | --- | --- |
+| EVTX | Event | `Detection.ID` | `Detection.Regex` | `Detection.HitString` |
+| PSReadLine | History line | `RuleID` | `RuleRegex` | `HitString` |
+| ISEAutoSave | Autosave file | `Detection.ID` | `Detection.Regex` | `Detection.HitString` |
+
+For example, `Invoke-WebRequest Net.WebClient Invoke-WebRequest` produces
+one web request row with `["Invoke-WebRequest", "Net.WebClient"]`.
+Identical history lines at two line numbers produce two rows. In an autosave
+file, repeated text across lines appears once per matching rule. Distinct case
+and delimiters consumed by a rule are preserved.
+
+PSReadLine adds a top-level array. ISEAutoSave changes the previous scalar
+`Detection.HitString` to an array, including for a single match. Consumers
+that expect a string should explicitly select an element or join the values.
+The entire history line or returned autosave `Content` is eligible for each
+rule's exclusion. The existing ISE file read uses the engine default, which
+read the first 4 MiB of a larger file on 0.76.1 and 0.77.3.
+
+## Editing the shared rules
+
+The generators embed [the same VQL match functions](../templates/unique_hits.vql)
+in each standalone artifact. Change the helper once and regenerate all three.
 
 To change a rule, edit its CSV row, keep its ID stable, then run the
 following from the repository root with a local Velociraptor binary.
@@ -105,11 +135,14 @@ following from the repository root with a local Velociraptor binary.
 ```sh
 (cd scripts && python evtx.py && python psreadline.py && python iseautosave.py)
 python -m unittest discover -s tests -p 'test_ev*.py' -v
+python -m unittest discover -s tests -p 'test_powershell_*.py' -v
 ```
 
 Add a positive case for each new ID in
 [the differential replay](../tests/test_evtx_differential.py). Cover nearby
-negative cases and exclusions too. A malformed expression can affect the
+negative cases and exclusions too. For PowerShell rules also add a case to
+[the PowerShell replay](../tests/test_powershell_coverage.py).
+A malformed expression can affect the
 whole group's temporary filter, so check the native replay before release.
 The [scan test](../tests/test_eventlogs.py) checks that a rule added to an
 existing glob reuses the scan and a new glob gets its own scan.

@@ -1,31 +1,12 @@
 #!/usr/bin/python3
-"""
-This script converts a evtx IOC list to a Velociraptor artifact.
+"""Build the EVTX artifact with the complete event log detection table."""
 
-Simply set variables and run the script.
+from pathlib import Path
 
-"""
+from eventlog_rules import build_eventlog_artifact
 
-from base_functions import *
 
-# set variables
-template_vql = '../templates/Evtx.template'
-ioc_csv = '../csv/Eventlogs.csv'
-output_path = '../vql/'
-    
 if __name__ == "__main__":
-    print('Building BulkEvtx IOC artifact')
-
-    # grab csv contents and split to list of lines
-    with open(ioc_csv, 'r') as file:
-      lookup_table = file.readlines()
-    
-    # format lookup table txt for VQL insertion
-    lookup_table = ''.join(["        " + x for x in lookup_table])
-
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-      template = file.read()
-
-    # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+    print("Building BulkEvtx IOC artifact")
+    table = Path("../csv/Eventlogs.csv").read_text(encoding="utf-8")
+    build_eventlog_artifact("../templates/Evtx.template", table, "../vql/")

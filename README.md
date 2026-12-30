@@ -94,10 +94,11 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   DomainRegex and AllowRegex values remain regular expressions.
 - **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
   Defender settings and PowerShell version requests by their arguments.
-  Confirm the result of a requested change independently.
-- **EVTX** accepts [DetectionRegex](docs/eventlogs-detection-review.md#selecting-evtx-rules)
-  to select rule IDs before scanning. [Detection.HitString](docs/eventlogs-detection-review.md#reading-hitstring)
-  lists unique text matches in order, with one row per event and matching rule.
+  Confirm the result of a requested change independently. Use
+  [DetectionRegex](docs/eventlogs-detection-review.md#selecting-evtx-rules)
+  to select rule IDs before scanning. Each matching rule produces one row per
+  event, history line or autosave file. [Match arrays](docs/eventlogs-detection-review.md#powershell-history-and-autosave)
+  preserve distinct text in first-seen order.
 
 ## Validation
 

@@ -1,0 +1,12 @@
+-- Insert each nonempty match once. Replacing a key would reorder it.
+LET Remember(Hit, Seen) = if(
+    condition=Hit != '' AND NOT get(item=Seen, field=Hit)
+        AND set(item=Seen, field=Hit, value=TRUE),
+    then=Hit, else='')
+
+-- Visit full matches in the original text, including across newlines.
+-- Return the ordered keys, never the rewritten text. Skip ID-only rules.
+LET UniqueHits(Text, Pattern, Seen) = if(
+    condition=Pattern != '.' AND regex_replace(source=Text, re=Pattern,
+        replace_lambda='x=>Remember(Hit=x, Seen=Seen)') AND Seen,
+    then=items(item=Seen)._key, else=[])
