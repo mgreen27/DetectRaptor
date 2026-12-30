@@ -19,19 +19,35 @@ DOWNLOAD = (
     rf"[/?][^#]*{EXTENSION}(?:/download)?/?"
     rf"""(?:(?:["']|%22|%27){WHITESPACE}*)?(?:[?#&;]|%3B|[ \t\x00]*$)"""
 )
-# A semicolon inside a quoted name is data. Keep quotes and parameter
-# delimiters out of unquoted values, including %22, %27 and %3B.
-ENCODED_BYTE = r"%(?:[014-9a-f][0-9a-f]|2[013-689a-f]|3[0-9ac-f])"
+# A filename or filename* field may have whitespace before the next semicolon.
+# Apostrophes can occur in a name or in the charset and language prefix.
+# Stop at the next parameter or quote, including encoded %3B and %22.
+ENCODED_BYTE = r"%(?:[014-9a-f][0-9a-f]|2[013-9a-f]|3[0-9ac-f])"
 FILENAME = (
-    rf"(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B){WHITESPACE}*)?filename(?:=|%3D)"
-    rf"""(?:[^#;&%"']|{ENCODED_BYTE})*"""
+    rf"(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B){WHITESPACE}*)?"
+    rf"filename(?:\*|%2A)?{WHITESPACE}*(?:=|%3D)"
+    rf"""(?:[^#;&%"]|{ENCODED_BYTE})*"""
     rf"{EXTENSION}{WHITESPACE}+(?:;|%3B)"
 )
 HOST_URL_REGEX = rf"^[^:/?#]+://[^/?#]+(?:{DOWNLOAD}|{FILENAME})"
 
 
+def quoted_value(quote):
+    # Consume escaped quotes before looking for the closing quote. Never
+    # include a literal fragment in the value, even when a quote is missing.
+    escaped_quote = rf"(?:\\|%5C){quote}"
+    return rf"{quote}(?:{escaped_quote}|[^#])*?{quote}"
+
+
+def render_template(template):
+    double = quoted_value(r'(?:"|%22)')
+    single = quoted_value(r"(?:'|%27)")
+    assigned = rf"(?i)(?:=|%3D){WHITESPACE}*(?:{double}|{single})"
+    return (template.replace('%host_url_regex%', HOST_URL_REGEX)
+            .replace('%quoted_assignment%', assigned))
+
+
 if __name__ == '__main__':
     print('Building ZoneIdentifier IOC artifact')
     template = Path('../templates/ZoneIdentifier.template').read_text(encoding='utf-8')
-    build_vql(build_lookup_table('../csv/WebBrowsers.csv'),
-              template.replace('%host_url_regex%', HOST_URL_REGEX), '../vql/')
+    build_vql(build_lookup_table('../csv/WebBrowsers.csv'), render_template(template), '../vql/')

@@ -29,7 +29,7 @@ def download(inode, host_url, referrer=None):
 class ZoneIdentifierTests(unittest.TestCase):
     def test_generated_artifact_matches_source(self):
         template = (ROOT / "templates" / "ZoneIdentifier.template").read_text()
-        template = template.replace("%host_url_regex%", zoneidentifier.HOST_URL_REGEX)
+        template = zoneidentifier.render_template(template)
         table = zoneidentifier.build_lookup_table(ROOT / "csv" / "WebBrowsers.csv")
         self.assertEqual(ARTIFACT.read_text(), template.replace("%splitme%", table))
 
@@ -165,6 +165,47 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         ]
         self.assertEqual(self.replay([download(i, prefix + value + "%3B%20size%3D1024")
                                       for i, value in enumerate(filenames)]), [])
+
+    def check_disposition(self, positives, negatives):
+        prefix = "https://rclone.org/download?response-content-disposition=attachment%3B%20"
+        urls = [prefix + part + "%3B%20size%3D1024" for part in positives + negatives]
+        rows = self.replay([download(i, url, "https://anydesk.com/")
+                            for i, url in enumerate(urls)])
+        self.assertCountEqual(
+            [(r["Inode"], r["AdsContent"]["HostUrl"], r["MatchedField"]) for r in rows],
+            [(i, url, field) for i, url in enumerate(urls[:len(positives)])
+             for field in ("HostUrl", "ReferrerUrl")])
+
+    def test_padded_filename_assignment(self):
+        self.check_disposition(
+            ["filename%20%3Dtool.exe%20", "filename%20%3D%20tool.exe%20", "filename = tool.exe "],
+            ["filename%20%3D%20tool.exe.txt%20", "otherfilename = tool.exe "])
+
+    def test_padded_filename_with_interior_apostrophe(self):
+        self.check_disposition(
+            ["filename%3DO%27Brien-tool.exe%20", "filename%3DO'Brien-tool.exe%20"],
+            ["filename%3DO%27Brien-tool.exe.txt%20", "filename%3DO'Brien-tool.exe+notes.txt"])
+
+    def test_padded_extended_filename(self):
+        self.check_disposition(
+            ["filename*%3DUTF-8''tool.exe%20", "filename%2A%3DUTF-8%27%27tool.exe%20"],
+            ["filename%2A%3DUTF-8%27%27tool.exe.txt%20", "filenameX%3DUTF-8''tool.exe%20"])
+
+    def test_quoted_filename_delimiters_are_data(self):
+        self.check_disposition(
+            ["filename%3D%22abc%3B%20filename%3Dtool.exe%22%20",
+             "filename%3D%22notes.txt%22%3B%20filename*%3DUTF-8%27%27tool.exe%20"],
+            ["filename%3D%22abc%3B%20filename%3Dtool.exe%20%3Bnotes.txt%22",
+             "filename%3D%22abc%3B+filename%3Dtool.exe+%3Bnotes.txt%22",
+             "filename%3D%22abc%5C%22tool.exe%3Bnotes.txt%22",
+             "filename%3D%22tool.exe%3Bnotes.txt%22",
+             'filename="abc; filename=tool.exe ;notes.txt"',
+             "filename='abc; filename=tool.exe ;notes.txt'"])
+
+    def test_custom_host_url_regex_sees_original_quoted_delimiters(self):
+        url = "https://rclone.org/download?filename=%22tool.exe%3Bnotes.txt%22"
+        rows = self.replay([download(1, url)], HostUrlRegex=r"exe%3Bnotes\.txt")
+        self.assertEqual([r["AdsContent"]["HostUrl"] for r in rows], [url])
 
     def test_download_extension_must_precede_the_fragment(self):
         urls = [

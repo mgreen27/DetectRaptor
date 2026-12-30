@@ -22,9 +22,9 @@ parameters:
     default: C:\**
   - name: HostUrlRegex
     # Require an extension after the authority and before any literal # fragment.
-    # Quoted and unquoted filename parameters allow whitespace before
-    # the next semicolon. Encoded %23 remains part of the filename.
-    default: ^[^:/?#]+://[^/?#]+(?:[/?][^#]*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:/download)?/?(?:(?:["']|%22|%27)(?:[ \t+]|%20|%09)*)?(?:[?#&;]|%3B|[ \t\x00]*$)|(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B)(?:[ \t+]|%20|%09)*)?filename(?:=|%3D)(?:[^#;&%"']|%(?:[014-9a-f][0-9a-f]|2[013-689a-f]|3[0-9ac-f]))*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:[ \t+]|%20|%09)+(?:;|%3B))
+    # Quoted and unquoted filename and filename* parameters allow whitespace
+    # before the next semicolon. Encoded %23 remains part of the filename.
+    default: ^[^:/?#]+://[^/?#]+(?:[/?][^#]*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:/download)?/?(?:(?:["']|%22|%27)(?:[ \t+]|%20|%09)*)?(?:[?#&;]|%3B|[ \t\x00]*$)|(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B)(?:[ \t+]|%20|%09)*)?filename(?:\*|%2A)?(?:[ \t+]|%20|%09)*(?:=|%3D)(?:[^#;&%"]|%(?:[014-9a-f][0-9a-f]|2[013-9a-f]|3[0-9ac-f]))*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:[ \t+]|%20|%09)+(?:;|%3B))
     type: regex
   - name: IOCs
     type: csv
@@ -271,6 +271,18 @@ sources:
 
     query: |
       LET FirstPassRegex <= join(array=IOCs.DomainRegex, sep='|')
+      -- Hide delimiters inside quoted values only for the built-in filter.
+      -- An apostrophe opens a quote only at the start of an assigned value.
+      -- Keep the original URL for custom filters, hostname parsing and evidence.
+      LET DefaultFilter <= HostUrlRegex = '''^[^:/?#]+://[^/?#]+(?:[/?][^#]*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:/download)?/?(?:(?:["']|%22|%27)(?:[ \t+]|%20|%09)*)?(?:[?#&;]|%3B|[ \t\x00]*$)|(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B)(?:[ \t+]|%20|%09)*)?filename(?:\*|%2A)?(?:[ \t+]|%20|%09)*(?:=|%3D)(?:[^#;&%"]|%(?:[014-9a-f][0-9a-f]|2[013-9a-f]|3[0-9ac-f]))*\.(exe|dll|sys|drv|pif|com|scr|cpl|(?:zip|7z)(?:\.[0-9]{3})?|vhd|vhdx|iso|msi|msix|msixbundle|jar|hta|bat|cmd|vb|vbs|vbe|js|jse|ws|wsf|wsc|wsh|ps1|ps1xml|scf|lnk|reg|doc|docx|xls|xlsx|xlsb|ppt|pptx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)(?:[ \t+]|%20|%09)+(?:;|%3B))'''
+      LET MaskDelimiters(Value) = regex_replace(source=Value,
+          re='''(?i)[;&?]|%3B''', replace='_')
+      LET DownloadText(Value) = if(condition=DefaultFilter AND Value =~ '''\?''',
+          then=regex_replace(source=Value,
+              re='''(?i)(?:=|%3D)(?:[ \t+]|%20|%09)*(?:(?:"|%22)(?:(?:\\|%5C)(?:"|%22)|[^#])*?(?:"|%22)|(?:'|%27)(?:(?:\\|%5C)(?:'|%27)|[^#])*?(?:'|%27))''',
+              replace_lambda='x=>MaskDelimiters(Value=x)'),
+          else=Value)
+
       -- A literal percent sign in a filename can prevent URL parsing. Only
       -- parse the authority for hostname matching. Keep the full URL as evidence.
       LET Authority(Value) = regex_replace(source=Value,
@@ -296,7 +308,7 @@ sources:
             AdsContentRegex='HostUrl|ReferrerUrl',
             AdsNameGlob='Zone.Identifier')
         WHERE AdsContent.HostUrl
-          AND AdsContent.HostUrl =~ HostUrlRegex
+          AND DownloadText(Value=AdsContent.HostUrl) =~ HostUrlRegex
           AND (AdsContent.UrlDomain =~ FirstPassRegex
             OR AdsContent.ReferrerDomain =~ FirstPassRegex)
 

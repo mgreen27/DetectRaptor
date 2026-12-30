@@ -22,8 +22,8 @@ parameters:
     default: C:\**
   - name: HostUrlRegex
     # Require an extension after the authority and before any literal # fragment.
-    # Quoted and unquoted filename parameters allow whitespace before
-    # the next semicolon. Encoded %23 remains part of the filename.
+    # Quoted and unquoted filename and filename* parameters allow whitespace
+    # before the next semicolon. Encoded %23 remains part of the filename.
     default: %host_url_regex%
     type: regex
   - name: IOCs
@@ -37,6 +37,18 @@ sources:
 
     query: |
       LET FirstPassRegex <= join(array=IOCs.DomainRegex, sep='|')
+      -- Hide delimiters inside quoted values only for the built-in filter.
+      -- An apostrophe opens a quote only at the start of an assigned value.
+      -- Keep the original URL for custom filters, hostname parsing and evidence.
+      LET DefaultFilter <= HostUrlRegex = '''%host_url_regex%'''
+      LET MaskDelimiters(Value) = regex_replace(source=Value,
+          re='''(?i)[;&?]|%3B''', replace='_')
+      LET DownloadText(Value) = if(condition=DefaultFilter AND Value =~ '''\?''',
+          then=regex_replace(source=Value,
+              re='''%quoted_assignment%''',
+              replace_lambda='x=>MaskDelimiters(Value=x)'),
+          else=Value)
+
       -- A literal percent sign in a filename can prevent URL parsing. Only
       -- parse the authority for hostname matching. Keep the full URL as evidence.
       LET Authority(Value) = regex_replace(source=Value,
@@ -62,7 +74,7 @@ sources:
             AdsContentRegex='HostUrl|ReferrerUrl',
             AdsNameGlob='Zone.Identifier')
         WHERE AdsContent.HostUrl
-          AND AdsContent.HostUrl =~ HostUrlRegex
+          AND DownloadText(Value=AdsContent.HostUrl) =~ HostUrlRegex
           AND (AdsContent.UrlDomain =~ FirstPassRegex
             OR AdsContent.ReferrerDomain =~ FirstPassRegex)
 
