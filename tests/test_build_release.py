@@ -17,6 +17,7 @@ from native_vql import BINARY, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_release as release
+import bootloaders
 from artifact_catalog import read_catalog
 from starthunts import render
 
@@ -117,6 +118,48 @@ class ReleaseTests(unittest.TestCase):
                 run.return_value.stdout = "\n".join(map(json.dumps, result))
                 with self.subTest(result=result), self.assertRaises(ValueError):
                     release.validate_archive(self.archive, self.pack(), "unused", self.importer)
+
+    def test_rejects_consistent_but_depleted_bootloader_pairs_before_archive_replacement(self):
+        # Generate real, matching CSV and YAML files. Schema, syntax and drift
+        # validation alone all accept both damaged pairs.
+        feed = release.FEEDS["bootloaders"]
+        for folder in ("csv", "templates"):
+            (self.root / folder).mkdir()
+        template = "templates/Bootloaders.template"
+        shutil.copyfile(ROOT / template, self.root / template)
+        with self.catalog.open("a") as stream:
+            stream.write("Bootloaders.yaml,DetectRaptor.Windows.Detection.Bootloaders,standard\n")
+
+        def generate(ids):
+            samples = [dict(Filename="", MachineType="AMD64", SHA256=f"{i:064x}",
+                            Authentihash={"SHA256": f"{i + 1000:064x}"}) for i in ids]
+            with patch.object(bootloaders, "download_feed") as get:
+                get.return_value.json.return_value = [
+                    dict(Id="fixture", Category="Revoked", CVE=["fixture"], KnownVulnerableSamples=samples)]
+                bootloaders.main(self.root)
+
+        generate([i % 517 for i in range(520)])
+        release.feed_health.update(self.root, "bootloaders", feed, None, "healthy", {})
+        command = ["build_release", "--require-clean", "--output", str(self.archive),
+                   "--exchange-importer", str(self.importer), "--velociraptor", "unused"]
+        with patch.object(sys, "argv", command), patch.object(release, "ROOT", self.root), \
+                patch.object(release, "git", side_effect=lambda op, *args: b"" if op == "status" else b"a" * 40), \
+                patch.object(release.validate_weekly_yara, "validate"), \
+                patch.object(release.subprocess, "check_output", return_value=b"version: test\ncommit: local"), \
+                patch.object(release, "validate_archive"):
+            release.main()
+            previous = self.archive.read_bytes()
+            for ids in ([1], [1] * 520):
+                generate(ids)
+                with self.subTest(rows=len(ids)), self.assertRaisesRegex(ValueError, "bootloaders"):
+                    release.main()
+                self.assertEqual(self.archive.read_bytes(), previous)
+            # A legitimate replacement at the 25% boundary is still releasable.
+            generate(range(390))
+            release.main()
+            with zipfile.ZipFile(self.archive) as package:
+                row = json.loads(package.read("manifest.json"))["feed_health"]["bootloaders"]
+                self.assertEqual((row["status"], row["current"], row["last_success_at"]), ("changed", 390, None))
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native release replay")
     def test_unrelated_invalid_artifact_blocks_replacement_of_verified_zip(self):

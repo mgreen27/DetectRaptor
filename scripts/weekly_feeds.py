@@ -26,6 +26,24 @@ class Feed:
     inputs: tuple[str, ...] = ()
     csv_keys: tuple[tuple[str, ...], ...] = ()
 
+    def coverage(self, root, *, allow_missing=False):
+        """Use the same units for live comparisons and saved recovery baselines."""
+        counts = {}
+        for relative in self.outputs:
+            path = root / relative
+            if allow_missing and not path.is_file():
+                continue
+            if relative.startswith("csv/") and not relative.startswith("csv/MFT"):
+                counts[relative] = csv_counts(path, self.csv_keys)
+            elif relative.startswith("yara/") and relative != "yara/yara-rules-full.yar":
+                from validate_weekly_yara import public_count
+                counts[relative] = {"public rules": public_count(path)}
+            elif self == DRIVER_YARA:
+                from loldrivers_yara import associations
+                for category, entries in associations(path.read_text(encoding="utf-8")).items():
+                    counts[category] = {"distinct digests": len(entries)}
+        return counts
+
 
 # Each producer owns its derived files. Never publish a new CSV with an old query.
 PROJECTS = {
@@ -148,20 +166,7 @@ def check_counts(root, stage, feed):
                        (stage / name).read_text(encoding="utf-8"))
         return
 
-    for name in feed.outputs:
-        if name.startswith("csv/") and not name.startswith("csv/MFT"):
-            previous = csv_counts(root / name, feed.csv_keys) if (root / name).is_file() else {}
-            current = csv_counts(stage / name, feed.csv_keys)
-        elif name.startswith("yara/") and name != "yara/yara-rules-full.yar":
-            from validate_weekly_yara import public_count
-            previous = {"public rules": public_count(root / name)} if (root / name).is_file() else {}
-            current = {"public rules": public_count(stage / name)}
-        else:
-            continue
-        for unit, count in current.items():
-            before = previous.get(unit, 0)
-            if count < before * 0.75 or (not count and unit in ("rows", "public rules")):
-                raise ValueError(f"{name} fell from {before} to {count} {unit}")
+    feed_health.check_fields(feed.coverage(root, allow_missing=True), feed.coverage(stage))
 
 
 def verify_yaml(root, outputs, binary):

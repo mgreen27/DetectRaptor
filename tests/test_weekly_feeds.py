@@ -269,12 +269,14 @@ class WeeklyFeedTests(unittest.TestCase):
     def test_blocked_or_removed_webshell_update_retains_pair_and_skips_release(self):
         feed = weekly.FORGE["webshell"]
         rules, artifact = feed.outputs
+        original = {rules: b"rule Old { condition: false }\n", artifact: OLD}
+        (self.root / rules).write_bytes(original[rules])
         replace = Path.replace
 
         def build(root, stage, group):
             for name in group.outputs:
                 (stage / name).parent.mkdir()
-                (stage / name).write_bytes(NEW)
+                (stage / name).write_bytes(b"rule New { condition: false }\n" if name == rules else NEW)
 
         def intercept(source, target):
             if source.parent.parent.name != "previous" and target == self.root / artifact:
@@ -285,7 +287,7 @@ class WeeklyFeedTests(unittest.TestCase):
 
         for mode in ("denied", "removed"):
             with self.subTest(mode=mode), patch.object(weekly, "build", build), \
-                    patch.object(weekly, "check_counts"), patch.object(weekly, "validate") as validate, \
+                    patch.object(weekly, "validate") as validate, \
                     patch.object(Path, "replace", intercept):
                 self.output.write_text("")
                 self.assertIn("::warning::Weekly webshell", self.run_group("webshell"))
@@ -293,7 +295,7 @@ class WeeklyFeedTests(unittest.TestCase):
                                  "health_only=catalog/feed-health/webshell.json\nrefreshed=false\n")
                 self.assertEqual(validate.call_args.args[0], self.root)
                 for name in feed.outputs:
-                    self.assertEqual((self.root / name).read_bytes(), OLD)
+                    self.assertEqual((self.root / name).read_bytes(), original[name])
 
     def test_unchanged_output_does_not_create_a_second_backup_copy(self):
         stage = self.root / "stage"

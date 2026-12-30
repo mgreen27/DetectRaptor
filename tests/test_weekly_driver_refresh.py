@@ -189,6 +189,9 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
             (stage / feed.outputs[0]).write_bytes(self.new)
 
         def intercept(source, target):
+            # Only corrupt the driver. The health record has its own atomic rename.
+            if target != self.artifact:
+                return replace(source, target)
             if source.parent.parent.name == "previous":
                 if mode == "rollback denied":
                     raise PermissionError("rollback denied")

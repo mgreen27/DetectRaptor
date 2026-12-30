@@ -136,6 +136,39 @@ class HealthTests(unittest.TestCase):
             self.assertEqual(self.csv.read_bytes(), original)
             self.assertEqual(self.report()["status"], "healthy")
 
+    def test_equal_row_count_collapse_cannot_replace_drifted_install_even_after_failed_retry(self):
+        header = "SHA256,AuthentiSHA256\n"
+        original = header + "".join(f"{n % 517:064x},{1000 + n % 517:064x}\n" for n in range(520))
+        repeated = header + f"{1:064x},{1001:064x}\n" * 520
+        self.csv.write_text(original)
+        health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+
+        def build(root, stage, feed):
+            (stage / "csv").mkdir()
+            (stage / "vql").mkdir()
+            (stage / feed.outputs[0]).write_text(candidate)
+            (stage / feed.outputs[1]).write_text("updated")
+
+        with patch.object(weekly, "validate"), patch.object(weekly, "build", build):
+            candidate = repeated
+            self.assertFalse(self.refresh())
+            self.assertEqual(self.csv.read_text(), original)
+            self.csv.write_text(repeated)
+            with patch.object(weekly, "build", side_effect=OSError("offline")), \
+                    self.assertRaisesRegex(ValueError, "last validated"):
+                self.refresh()
+            with self.assertRaisesRegex(ValueError, "last validated"):
+                self.refresh()
+            state = health.read_state(self.root, "bootloaders")
+            self.assertEqual((state["status"], state["consecutive_failures"]), ("failed", 3))
+            self.assertEqual(state["last_validated"]["coverage"][self.feed.outputs[0]],
+                             {"rows": 520, "distinct SHA256": 517, "distinct AuthentiSHA256": 517})
+            self.assertEqual((self.root / self.feed.outputs[1]).read_text(), "original")
+            candidate = original.replace(f"{1:064x},", f"{800:064x},")
+            self.assertTrue(self.refresh())
+            self.assertEqual(self.csv.read_text(), candidate)
+            self.assertEqual(self.report()["status"], "healthy")
+
     def test_first_validated_retention_pins_both_members_without_claiming_freshness(self):
         with patch.object(weekly, "build", side_effect=OSError("offline")), patch.object(weekly, "validate"):
             self.assertFalse(self.refresh())
@@ -144,6 +177,62 @@ class HealthTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "last validated"):
                 self.refresh()
             self.assertEqual(self.report()["status"], "changed")
+
+    def test_legacy_report_allows_exact_restoration_but_cannot_validate_drift(self):
+        report = self.root / health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+        legacy = json.loads(report.read_text())
+        del legacy["coverage"]
+        report.write_text(json.dumps(legacy))
+        health.manifest(self.root, self.feeds, require_coverage=True)
+        stage = self.root / "stage"
+        for path in self.feed.outputs:
+            (stage / path).parent.mkdir(parents=True)
+            shutil.copyfile(self.root / path, stage / path)
+        self.csv.write_text("SHA256,AuthentiSHA256\nA,X\nA,X\n")
+        with self.assertRaisesRegex(ValueError, "missing coverage"):
+            health.manifest(self.root, self.feeds, require_coverage=True)
+        weekly.check_counts(self.root, stage, self.feed)
+        (stage / self.feed.outputs[0]).write_bytes(self.csv.read_bytes())
+        with self.assertRaisesRegex(ValueError, "missing coverage"):
+            weekly.check_counts(self.root, stage, self.feed)
+
+    def test_corrupt_or_incomplete_coverage_cannot_be_used_for_release_or_fallback(self):
+        report = self.root / health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+        valid = json.loads(report.read_text())
+        damaged = dict(valid["output_sha256"], **{self.feed.outputs[0]: "invalid"})
+        for bad in ("{", json.dumps(dict(valid, output_sha256=damaged)),
+                    json.dumps(dict(valid, coverage={self.feed.outputs[0]: {"rows": 2}})),
+                    json.dumps(dict(valid, coverage={self.feed.outputs[0]: {"rows": True}}))):
+            with self.subTest(report=bad):
+                report.write_text(bad)
+                with self.assertRaisesRegex(ValueError, "last validated"):
+                    health.manifest(self.root, self.feeds, require_coverage=True)
+                with self.assertRaisesRegex(ValueError, "last validated"):
+                    health.check_fallback(self.root, "bootloaders", self.feed)
+                with self.assertRaisesRegex(ValueError, "last validated"):
+                    weekly.check_counts(self.root, self.root, self.feed)
+        report.write_text(json.dumps(valid))
+        self.csv.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing bootloaders"):
+            health.manifest(self.root, self.feeds, require_coverage=True)
+
+    def test_drifted_forge_platform_cannot_borrow_coverage_from_another_platform(self):
+        feed = weekly.FORGE["process"]
+
+        def install(counts):
+            for relative, size in zip(feed.outputs, counts):
+                (self.root / relative).write_text(
+                    "".join(f"rule Fixture{i} {{ condition: false }}\n" for i in range(size)))
+            for relative in feed.outputs[3:]:
+                (self.root / relative).write_text("fixture")
+
+        install([4, 4, 4])
+        health.update(self.root, "process", feed, None, "healthy", {})
+        install([6, 2, 4])
+        with self.assertRaisesRegex(ValueError, "linux.*4 to 2 public rules"):
+            health.manifest(self.root, {"process": feed}, require_coverage=True)
+        with self.assertRaisesRegex(ValueError, "linux.*4 to 2 public rules"):
+            weekly.check_counts(self.root, self.root, feed)
 
     def test_corrupt_history_or_inconsistent_counts_do_not_reset_trust(self):
         path = self.root / health.HEALTH / "bootloaders.json"
@@ -176,6 +265,21 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(row["associations"], {"previous": 16, "current": 8, "added": 0, "removed": 8})
         self.assertIn("Associations 16 → 8 (+0 / −8)", self.summary.read_text())
         self.assertNotIn("LOLDrivers_", json.dumps(row))
+
+    def test_driver_category_and_attribution_guards_survive_drift(self):
+        from test_loldrivers_yara import drivers, coverage_feed
+        feed = weekly.DRIVER_YARA
+        path = self.root / feed.outputs[0]
+        path.write_text(drivers.render(coverage_feed(4, 4, copies=2)))
+        health.update(self.root, "driver", feed, None, "healthy", {})
+        for candidate, reason in ((coverage_feed(6, 2, copies=2), "4 to 2 distinct digests"),
+                                  (coverage_feed(4, 4), "rule/source coverage")):
+            path.write_text(drivers.render(candidate))
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(ValueError, reason):
+                    health.manifest(self.root, {"driver": feed}, require_coverage=True)
+                with self.assertRaisesRegex(ValueError, reason):
+                    weekly.check_counts(self.root, self.root, feed)
 
     def test_invalid_fallback_fails_job_and_only_names_its_health_record(self):
         with patch.object(weekly, "build", side_effect=OSError("blocked")), \

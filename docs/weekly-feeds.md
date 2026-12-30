@@ -23,9 +23,10 @@ refreshes and checks the combined result before committing the outputs.
 | 15:00 | [Driver YARA](loldrivers-yara.md) | LolDriversYara YAML with both digest lists |
 
 The [weekly runner](../scripts/weekly_feeds.py) rejects incomplete downloads,
-empty outputs and failed native checks. It compares the candidate with the
-installed files before replacing any member of a group. A drop of **more
-than 25%** in any one count triggers fallback. Exactly 25% is allowed.
+empty outputs and failed native checks. It compares each candidate with the
+installed files when their hashes still match the validated set. If the files
+have changed, the recorded counts supply the baseline. A drop of **more than
+25%** in any one count triggers fallback. Exactly 25% is allowed.
 
 Every primary CSV keeps its row-count check. The runner also counts distinct
 nonempty values after trimming whitespace and ignoring case.
@@ -82,6 +83,9 @@ includes all eight reports in `manifest.json` under `feed_health`.
 
 Health reports count primary CSV records including repeats, distinct Driver YARA
 digests per category and public Forge rule names per deployed bundle.
+The `coverage` map records the individual counts in the table above by file or
+driver category. It stores counts only. A failed attempt preserves these
+under `last_validated` along with the verified output hashes.
 For Driver YARA, the separate `associations` field tracks counts, additions
 and removals by category, digest, source and rule. An existing digest may
 gain records, but dropping or changing a source and rule pair on a retained
@@ -91,11 +95,12 @@ another shows one addition and one removal. A change inside a rule with the
 same name changes the file hash without changing those counts.
 
 With no prior report, the first fully validated set starts the history.
-A corrupt report cannot establish a trusted fallback. Restore the verified
-files and report together, or run a successful refresh to repair the history.
-If installed files differ from the recorded hashes, the runner also checks
-candidate totals against the recorded counts. An exact restoration can
-recover a missing or inflated local set and still has to pass validation.
+Older reports without field counts remain usable when their hashes match.
+The next validated refresh or retention adds the counts. If the files have
+drifted and the older report contains only totals, restore the exact verified
+files before applying a different update. An exact restoration still has
+to pass validation. For corrupt history, restore the verified files and
+report together. Do not delete a report to reset a failed comparison.
 If a report cannot be written, the other project refreshes still run and CI
 blocks publication of stale history.
 
@@ -140,10 +145,16 @@ All jobs keep their existing schedules. Pull requests run validation only.
 2. Run the detection suite, manual MFT replay, golden YARA checks and native
    controls for every file, process and webshell bundle.
 3. The [builder](../scripts/build_release.py) checks the [catalog](../catalog/artifacts.csv)
-   against the VQL directory and writes `manifest.json` into the ZIP. It pins the
-   LolRMM CSV and three file YARA downloads to that revision, adds their SHA-256
-   values and versions, and leaves third-party tools unchanged. The packaged
-   tool URLs require the revision to be available at the selected repository.
+   against the VQL directory. Direct builds also check recorded coverage before
+   creating a ZIP. An unchanged feed must match its recorded counts. A changed
+   feed must pass the same per-field thresholds, including when the CSV and
+   YAML agree with each other. An unreadable report or a report missing the
+   counts needed to assess drift blocks release. A passing manual change remains
+   `changed` and carries no previous freshness claim. The builder writes
+   `manifest.json` into the ZIP. It pins the LolRMM CSV and three file YARA
+   downloads to that revision, adds their SHA-256 values and versions, and
+   leaves third-party tools unchanged. The packaged tool URLs require the
+   revision to be available at the selected repository.
 4. Read the archive back, check membership, digests and hunt targets, and verify
    every complete definition with Velociraptor. A checksum-pinned Exchange
    importer resolves the server reference. Verification does not launch hunts.

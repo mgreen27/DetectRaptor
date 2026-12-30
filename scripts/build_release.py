@@ -170,6 +170,7 @@ def main():
         parser.error("Commit generated outputs and all release inputs before publishing")
     binary = args.velociraptor.resolve()
     catalog = read_catalog(ROOT)
+    health = feed_health.manifest(ROOT, FEEDS, require_coverage=True)
     for feed in ("process", "file", "webshell"):
         validate_weekly_yara.validate(ROOT, feed, binary)
         print(f"Verified {feed} YARA")
@@ -177,7 +178,7 @@ def main():
     verifier = {"velociraptor_version": engine["version"], "commit": engine["commit"],
                 "exchange_importer_sha256": IMPORTER_SHA256}
     manifest = {"schema_version": 1, "repository": args.repository, "verifier": verifier,
-                "feed_health": feed_health.manifest(ROOT, FEEDS),
+                "feed_health": health,
                 "revision": revision, "dirty_worktree": dirty, "artifacts": []}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as staging:

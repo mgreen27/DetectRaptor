@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import zlib
@@ -62,9 +63,18 @@ def _valid_snapshot(snapshot):
         count = data.get("current", -1) if isinstance(data, dict) else -1
         return count is None or (type(count) is int and count >= 0)
 
+    def valid_fields(coverage):
+        return (isinstance(coverage, dict)
+                and all(isinstance(fields, dict) and
+                        all(type(value) is int and value >= 0 for value in fields.values())
+                        for fields in coverage.values()))
+
     return (valid_count(snapshot)
             and isinstance(snapshot.get("output_sha256"), dict)
+            and all(isinstance(digest, str) and re.fullmatch("[0-9a-f]{64}", digest)
+                    for digest in snapshot["output_sha256"].values())
             and isinstance(snapshot.get("source_sha256"), dict)
+            and ("coverage" not in snapshot or valid_fields(snapshot["coverage"]))
             and ("associations" not in snapshot or valid_count(snapshot["associations"])))
 
 
@@ -117,39 +127,71 @@ def last_validated(root, name, state):
     """Keep the last validated fingerprint through failed attempts, including legacy reports."""
     if state.get("status") in ("healthy", "retained"):
         return {key: state[key] for key in ("output_sha256", "source_sha256", "last_success_at",
-                                            "current", "associations") if key in state}
+                                            "current", "associations", "coverage") if key in state}
     if state.get("last_validated"):
         return state["last_validated"]
     # A corrupt report or an older failed record that lost the last successful
-    # hashes is not a first run. A successful candidate must repair the history.
+    # hashes is not a first run. Restore its verified history before promotion.
     if state.get("last_success_at") or (not state and (root / HEALTH / f"{name}.json").exists()):
         return {"output_sha256": {}, "source_sha256": {}, "current": None}
     return {}
 
 
+def check_fields(previous, current):
+    """Permit at most a quarter loss in each field, including each platform."""
+    for path, fields in current.items():
+        for unit, count in fields.items():
+            before = previous.get(path, {}).get(unit, 0)
+            if count * 4 < before * 3 or (not count and unit in ("rows", "public rules", "distinct digests")):
+                raise ValueError(f"{path} fell from {before} to {count} {unit}")
+
+
+def _check_snapshot(root, name, feed, trusted, *, exact):
+    """Apply the same recorded baseline to a staged candidate and a direct release."""
+    if not trusted.get("current") or set(trusted["output_sha256"]) != set(feed.outputs):
+        raise ValueError(f"Cannot verify {name} against the last validated snapshot")
+    counts = metrics(name, None, snapshot(root, name, feed))
+    if not counts["current"]:
+        raise ValueError(f"Cannot measure {name} against the last validated snapshot")
+    previous = trusted.get("coverage")
+    fields = feed.coverage(root)
+    if exact:
+        # Intact legacy files can still establish the per-field baseline.
+        if (counts["current"] != trusted["current"]
+                or (previous is not None and previous != fields)
+                or ("associations" in trusted and counts.get("associations", {}).get("current")
+                    != trusted["associations"]["current"])):
+            raise ValueError(f"{name} coverage differs from the last validated snapshot")
+        return
+    if (not previous or previous.keys() != fields.keys()
+            or any(previous[path].keys() != values.keys() for path, values in fields.items())):
+        raise ValueError(f"Restore the last validated {name} files to recover missing coverage counts")
+    if counts["current"] * 4 < trusted["current"] * 3:
+        raise ValueError(f"{name} fell from {trusted['current']} last validated indicators "
+                         f"to {counts['current']}")
+    check_fields(previous, fields)
+    if (name == "driver" and trusted.get("associations", {}).get("current") is not None
+            and counts["current"] >= trusted["current"]
+            and counts["associations"]["current"] < trusted["associations"]["current"]):
+        raise ValueError("Driver rule/source coverage fell below the last validated snapshot")
+
+
 def check_recorded_coverage(root, stage, name, feed):
-    """Check a drifted baseline and return True only for an exact verified restoration."""
+    """Only an intact installation may supply the ordinary per-field baseline."""
     trusted = last_validated(root, name, read_state(root, name))
-    if trusted.get("current") is None:
+    if not trusted:
         return False
     try:
-        if output_hashes(root, feed) == trusted["output_sha256"]:
-            return False  # The normal, per-field coverage check has an intact baseline.
+        intact = output_hashes(root, feed) == trusted["output_sha256"]
     except OSError:
-        pass  # Missing installed files can still be restored.
-    if output_hashes(stage, feed) == trusted["output_sha256"]:
-        return True
-    candidate = metrics(name, None, snapshot(stage, name, feed))
-    if candidate["current"] is None:
-        raise ValueError(f"Cannot measure {name} candidate against the last validated snapshot")
-    if candidate["current"] * 4 < trusted["current"] * 3:
-        raise ValueError(f"{name} fell from {trusted['current']} last validated indicators "
-                         f"to {candidate['current']}")
-    if (name == "driver" and trusted.get("associations", {}).get("current") is not None
-            and candidate["current"] >= trusted["current"]
-            and candidate["associations"]["current"] < trusted["associations"]["current"]):
-        raise ValueError("Driver rule/source coverage fell below the last validated snapshot")
-    return False
+        intact = False
+    if intact:
+        _check_snapshot(root, name, feed, trusted, exact=True)
+        return False
+    exact = output_hashes(stage, feed) == trusted["output_sha256"]
+    _check_snapshot(stage, name, feed, trusted, exact=exact)
+    # Keep the stronger retained-digest association check for Driver YARA.
+    return exact or name != "driver"
 
 
 def check_fallback(root, name, feed):
@@ -159,11 +201,7 @@ def check_fallback(root, name, feed):
         return  # No previous verified files. Require normal full validation to bootstrap.
     if trusted["output_sha256"] != output_hashes(root, feed):
         raise ValueError(f"{name} outputs differ from the last validated snapshot")
-    counts = metrics(name, None, snapshot(root, name, feed))
-    if (counts["current"] != trusted["current"]
-            or ("associations" in trusted
-                and counts.get("associations", {}).get("current") != trusted["associations"]["current"])):
-        raise ValueError(f"{name} coverage differs from the last validated snapshot")
+    _check_snapshot(root, name, feed, trusted, exact=True)
 
 
 def update(root, name, feed, before, status, sources):
@@ -182,6 +220,8 @@ def update(root, name, feed, before, status, sources):
         "source_sha256": sources if ok else {},
         "output_sha256": output_hashes(root, feed) if valid else {},
     }
+    if after is not None:
+        row["coverage"] = feed.coverage(root)
     if status == "retained" and trusted:
         if row["output_sha256"] != trusted["output_sha256"]:
             raise ValueError(f"{name} changed after fallback validation")
@@ -219,16 +259,22 @@ def update(root, name, feed, before, status, sources):
     return path
 
 
-def manifest(root, feeds):
+def manifest(root, feeds, *, require_coverage=False):
     """Do not attach old freshness claims to manually replaced files."""
     report = {}
     for name, feed in feeds.items():
         saved = read_state(root, name)
+        trusted = last_validated(root, name, saved)
+        if require_coverage and saved and not trusted:
+            raise ValueError(f"No validated {name} snapshot for release")
         if not all((root / p).is_file() for p in feed.outputs):
+            if require_coverage and trusted:
+                raise ValueError(f"Missing {name} release files")
             report[name] = {"status": "unavailable"}
             continue
         outputs = output_hashes(root, feed)
-        trusted = last_validated(root, name, saved)
+        if require_coverage and trusted:
+            _check_snapshot(root, name, feed, trusted, exact=trusted["output_sha256"] == outputs)
         if saved and (not trusted or trusted["output_sha256"] == outputs):
             report[name] = saved
         else:
