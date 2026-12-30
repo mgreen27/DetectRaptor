@@ -29,13 +29,25 @@ jobs:
           pip install requests -q
 
     - name: Refresh projects independently and replay all detections
+      id: refresh
       run: bash scripts/test_detections.sh --refresh-weekly projects
+
+    - name: Record failed refresh without publishing detection files
+      if: "!cancelled() && steps.refresh.outputs.health_only != ''"
+      uses: stefanzweifel/git-auto-commit-action@v7.2.0
+      with:
+        commit_message: Record weekly feed failure
+        file_pattern: ${{ steps.refresh.outputs.health_only }}
+
+    - name: Block publication if feed history could not be saved
+      if: steps.refresh.outputs.health_error == 'true'
+      run: exit 1
 
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
-        file_pattern: vql/*.yaml csv/*.csv
+        file_pattern: vql/*.yaml csv/*.csv catalog/feed-health/bootloaders.json catalog/feed-health/hijacklibs.json catalog/feed-health/loldrivers.json catalog/feed-health/lolrmm.json catalog/feed-health/driver.json
 
     - id: revision
       run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

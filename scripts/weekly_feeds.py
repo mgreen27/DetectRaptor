@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 from base_functions import sha256sum
+import feed_health
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,6 +68,9 @@ FORGE = {
 }
 
 
+FEEDS = {**PROJECTS, "driver": DRIVER_YARA, **FORGE}
+
+
 def build(root, stage, feed):
     # Generators resolve paths relative to their script or working directory.
     # Never seed output-only files or previously downloaded Forge archives.
@@ -79,9 +83,14 @@ def build(root, stage, feed):
         shutil.copytree(root / "tests", stage / "tests", ignore=shutil.ignore_patterns("__pycache__"))
     for name in feed.inputs:
         shutil.copyfile(root / name, stage / name)
+    log = stage / "sources.jsonl"
     for generator in feed.generators:
         subprocess.run([sys.executable, generator + ".py"], cwd=stage / "scripts",
-                       check=True, timeout=900)
+                       check=True, timeout=900,
+                       env=dict(os.environ, DETECTRAPTOR_SOURCE_LOG=str(log)))
+    if log.is_file():
+        return dict(json.loads(line) for line in log.read_text(encoding="utf-8").splitlines())
+    return {}
 
 
 def check_counts(root, stage, feed):
@@ -195,11 +204,35 @@ def promote(root, stage, outputs):
 
 
 def refresh(root, name, feed, binary):
+    key = "driver" if feed == DRIVER_YARA else name
+    before = feed_health.snapshot(root, key, feed)
+    sources = {}
+    status = "failed"
+    try:
+        refreshed = _refresh(root, name, feed, binary, sources)
+        status = "healthy" if refreshed else "retained"
+        return refreshed
+    finally:
+        # Preserve the original failure if the runner cannot save a report.
+        try:
+            path = feed_health.update(root, key, feed, before, status, sources)
+            if status == "failed" or (status == "retained" and key in FORGE):
+                if output := os.getenv("GITHUB_OUTPUT"):
+                    with open(output, "a", encoding="utf-8") as stream:
+                        print(f"health_only={path}", file=stream)
+        except (OSError, ValueError) as error:
+            print(f"::warning::Could not record {key} health: {error}", file=sys.stderr)
+            if output := os.getenv("GITHUB_OUTPUT"):
+                with open(output, "a", encoding="utf-8") as stream:
+                    print("health_error=true", file=stream)
+
+
+def _refresh(root, name, feed, binary, sources):
     print(f"Refreshing {name}", flush=True)
     with tempfile.TemporaryDirectory(dir=root, prefix=".weekly-") as directory:
         stage = Path(directory)
         try:
-            build(root, stage, feed)
+            sources.update(build(root, stage, feed) or {})
             check_counts(root, stage, feed)
             validate(stage, name, feed, binary)
             promote(root, stage, feed.outputs)

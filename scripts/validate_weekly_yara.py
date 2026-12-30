@@ -29,9 +29,13 @@ def file_rules(path):
     return data
 
 
-def public_count(path):
+def public_rules(path):
     data = file_rules(path) if path.suffix == ".gz" else path.read_bytes()
-    return len(set(PUBLIC.findall(data)))
+    return set(PUBLIC.findall(data))
+
+
+def public_count(path):
+    return len(public_rules(path))
 
 
 def source_rules(path):

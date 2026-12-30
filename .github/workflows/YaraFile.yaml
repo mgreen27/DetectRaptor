@@ -35,12 +35,23 @@ jobs:
       id: refresh
       run: bash scripts/test_detections.sh --refresh-weekly file
 
+    - name: Record failed refresh without publishing detection files
+      if: "!cancelled() && steps.refresh.outputs.health_only != ''"
+      uses: stefanzweifel/git-auto-commit-action@v7.2.0
+      with:
+        commit_message: Record weekly feed failure
+        file_pattern: ${{ steps.refresh.outputs.health_only }}
+
+    - name: Block publication if feed history could not be saved
+      if: steps.refresh.outputs.health_error == 'true'
+      run: exit 1
+
     - name: Git Auto Commit
       if: steps.refresh.outputs.refreshed == 'true'
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
-        file_pattern: yara/full_windows_file.yar.gz yara/full_linux_file.yar.gz yara/full_macos_file.yar.gz yara/yara-rules-full.yar
+        file_pattern: yara/full_windows_file.yar.gz yara/full_linux_file.yar.gz yara/full_macos_file.yar.gz yara/yara-rules-full.yar catalog/feed-health/file.json
 
     - id: revision
       if: steps.refresh.outputs.refreshed == 'true'

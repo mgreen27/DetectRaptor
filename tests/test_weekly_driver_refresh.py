@@ -30,7 +30,7 @@ GENERATOR = """
 import os
 from pathlib import Path
 
-from driver_source import check_coverage
+from driver_source import check_coverage, digest_sets
 
 if __name__ == "__main__":
     root = Path(os.environ["FIXTURE"])
@@ -84,7 +84,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         for name in ("scripts", "tests", "templates", "vql"):
             (self.root / name).mkdir()
-        for name in (RUNNER, "scripts/weekly_feeds.py", "scripts/base_functions.py"):
+        for name in (RUNNER, "scripts/weekly_feeds.py", "scripts/base_functions.py", "scripts/feed_health.py"):
             shutil.copyfile(ROOT / name, self.root / name)
         shutil.copyfile(ROOT / "scripts/loldrivers_yara.py", self.root / "scripts/driver_source.py")
         self.verifier = self.root / "verifier"
@@ -104,6 +104,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
 
     def run_release(self, mode, *args):
         env = dict(os.environ, REFRESH=mode, GITHUB_STEP_SUMMARY=str(self.summary),
+                   GITHUB_OUTPUT=str(self.root / "output"),
                    VELOCIRAPTOR_BIN=str(self.verifier), FIXTURE=str(self.root),
                    PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
         result = subprocess.run(["bash", RUNNER, *args], cwd=self.root, env=env,
@@ -123,6 +124,13 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         commit = next(i for i, step in enumerate(weekly) if "git-auto-commit" in step.get("uses", ""))
         self.assertFalse(weekly[gate].get("continue-on-error"))
         self.assertLess(gate, commit)
+        self.assertEqual(weekly[gate]["id"], "refresh")
+        self.assertEqual(weekly[commit]["with"]["file_pattern"], "${{ steps.refresh.outputs.health_only }}")
+        self.assertEqual(weekly[commit+1]["if"], "steps.refresh.outputs.health_error == 'true'")
+        self.assertEqual(weekly[commit+1]["run"], "exit 1")
+        self.assertEqual(set(weekly[commit+2]["with"]["file_pattern"].split()),
+                         {"vql/*.yaml", "csv/*.csv", *("catalog/feed-health/" + name + ".json"
+                          for name in ("driver", "bootloaders", "loldrivers", "hijacklibs", "lolrmm"))})
         self.assertNotIn("python loldrivers.py", "\n".join(runs[:gate]))
         self.assertIn(f"bash {RUNNER}", [step.get("run") for step in steps("ZipVQL.yaml")])
 
@@ -184,7 +192,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
             self.artifact.write_bytes(self.old)
             with self.subTest(mode=mode), patch.object(weekly, "build", candidate), \
                     patch.object(Path, "replace", intercept), patch.object(weekly, "validate") as validate, \
-                    patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary)), \
+                    patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.summary), GITHUB_OUTPUT=""), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 if mode.startswith("rollback"):
                     with self.assertRaisesRegex(RuntimeError, "Stop publication"):

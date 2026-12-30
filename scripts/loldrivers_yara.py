@@ -14,6 +14,8 @@ import zlib
 import requests
 import yaml
 
+from base_functions import record_source
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "templates" / "YaraLolDrivers.template"
@@ -78,12 +80,12 @@ def render(feeds):
     return result
 
 
-def digest_counts(artifact):
-    """Count a shared digest once in each applicable category."""
+def digest_sets(artifact):
+    """Keep a shared digest once in each applicable category."""
     try:
         encoded, = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
         index = json.loads(gzip.decompress(base64.b64decode(encoded, validate=True)))
-        counts = dict.fromkeys(FEEDS, 0)
+        digests = {category: set() for category in FEEDS}
         for digest, entries in index.items():
             categories = set()
             for entry in entries:
@@ -94,12 +96,16 @@ def digest_counts(artifact):
             if not categories:
                 raise ValueError("Missing driver attribution")
             for category in categories:
-                counts[category] += 1
+                digests[category].add(digest)
     except (AttributeError, KeyError, TypeError, ValueError, EOFError, OSError, zlib.error) as error:
         raise ValueError("Invalid LOLDrivers digest index") from error
-    if not all(counts.values()):
+    if not all(digests.values()):
         raise ValueError("Missing LOLDrivers digest category")
-    return counts
+    return digests
+
+
+def digest_counts(artifact):
+    return {category: len(items) for category, items in digest_sets(artifact).items()}
 
 
 def check_coverage(previous, candidate):
@@ -129,6 +135,7 @@ def download_rules():
         blob_id = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
         if len(data) != entry["size"] or blob_id != entry["sha"]:
             raise ValueError(f"Download differs from the listed LOLDrivers blob for {filename}")
+        record_source(filename, data)
         feeds[category] = data.decode("utf-8")
         print(f"{filename}: {len(data)} bytes, blob {blob_id}")
     return feeds

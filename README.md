@@ -43,7 +43,7 @@ Current artifacts include:
 - DetectRaptor.Windows.Detection.ZoneIdentifier
 
 Server artifacts:
-- DetectRaptor.Server.StartHunts
+- [DetectRaptor.Server.StartHunts](docs/start-hunts.md) previews standard hunts by default. Choose `TargetCost=all` to include every client artifact.
 - DetectRaptor.Server.ManageContent
 
 Some contributing repositories:
@@ -58,7 +58,8 @@ Some contributing repositories:
 ## Detection data generation
 
 [Weekly feed updates](docs/weekly-feeds.md) lists which files update together,
-how to check stale indicators and when a failed refresh blocks publication.
+how to check [feed health](docs/weekly-feeds.md#feed-health) and when a failed refresh blocks publication.
+See [File YARA](docs/yara-file.md) for bundle reuse and path-dependent rules.
 The [release gate](docs/weekly-feeds.md#release-validation) verifies the
 catalog, all seven Forge bundles and the complete ZIP before publication.
 

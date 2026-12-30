@@ -130,6 +130,11 @@ class ReleaseTests(unittest.TestCase):
             release.main()
             self.assertEqual({call.args[1] for call in replay.call_args_list}, {"process", "file", "webshell"})
             previous = self.archive.read_bytes()
+            with zipfile.ZipFile(self.archive) as package:
+                health = json.loads(package.read("manifest.json"))["feed_health"]
+                self.assertEqual(set(health), {"bootloaders", "hijacklibs", "loldrivers", "lolrmm",
+                                                "driver", "file", "process", "webshell"})
+                self.assertTrue(all(record["status"] == "unavailable" for record in health.values()))
             replay.side_effect = ValueError("broken bundle")
             with self.assertRaisesRegex(ValueError, "broken bundle"):
                 release.main()

@@ -15,7 +15,9 @@ import zipfile
 import yaml
 
 from artifact_catalog import read_catalog
+import feed_health
 import validate_weekly_yara
+from weekly_feeds import FEEDS
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_TOOL = "https://github.com/mgreen27/DetectRaptor/raw/master/"
@@ -175,6 +177,7 @@ def main():
     verifier = {"velociraptor_version": engine["version"], "commit": engine["commit"],
                 "exchange_importer_sha256": IMPORTER_SHA256}
     manifest = {"schema_version": 1, "repository": args.repository, "verifier": verifier,
+                "feed_health": feed_health.manifest(ROOT, FEEDS),
                 "revision": revision, "dirty_worktree": dirty, "artifacts": []}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as staging:

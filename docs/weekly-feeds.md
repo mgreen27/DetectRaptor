@@ -35,10 +35,35 @@ their source files. The file job also checks the size limits in YaraFile.
 The projects job runs the full detection suite and MFT replay after refresh.
 Driver YARA has its own download integrity and replay checks.
 
+## Feed health
+
+Each weekly attempt records the time in UTC, validation result, last observed
+success, consecutive failures, measured changes and SHA-256 hashes in
+`catalog/feed-health/<feed>.json`. The job summary shows the result. The ZIP
+includes all eight reports in `manifest.json` under `feed_health`.
+
+- `healthy` means the candidate passed, including a successful refresh with
+  identical files. It resets the failure counter.
+- `retained` means the refresh failed and the previous files passed validation.
+  Source hashes carry over only when those files still match the prior report.
+- `failed` means the updater could not establish a valid installed set. The
+  affected job fails. Only its failure record can be committed.
+- `unknown` means no usable history was recorded. `changed` means installed
+  files differ from the record. Neither state claims a last successful refresh.
+
+Counts use the matching fields in each primary CSV, distinct Driver YARA
+digests per category and public Forge rule names per deployed bundle.
+The same rule on two platforms counts twice. Replacing one identity with
+another shows one addition and one removal. A change inside a rule with the
+same name changes the file hash without changing those counts.
+
+The first observed attempt starts the history. If a report cannot be written,
+the other project refreshes still run and CI blocks publication of stale history.
+
 ## When a refresh fails
 
 - Check the first error above the warning. A valid fallback lets the other
-  projects update. A Forge fallback skips that job's commit and any release.
+  projects update. A Forge fallback commits only its health record and skips release.
 - If a replacement fails or its contents change during installation, the
   weekly runner rolls back that group and validates the previous files.
   Missing or invalid fallback files, rollback failures and failed final checks

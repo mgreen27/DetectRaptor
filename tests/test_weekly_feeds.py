@@ -176,7 +176,8 @@ class WeeklyFeedTests(unittest.TestCase):
                     patch.object(Path, "replace", intercept):
                 self.output.write_text("")
                 self.assertIn("::warning::Weekly webshell", self.run_group("webshell"))
-                self.assertEqual(self.output.read_text(), "refreshed=false\n")
+                self.assertEqual(self.output.read_text(),
+                                 "health_only=catalog/feed-health/webshell.json\nrefreshed=false\n")
                 self.assertEqual(validate.call_args.args[0], self.root)
                 for name in feed.outputs:
                     self.assertEqual((self.root / name).read_bytes(), OLD)
@@ -200,21 +201,26 @@ class WeeklyFeedTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     weekly.verify_yaml(self.root, (name,), "unused")
 
-    def test_forge_fallback_skips_commit_zip_and_release(self):
+    def test_forge_fallback_commits_only_health_and_skips_zip_and_release(self):
         for name, workflow in (("file", "YaraFile"), ("process", "YaraProcess"), ("webshell", "Webshell")):
             with self.subTest(group=name), patch.object(weekly, "build",
                     side_effect=subprocess.TimeoutExpired("generator", 1)), patch.object(weekly, "validate"):
                 self.output.write_text("")
                 self.assertIn("::warning", self.run_group(name))
-                self.assertEqual(self.output.read_text(), "refreshed=false\n")
+                health = f"catalog/feed-health/{name}.json"
+                self.assertEqual(self.output.read_text(), f"health_only={health}\nrefreshed=false\n")
                 path = ROOT / ".github/workflows" / (workflow + ".yaml")
                 steps = yaml.safe_load(path.read_text())["jobs"]["build"]["steps"]
                 gate = next(i for i, step in enumerate(steps) if step.get("id") == "refresh")
                 self.assertEqual(steps[gate]["run"], "bash scripts/test_detections.sh --refresh-weekly " + name)
                 self.assertFalse(steps[gate].get("continue-on-error"))
-                self.assertEqual(set(steps[gate+1]["with"]["file_pattern"].split()),
-                                 set(weekly.FORGE[name].outputs))
-                for step in steps[gate+1:]:
+                self.assertEqual(steps[gate+1]["if"], "!cancelled() && steps.refresh.outputs.health_only != ''")
+                self.assertEqual(steps[gate+1]["with"]["file_pattern"], "${{ steps.refresh.outputs.health_only }}")
+                self.assertEqual(steps[gate+2]["if"], "steps.refresh.outputs.health_error == 'true'")
+                self.assertEqual(steps[gate+2]["run"], "exit 1")
+                self.assertEqual(set(steps[gate+3]["with"]["file_pattern"].split()),
+                                 {*weekly.FORGE[name].outputs, health})
+                for step in steps[gate+3:]:
                     self.assertEqual(step["if"], "steps.refresh.outputs.refreshed == 'true'")
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native verification")
