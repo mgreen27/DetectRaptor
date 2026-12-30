@@ -189,6 +189,31 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_recovery_argument_quotes_and_script_blocks(self):
+        # Raw command lines and the escaped quotes in formatted 4688 data.
+        cases = []
+        for command, expected in (
+            ("vssadmin delete shadows /all", RECOVERY),
+            ("vssadmin.exe resize shadowstorage /for=C:", RECOVERY),
+            ("bcdedit /set {default} recoveryenabled no", RECOVERY),
+            ("bcdedit.exe /set {current} bootstatuspolicy IgnoreAllFailures", RECOVERY),
+            ("vssadmin list shadows", None),
+            ("vssadmin delete shadowsuffix", None),
+            ("vssadmin resize other", None),
+            ("bcdedit /enum", None),
+            ("bcdedit /set {default} recoveryenabled yes", None),
+            ("bcdedit /set {current} bootstatuspolicy DisplayAllFailures", None),
+            ("otherbcdedit /set {default} recoveryenabled no", None),
+        ):
+            exe, *args = command.split()
+            quoted = " ".join([exe, *(f'"{arg}"' for arg in args)])
+            for text in (quoted, "{" + command + "}"):
+                self.assertEqual(bool(re.search(self.rules[RECOVERY]["rule"], text, re.I)),
+                                 bool(expected), text)
+                cases.append(("security", 4688, text, expected))
+        self.assert_evtx_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_grouped_commands_keep_argument_checks(self):
         # An opening parenthesis can immediately precede the executable or cmdlet.
         cases = [
