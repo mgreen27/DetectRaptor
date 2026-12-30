@@ -198,15 +198,29 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_drive_argument_stops_at_the_next_statement(self):
+        cases = []
+        for path in (r"C:\Windows\Example.exe", r"C:\reports\notes\Example.exe"):
+            prefix = "Set-MpPreference -ExclusionProcess " + path
+            for switch in ("-DisableRealtimeMonitoring $true", r"-ExclusionPath C:\Example"):
+                for separator, expected in ((" ", DEFENDER), ("\t", DEFENDER),
+                                            ("\n ", None), ("\r\n ", None), ("\r ", None)):
+                    cases.append(("powershell", 4104, prefix + separator + switch, expected))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_defender_exclusion_requires_a_value(self):
         cases = []
         for command in ("Set-MpPreference -Force", "Add-MpPreference"):
             for arg in ("", " ", "  ", "\t", ":", ": ", ' ""', " ''", ' "  "', " $null",
-                        ' "\t"', " -Force", " -Confirm:$false", " # comment", " & other", " ; Write-Output test"):
+                        ' "\t"', " '\t'", " ' \t\t '", " ($null)", " -Force", " -Confirm:$false",
+                        " # comment", " & other", " ; Write-Output test"):
                 cases.append(("powershell", 4104, command + " -ExclusionPath" + arg, None))
             for arg in (r' C:\Example', r':"C:\Test Folder"', r" 'C:\Test Folder'",
                         r' \\server\share', " $Folder", r' $env:TEMP\Example', r' ${env:TEMP}\Example',
-                        r' .\Example', r' \temp\Example', r' $(Join-Path $HOME Example)'):
+                        r' .\Example', r' \temp\Example', r' \reports', r' \users', r' \notes', " ($Folder)",
+                        r' $(Join-Path $HOME Example)'):
                 cases.append(("powershell", 4104, command + " -ExclusionPath" + arg, DEFENDER))
         self.assert_evtx_matches(cases)
         self.assert_powershell_matches(cases)

@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `95a30978268dc41677db60711ad401c2615c0b9991872feaa8d42f4b53dd6ef0`
+- CSV SHA-256 `4fe3f992f79b1dffa0d451ebdb1bdaa4338158b1deaadeec64f7088a46f45fed`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -785,14 +785,14 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"Set-MpPreference\\?"|'Set-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\[^\s#;|&"']*))*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:(?:\$?true|1)|\((?:\s|\\[trn])*(?:\[bool\](?:\s|\\[trn])*)?(?:\$?true|1)(?:\s|\\[trn])*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"(?:Set|Add)-MpPreference\\?"|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\[^\s#;|&"']*))*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\\?"[ \t]*(?:[^\s"\\]|\\[^\s"tnr]|\\[tnr][^\s"\\])[^"\r\n]*"|'[ \t]*[^\s'][^'\r\n]*'|(?:\$(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\$(?:\{[\w:]+\}|\([^\s)][^)\r\n]*\))|[^\s;|&#"'){}$\\-]|\\(?:[^\s"';|&#tnru]|[tnru]\w+\\))[^\s;|&#"'){}]*))|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"Set-MpPreference\\?"|'Set-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\(?:\\(?:[^\s#;|&\\"']|\\\\)*|[^\s#;|&\\"'][^\s#;|&"']*)?))*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:(?:\$?true|1)|\((?:\s|\\[trn])*(?:\[bool\](?:\s|\\[trn])*)?(?:\$?true|1)(?:\s|\\[trn])*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t)*(?:\\?"(?:Set|Add)-MpPreference\\?"|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t)+(?:[^\s#;|&\\"']+|(?:-\w+:)?(?:\\?"[^"\r\n]*"|'[^'\r\n]*')|[a-z]:\\(?:\\(?:[^\s#;|&\\"']|\\\\)*|[^\s#;|&\\"'][^\s#;|&"']*)?))*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\((?:[ \t]|\\t)*)?(?:\\?"[ \t]*(?:[^\s"\\]|\\[^\s"tnr]|\\[tnr][^\s"\\])[^"\r\n]*"|'[ \t]*(?:[^\s'\\]|\\[^\s'tnr]|\\[tnr][^\s'\\])[^'\r\n]*'|(?:\$(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\$(?:\{[\w:]+\}|\([^\s)][^)\r\n]*\))|[^\s;|&#"'(){}$\\-]|\\(?:[^\s"';|&#tnru]|[tnr]\w|u[a-z_]))[^\s;|&#"'){}]*))|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
 A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Check the policy source and account before assigning intent.
 
 | Part of the expression | What it checks |
 | --- | --- |
-| Invocation | A bare cmdlet or a quoted cmdlet after the call operator. EVTX can serialize the ampersand as `\u0026`. Earlier arguments may contain quoted paths. |
+| Invocation | A bare cmdlet or a quoted cmdlet after the call operator. EVTX can serialize the ampersand as `\u0026`. Earlier arguments may contain quoted or unquoted drive paths. In EVTX, doubled backslashes in a path are distinct from a serialized line break between commands. |
 | Disable value | Only an affirmative literal qualifies. Inside parentheses, spaces, tabs and line breaks can surround the value and separate it from a boolean cast. Outside parentheses a new statement cannot supply the missing value. |
 | Path exclusion | A set or add operation must supply a value. A closing event field quote, an empty string or the next switch cannot supply the path. The match includes quoted paths with spaces. |
 | Variable name | The alternatives for lengths 1–3, 5 or more, and four-character names exclude the automatic null variable without a lookahead. A variable name alone cannot establish its runtime value. |
