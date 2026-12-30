@@ -34,7 +34,9 @@ For example, two existing Security rules overlap on event 4688.
 
 The [EVTX template](../templates/Evtx.template) runs three steps.
 
-1. **Group rows.** `Scans` groups the CSV by the exact `eventlog` string.
+1. **Select and group rows.** `Scans` applies `DetectionRegex` to the CSV
+   `id` column, then groups the remaining rows by the exact `eventlog` string.
+   With the default selection all 25 rules participate.
    Five Security rules share one call and 15 PowerShell rules share another.
    Five other globs each have a single rule. This gives seven calls for 25
    rules. Brace globs such as `{Powershell,Security,Sysmon}` stay intact.
@@ -47,8 +49,37 @@ The [EVTX template](../templates/Evtx.template) runs three steps.
    `UserData` and `Message` against each original row. Apply only that row's
    `ignore`. An event containing both example strings returns two rows for
    4688 and only the discovery row for 4648. Each result preserves the
-   original `Detection.ID`, `Name`, `EventId`, `Regex` and `Ignore`.
+   original `Detection.ID`, `Name`, `EventId`, `Regex` and `Ignore`, with
+   the matching text in `Detection.HitString`.
    Result order may change. Compare matches by identity and multiplicity.
+
+### Selecting EVTX rules
+
+Set `DetectionRegex` on the EVTX collection. Matching is case-insensitive by
+default and uses stable IDs. Display names and event contents do not affect
+selection. A valid expression matching no IDs makes no EvtxHunter calls.
+
+| DetectionRegex | Selected rules |
+| --- | --- |
+| Blank or `.*` | All rules |
+| `^win_exfiltration_programs$` | Only the exfiltration programs rule |
+| `^win_powershell_` | The 15 PowerShell-prefixed IDs |
+| `^win_(powershell_.*\|proxy_hunter)$` | Also include the multi-log proxy rule |
+
+### Reading HitString
+
+Each result shows the first complete match of its own rule, preserving case
+and any delimiters the expression consumes. The search uses EvtxHunter's
+formatted `EventData`, `UserData` and `Message` in that order. For example,
+an event 4688 containing `nltest RcLoNe rsync` produces a discovery hit
+with `nltest` and an exfiltration hit with `RcLoNe`. Repeated matches of the
+same rule do not create extra rows.
+
+The log-clear and Defender-disabled rules use `.` to accept any text.
+Their `HitString` is empty because the event ID provides the evidence.
+Exclusions still apply to the whole formatted event for each rule.
+
+### Editing EVTX rules
 
 To change a rule, edit its CSV row, keep its ID stable, then run the
 following from the repository root with a local Velociraptor binary.

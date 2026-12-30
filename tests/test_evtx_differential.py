@@ -1,6 +1,7 @@
 """Compare complete detection rows with the previous one-call-per-rule query."""
 
 import csv
+import re
 import unittest
 
 import yaml
@@ -37,7 +38,7 @@ def event(log, code, message=None, *, data=None, user=None):
 
 def hunter():
     # Inert strings only. Split hits across all three fields searched by EvtxHunter.
-    events = {
+    return event_source({
         "security-multiple": event("security", 4688, "nltest NMAP.EXE rclone ntdsutil"),
         "security-subset": event("security", 4648, "nltest rclone"),
         "recovery": event("security", 4688, data={"CommandLine": "vssadmin delete shadows"}),
@@ -60,7 +61,10 @@ def hunter():
         "proxy": event("sysmon", 1, "192.0.2.1:80:192.0.2.2"),
         "wrong-channel": event("security", 4104, "Invoke-WebRequest"),
         "wrong-id": event("powershell", 4103, "Invoke-WebRequest"),
-    }
+    })
+
+
+def event_source(events):
     source = stub("Windows.EventLogs.EvtxHunter",
                   ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
                    "DateAfter", "DateBefore", "VSSAnalysisAge"],
@@ -79,14 +83,15 @@ def hunter():
 
 @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
 class EvtxDifferentialTests(unittest.TestCase):
+    def setUp(self):
+        self.artifact = yaml.safe_load((ROOT / "vql/Evtx.yaml").read_text())
+        self.artifact["sources"][0].pop("precondition")
+        self.args = dict(DateAfter="2025-01-01", DateBefore="2025-01-02", VSSAnalysisAge="7")
+
     def test_all_shipped_rules_keep_hits_exclusions_and_metadata(self):
-        artifact = yaml.safe_load((ROOT / "vql/Evtx.yaml").read_text())
-        query = artifact["sources"][0]
-        query.pop("precondition")
-        args = dict(DateAfter="2025-01-01", DateBefore="2025-01-02", VSSAnalysisAge="7")
-        shipped = collect(artifact, hunter(), args=args)
-        query["query"] = REFERENCE
-        previous = collect(artifact, hunter(), args=args)
+        shipped = collect(self.artifact, hunter(), args=self.args)
+        self.artifact["sources"][0]["query"] = REFERENCE
+        previous = collect(self.artifact, hunter(), args=self.args)
 
         with (ROOT / "csv/Eventlogs.csv").open(newline="") as stream:
             ids = {row["id"] for row in csv.DictReader(stream)}
@@ -101,4 +106,46 @@ class EvtxDifferentialTests(unittest.TestCase):
         self.assertGreater(len(hits["ps-overlap"]), 1)
         self.assertTrue({"security-clear", "system-clear", "proxy", "web"} <= hits.keys())
         self.assertFalse({"bits-ignored", "wrong-channel", "wrong-id"} & hits.keys())
+        # Remove only the new field. Compare every old field and duplicate.
+        for row in shipped:
+            detection = row["Detection"]
+            text = detection.pop("HitString")
+            if detection["Regex"] == ".":
+                self.assertEqual(text, "")
+            else:
+                self.assertIsInstance(text, str)
+                self.assertTrue(text, detection["ID"])
         self.assertCountEqual(shipped, previous)
+
+    def test_first_hit_is_specific_to_the_rule_and_event(self):
+        source = event_source({
+            "multi": event("security", 4688, "audit line\nNMAP.EXE  RcLoNe rsync  nltest"),
+            "new-event": event("security", 4688, "megacmd", data={"CommandLine": "rsync"}),
+            "nested": event("bits", 59, "first.ZiP second.exe"),
+            "user": event("powershell", 4104, user={"Text": "Invoke-WebRequest"}),
+            "id-only": event("system.evtx", 104, "cleared"),
+        })
+        rows = collect(self.artifact, source, args=self.args)
+        self.assertCountEqual(
+            [(r["OSPath"], r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
+            [("multi", "win_enumeration_execution", "NMAP.EXE"),
+             ("multi", "win_exfiltration_programs", "RcLoNe"),
+             ("multi", "win_domain_trust_discovery_execution", "nltest"),
+             ("new-event", "win_exfiltration_programs", "rsync"),
+             ("nested", "win_sus_bitsjobs", ".ZiP"),
+             ("user", "win_powershell_web", "Invoke-WebRequest"),
+             ("id-only", "win_eventlog_clear", "")])
+
+    def test_filtered_hits_are_the_exact_subset_of_default_hits(self):
+        all_hits = collect(self.artifact, hunter(), args=self.args)
+        for pattern in ("^win_powershell_", "^win_exfiltration_programs$", "^win_proxy_hunter$"):
+            with self.subTest(pattern=pattern):
+                wanted = [row for row in all_hits if re.search(pattern, row["Detection"]["ID"])]
+                self.assertTrue(wanted)
+                rows = collect(self.artifact, hunter(), args=dict(self.args, DetectionRegex=pattern))
+                self.assertCountEqual(rows, wanted)
+
+    def test_invalid_selector_reports_a_native_regex_error(self):
+        # The CLI can return zero even when regex compilation fails.
+        with self.assertRaisesRegex(AssertionError, "error parsing regexp"):
+            collect(self.artifact, hunter(), args=dict(self.args, DetectionRegex="["))

@@ -211,6 +211,40 @@ class EventlogsDetectionTests(unittest.TestCase):
                     self.assertTrue(item["Channel"].endswith("*" + row["eventlog"] + "*"))
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_detection_regex_filters_edited_rule_ids_before_scanning(self):
+        artifact = self.shipped("Evtx")
+        table = next(p for p in artifact["parameters"] if p["name"] == "IOCs")
+        # The System rule's display name is a decoy for an ID-only selection.
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            "security,win_test,First,^42$,alpha,\n"
+            "security,win_test_two,Second,^(42|43)$,beta,\n"
+            "system,win_other,win_test,^42$,gamma,\n")
+        for pattern, allowed, ids in (
+            ("", "security|system", ["win_test", "win_test_two", "win_other"]),
+            ("^WIN_TEST$", "security", ["win_test"]),
+            ("^win_test", "security", ["win_test", "win_test_two"]),
+            ("^missing$", "^$", []),
+        ):
+            with self.subTest(pattern=pattern):
+                # Fail on a disallowed scan even if downstream filtering would
+                # discard every row. Echo both prefilters for inspection.
+                source = stub("Windows.EventLogs.EvtxHunter",
+                              ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
+                               "DateBefore", "DateAfter", "VSSAnalysisAge"], [])
+                source["sources"][0]["query"] = f"""
+                    SELECT EvtxGlob AS Channel, IdRegex AS Computer, IocRegex AS OSPath,
+                           1 AS EventTime, 42 AS EventID, 'test' AS UserSID, 'test' AS Username,
+                           Null AS EventData, Null AS UserData, 'alpha beta gamma' AS Message
+                    FROM scope()
+                    WHERE EvtxGlob =~ '{allowed}' OR log(level='ERROR', message='Unexpected EVTX scan')
+                """
+                rows = collect(artifact, source, args={"DetectionRegex": pattern})
+                self.assertCountEqual([row["Detection"]["ID"] for row in rows], ids)
+                if ids == ["win_test"]:
+                    self.assertEqual((rows[0]["Computer"], rows[0]["OSPath"]), ("^42$", "alpha"))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_powershell_history_and_autosave(self):
         lines = [(i, text, expected) for i, (log, _, text, expected) in enumerate(CASES)
                  if log == "powershell"]
