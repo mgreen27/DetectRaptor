@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `ea520fded4802a920aa03cf0c1a2be872432d32dc2bf9df73d457f89eef45f6d`
+- CSV SHA-256 `63ca32dfa7e4f098c2063071da42daab0dbd8f0fe62f9659a40b714bbb8d0def`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -785,10 +785,10 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-(?:^|[\s\\/"'=:;&|{]|\\[tnr])(?:Set-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\$?true|1|\((?:\[bool\])?(?:\$?true|1)\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:Set|Add)-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)[^\s;|&#])|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:Set-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)(?:\$?true|1|\((?:[ \t]|\\t)*(?:\[bool\](?:[ \t]|\\t)*)?(?:\$?true|1)(?:[ \t]|\\t)*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:Set|Add)-MpPreference(?:(?:[ \t]|\\t)+[^\s#;|&\\]+)*(?:[ \t]|\\t)+-ExclusionPath(?:(?:[ \t]|\\t)+|:(?:[ \t]|\\t)*)[^\s;|&#])|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
-A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Add and set operations on path exclusions remain visible for review. Check the policy source and account before assigning intent.
+A disable request requires an affirmative parameter value. Inside parentheses, spaces and tabs may surround the literal and separate it from a boolean cast. The rule accepts command text and explicit Set-MpPreference parameter bindings. Add and set operations on path exclusions remain visible for review. Check the policy source and account before assigning intent.
 
 ### 20. `win_proxy_hunter`
 

@@ -149,6 +149,21 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_evtx_matches(CASES)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_parenthesized_values_require_an_affirmative_literal(self):
+        cases = [
+            ("powershell", 4104, f"Set-MpPreference -DisableRealtimeMonitoring {value}", expected)
+            for value, expected in (
+                ("( $true )", DEFENDER), ("([bool] $true)", DEFENDER),
+                ("(\t[bool]\t1\t)", DEFENDER), ("( [bool] $True )", DEFENDER),
+                ("( $false )", None), ("([bool] $false)", None), ("(\t[bool]\t0\t)", None),
+                ("( 10 )", None), ("( $trueValue )", None), ("( $true -and $false )", None),
+                ("( $true", None), ("( $true )suffix", None),
+            )
+        ]
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_grouped_commands_keep_argument_checks(self):
         # An opening parenthesis can immediately precede the executable or cmdlet.
         cases = [
