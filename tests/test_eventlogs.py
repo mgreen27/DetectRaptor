@@ -302,6 +302,31 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assertIn(json.dumps(text)[1:-1], hit)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_version_after_input_and_output_format_options(self):
+        cases = []
+        options = ["IF", "OF"]
+        for name, minimum in (("InputFormat", 3), ("OutputFormat", 1)):
+            options.extend(name[:length] for length in range(minimum, len(name) + 1))
+        for option in options:
+            prefix = "powershell.exe -" + option
+            for arguments, expected in (
+                (" Text -Version 2", VERSION), (' "XML" -Ver 2.0', VERSION),
+                (" 'Text' -V 2", VERSION), (" Text -Version 5", None),
+                (" XML -Version 2.1", None), (" -Version 2", None),
+                (" Text -File app.ps1 -Version 2", None),
+                (" XML -Command 'other.exe -Version 2'", None),
+            ):
+                cases.append(("powershell", 4104, prefix + arguments, expected))
+        for invalid in ("In Text", "I Text", "InpuX XML", "IFT Text", "OFf Text",
+                        "OutputFormats Text", "Out invalid", "IF false", "O Text -No"):
+            cases.append(("powershell", 4104, f"powershell -{invalid} -Version 2", None))
+        text = "powershell -iF Xml -Out 'Text' -Version 2"
+        cases.extend([("powershell", 4103, text, VERSION),
+                      ("powershell", 4103, text + " Microsoft Azure AD Sync", None)])
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_version_after_abbreviated_host_options(self):
         cases = []
         # Only complete prefixes of these host options may precede the version.
@@ -377,6 +402,68 @@ class EventlogsDetectionTests(unittest.TestCase):
         for row in autosave:
             index = int(Path(row["FileInfo"]["OSPath"]).stem)
             self.assertEqual(row["Detection"]["HitString"], ps[index][1])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_adjacent_commands_keep_original_shared_boundaries(self):
+        pairs = [
+            ("security", 4688, RECOVERY, "bcdedit /set {default} recoveryenabled no",
+             "bcdedit /set {current} bootstatuspolicy IgnoreAllFailures"),
+            ("powershell", 4104, DEFENDER, "Set-MpPreference -DisableRealtimeMonitoring $true",
+             "Set-MpPreference -DisableScriptScanning 1"),
+            ("powershell", 4104, VERSION, "powershell -Version 2", "powershell.exe -Ver 2.0"),
+        ]
+        cases, serialized, raw = [], [], []
+        for source, code, rule, first, second in pairs:
+            for sep in ("|", "\n", "\r\n", "\r", "&"):
+                if sep == "&" and rule != RECOVERY:
+                    continue  # The PowerShell rules don't accept serialized ampersands.
+                cases.append((source, code, first + sep + second, rule))
+                # A serialized recovery separator consumes the preceding
+                # character to distinguish a backslash inside a filename.
+                encoded = json.dumps(sep)[1:-1].replace("&", r"\u0026")
+                left = r"\r" if sep == "\r\n" else encoded
+                right = r"\n" if sep == "\r\n" else encoded
+                if rule == RECOVERY and encoded.startswith("\\"):
+                    right = first[-1] + encoded
+                serialized.append(['"' + first + left, right + second + '"'])
+                if source == "powershell":
+                    raw.append([first + sep[0], sep[-1] + second])
+
+        for row in self.assert_evtx_matches(cases):
+            self.assertEqual(row["Detection"]["HitString"], serialized[int(row["OSPath"])])
+        history, autosave = self.assert_powershell_matches([c for c in cases if c[0] == "powershell"])
+        for row in history + autosave:
+            index = row["LineNum"] if "LineNum" in row else int(Path(row["FileInfo"]["OSPath"]).stem)
+            self.assertEqual(row["Detection"]["HitString"], raw[index])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_mixed_boundaries_preserve_order_and_skip_lookalike_commands(self):
+        first = "Set-MpPreference -DisableRealtimeMonitoring $true"
+        second = "Set-MpPreference -DisableScriptScanning 1"
+        text = first + "|" + second + "|" + second + "|other" + first + ";" + first + "\n" + second
+        cases = [("powershell", 4104, text, DEFENDER)]
+        evtx, = self.assert_evtx_matches(cases)
+        self.assertEqual(evtx["Detection"]["HitString"], [
+            '"' + first + "|", "|" + second + "|", ";" + first + r"\n", r"\n" + second + '"'])
+        history, autosave = self.assert_powershell_matches(cases)
+        for row in history + autosave:
+            self.assertEqual(row["Detection"]["HitString"], [
+                first + "|", "|" + second + "|", ";" + first + "\n", "\n" + second])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shared_boundary_never_hides_a_previously_visible_binding(self):
+        # The quoted value contains a complete binding. The original scan
+        # sees that binding, while the overlapping scan sees the path.
+        first = "Set-MpPreference -DisableScriptScanning 1"
+        binding = 'ParameterBinding(Set-MpPreference): name="DisableRealtimeMonitoring"; value="True"'
+        path = "Add-MpPreference -ExclusionPath 'C:\\Lab;" + binding + "'"
+        cases = [("powershell", 4104, first + "|" + path, DEFENDER)]
+        evtx, = self.assert_evtx_matches(cases)
+        self.assertEqual(evtx["Detection"]["HitString"], [
+            '"' + first + "|", "|" + json.dumps(path)[1:-1], json.dumps(binding)[1:-1]])
+        history, autosave = self.assert_powershell_matches(cases)
+        for row in history + autosave:
+            self.assertEqual(row["Detection"]["HitString"], [first + "|", "|" + path, binding])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_parameter_binding_keeps_literal_semicolon_next_to_commands(self):

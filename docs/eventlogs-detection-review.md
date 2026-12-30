@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `b5b41c29963340b1f1e3299fbf6f3922cf063e36a893631ca37d2f0cf071c372`
+- CSV SHA-256 `6a70b09e295055fe8fb2ed367f3a1d44c529cad825f5911e52f33b02363b79a6`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -85,9 +85,10 @@ case and any delimiters consumed by the expression.
 Exact repeats keep their first position. Case variants remain distinct.
 
 Matches normally do not overlap. The recovery, Defender preference and
-PowerShell version rules can share a semicolon between adjacent commands.
-For these rules the evidence helper gives each command its own copy of the
-separator during extraction and restores quoted values before deduplication.
+PowerShell version rules can consume a separator needed by the next
+command, including a pipe, semicolon or line break. The evidence helper
+rechecks adjacent text with the original separator and keeps quoted
+arguments intact. It collects the distinct matches in order.
 Selection and exclusion checks always use the original text. A single
 detection row can therefore show both commands in their original order.
 
@@ -918,10 +919,12 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')|(?:Inp(?:u|ut|utF|utFo|utFor|utForm|utForma)?|IF|O(?:u|ut|utp|utpu|utput|utputF|utputFo|utputFor|utputForm|utputForma)?|OF)(?:[ \t]|\\t)+(?:(?:Text|XML)|\\?"(?:Text|XML)\\?"|'(?:Text|XML)')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. The NoExit, WindowStyle and ExecutionPolicy options also accept prefixes starting at NoE, W and Ex. The last two require a value. The [PowerShell host parser](https://github.com/PowerShell/PowerShell/blob/master/src/Microsoft.PowerShell.ConsoleHost/host/msh/CommandLineParameterParser.cs) provides a reference for these spellings. The replay tests text recognition only. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. The NoExit, WindowStyle and ExecutionPolicy options also accept prefixes starting at NoE, W and Ex. The last two require a value. For input and output formats, the rule also accepts prefixes starting at `-Inp` and `-O` and the aliases `-IF` and `-OF`. Abbreviated options require a [Text or XML format value](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1).
+
+The [PowerShell host parser](https://github.com/PowerShell/PowerShell/blob/master/src/Microsoft.PowerShell.ConsoleHost/host/msh/CommandLineParameterParser.cs) provides a reference for these spellings. The replay tests text recognition only. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 

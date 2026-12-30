@@ -8,24 +8,37 @@ LET Remember(Hit, Seen) = if(
         AND set(item=Seen, field=Hit, value=TRUE),
     then=Hit, else='')
 
--- Three command rules consume a boundary on both sides. RE2 visits only
--- non-overlapping matches, so give each statement its own semicolon during
--- extraction. Double literal semicolons in the pattern too (ParameterBinding).
--- In a boundary class [;;] still consumes exactly one character. Undo the
--- transformation inside each hit before deduplication.
-LET StatementHits(Text, Pattern, Seen) = regex_replace(
-    source=regex_replace(source=Text, re=';', replace=';;'),
-    re=regex_replace(source=Pattern, re=';', replace=';;'),
-    replace_lambda='''x=>Remember(Hit=regex_replace(
-        source=x, re=";;", replace=";"), Seen=Seen)''')
+LET CollectHits(Text, Pattern, Seen) = regex_replace(
+    source=Text, re=Pattern, replace_lambda='hit=>Remember(Hit=hit, Seen=Seen)')
 
--- Only the shared command prefix consumes a leading statement delimiter.
--- Other expressions, including custom rules with literal semicolons, scan
--- the original text. A dot alone is the event-ID-only marker.
+-- RE2 returns disjoint matches. Recheck each chunk with the previous
+-- separator, then without it to retain any match the extra hit consumed.
+-- Seven characters cover a path guard and a serialized ampersand.
+-- A path argument may also have consumed the next serialized line's
+-- cmdlet name. Keep that complete prefix when present.
+LET CommandWindow(Chunk, State, Pattern, Follow, Seen) = if(
+    condition=set(item=State, field='Prior', value=State.Tail)
+        AND set(item=State, field='Tail',
+                value=regex_replace(source=Chunk,
+                    re='''(?s)^.*?(\\[rn](?:Add|Set)-MpPreference|.{1,7})$''', replace='$1')),
+    then=CollectHits(Text=State.Prior + Chunk, Pattern=Pattern, Seen=Seen)
+        + if(condition=State.Prior, then=CollectHits(Text=Chunk, Pattern=Follow, Seen=Seen), else=''))
+
+-- Keep the gap up to each command. Allow an empty leading boundary
+-- only when locating candidate ends. CommandWindow checks the original
+-- rule. Its second pass removes ^ because a later chunk is not a new input.
+LET StatementHits(Text, Pattern, Follow, Seen, State) = regex_replace(
+    source=Text, re='(?s:.*?)(?:' +
+        regex_replace(source=Pattern, re='''^\Q(?:^|\E''', replace='(?:|') + ')|(?s:.+)',
+    replace_lambda='x=>CommandWindow(Chunk=x, State=State, Pattern=Pattern, Follow=Follow, Seen=Seen)')
+
+-- Only the three shipped command rules share this leading pattern.
+-- Other rules retain ordinary non-overlap semantics. A dot alone means
+-- the event ID supplies the evidence.
 LET UniqueHits(Text, Pattern, Seen) = if(
     condition=Pattern != '.' AND if(
-        condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ ';',
-        then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen),
-        else=regex_replace(source=Text, re=Pattern,
-            replace_lambda='x=>Remember(Hit=x, Seen=Seen)')) AND Seen,
+        condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ '''[;|&\r\n]|\\(?:[nr]|u0026)''',
+        then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen, State=dict(Tail=''),
+                Follow=regex_replace(source=Pattern, re='''\Q(?:^|\E''', replace='(?:')),
+        else=CollectHits(Text=Text, Pattern=Pattern, Seen=Seen)) AND Seen,
     then=items(item=Seen)._key, else=[])

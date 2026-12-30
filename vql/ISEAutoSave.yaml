@@ -38,7 +38,7 @@ parameters:
         "{Powershell,Security,Sysmon}",win_proxy_hunter,T1090-Proxy,.,"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{1,5}:\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5} :\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5}:socks",
         powershell,win_powershell_tcpsocket,C2-Powershell Socket Connection,^(4103|4104)$,Net\.Sockets\.TCPClient,\\ProgramData\\Microsoft\\Windows Defender Advanced Threat Protection\\Downloads\\PSScript_.+\.ps1
         powershell,win_powershell_dns,Powershell potential DNS disruption,^(4103|4104)$,Add-DnsClientNrptRule|New-NetRoute|drivers\\etc\\hosts,Microsoft\.PowerShell\.Cmdletization\.MethodParameter
-        powershell,win_powershell_downgrade,PowerShell version 2 requested,^(4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?[""'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?""[a-z]+\\?""|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?[""'])?2(?:\.0)?(?:$|[\s;""'&|)}]|\\[""tnr])",Microsoft Azure AD Sync
+        powershell,win_powershell_downgrade,PowerShell version 2 requested,^(4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?[""'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?""[a-z]+\\?""|'[a-z]+')|(?:Inp(?:u|ut|utF|utFo|utFor|utForm|utForma)?|IF|O(?:u|ut|utp|utpu|utput|utputF|utputFo|utputFor|utputForm|utputForma)?|OF)(?:[ \t]|\\t)+(?:(?:Text|XML)|\\?""(?:Text|XML)\\?""|'(?:Text|XML)')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?[""'])?2(?:\.0)?(?:$|[\s;""'&|)}]|\\[""tnr])",Microsoft Azure AD Sync
         powershell,win_powershell_suspicious_cmdlet,Powershell Suspicious CommandLet - IN DEVELOPMENT,^(4103|4104)$,Add-Exfiltration|Add-Persistence|Add-RegBackdoor|Add-ScrnSaveBackdoor|Check-VM|Do-Exfiltration|Enabled-DuplicateToken|Exploit-Jboss|Find-Fruit|Find-GPOLocation|Find-TrustedDocuments|Get-ApplicationHost|Get-ChromeDump|Get-ClipboardContents|Get-FoxDump|Get-GPPPassword|Get-IndexedItem|Get-Keystrokes|LSASecret|Get-PassHash|Get-RegAlwaysInstallElevated|Get-RegAutoLogon|Get-RickAstley|Get-Screenshot|Get-SecurityPackages|Get-ServiceFilePermission|Get-ServicePermission|Get-ServiceUnquoted|Get-SiteListPassword|Get-System|Get-TimedScreenshot|Get-UnattendedInstallFile|Get-Unconstrained|Get-VaultCredential|Get-VulnAutoRun|Get-VulnSchTask|Gupt-Backdoor|HTTP-Login|Install-SSP|Install-ServiceBinary|Invoke-ACLScanner|Invoke-ADSBackdoor|Invoke-ARPScan|Invoke-AllChecks|Invoke-BackdoorLNK|Invoke-BypassUAC|Invoke-CredentialInjection|Invoke-DCSync|Invoke-DllInjection|Invoke-DowngradeAccount|Invoke-EgressCheck|Invoke-Inveigh|Invoke-InveighRelay|Invoke-Mimikittenz|Invoke-NetRipper|Invoke-NinjaCopy|Invoke-PSInject|Invoke-Paranoia|Invoke-PortScan|Invoke-PoshRat|Invoke-PostExfil|Invoke-PowerDump|Invoke-PowerShellTCP|Invoke-PsExec|Invoke-PsUaCme|Invoke-ReflectivePEInjection|Invoke-ReverseDNSLookup|Invoke-RunAs|Invoke-SMBScanner|Invoke-SSHCommand|Invoke-Service|Invoke-Shellcode|Invoke-Tater|Invoke-ThunderStruck|Invoke-Token|Invoke-UserHunter|Invoke-VoiceTroll|Invoke-WScriptBypassUAC|Invoke-WinEnum|MailRaider|New-HoneyHash|Out-Minidump|Port-Scan|PowerBreach|PowerUp|PowerView|Remove-Update|Set-MacAttribute|Set-Wallpaper|Show-TargetScreen|Start-CaptureServer|VolumeShadowCopyTools|CachedRDPConnection|invoke-\S+hunter|get-\S+(credent|password)|Kerberos.*(policy|ticket)|netfirewall|Uninstall-Windows|Verb\s+Runas|AmsiBypass|nishang|Invoke-Interceptor|EXEonRemote|NetworkRelay|PowerShelludp|PowerShellIcmp|CreateShortcut|copy-vss|invoke-dll|invoke-mass|out-shortcut,\\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|Lenovo.ThinkPad
         powershell,win_powershell_suspicious_keywords2,Suspicious Powershell Keywords2 - IN DEVELOPMENT,^(4103|4104)$,bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|beacon,\\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|# Remote Desktop Management Localization File|Microsoft System Center 2025|New-remoteConnectorCertificate.ps1
         powershell,win_powershell_encoded_command,T1059.001-Powershell encoded command,^(4103|4104)$,"(?:^|\s)-(?:e|en|enc|enco|encod|encode|encodedcommand)\s+['""]?[A-Za-z0-9+\/]{16,}={0,2}['""]?(?:\s|$)",
@@ -65,26 +65,39 @@ sources:
               AND set(item=Seen, field=Hit, value=TRUE),
           then=Hit, else='')
 
-      -- Three command rules consume a boundary on both sides. RE2 visits only
-      -- non-overlapping matches, so give each statement its own semicolon during
-      -- extraction. Double literal semicolons in the pattern too (ParameterBinding).
-      -- In a boundary class [;;] still consumes exactly one character. Undo the
-      -- transformation inside each hit before deduplication.
-      LET StatementHits(Text, Pattern, Seen) = regex_replace(
-          source=regex_replace(source=Text, re=';', replace=';;'),
-          re=regex_replace(source=Pattern, re=';', replace=';;'),
-          replace_lambda='''x=>Remember(Hit=regex_replace(
-              source=x, re=";;", replace=";"), Seen=Seen)''')
+      LET CollectHits(Text, Pattern, Seen) = regex_replace(
+          source=Text, re=Pattern, replace_lambda='hit=>Remember(Hit=hit, Seen=Seen)')
 
-      -- Only the shared command prefix consumes a leading statement delimiter.
-      -- Other expressions, including custom rules with literal semicolons, scan
-      -- the original text. A dot alone is the event-ID-only marker.
+      -- RE2 returns disjoint matches. Recheck each chunk with the previous
+      -- separator, then without it to retain any match the extra hit consumed.
+      -- Seven characters cover a path guard and a serialized ampersand.
+      -- A path argument may also have consumed the next serialized line's
+      -- cmdlet name. Keep that complete prefix when present.
+      LET CommandWindow(Chunk, State, Pattern, Follow, Seen) = if(
+          condition=set(item=State, field='Prior', value=State.Tail)
+              AND set(item=State, field='Tail',
+                      value=regex_replace(source=Chunk,
+                          re='''(?s)^.*?(\\[rn](?:Add|Set)-MpPreference|.{1,7})$''', replace='$1')),
+          then=CollectHits(Text=State.Prior + Chunk, Pattern=Pattern, Seen=Seen)
+              + if(condition=State.Prior, then=CollectHits(Text=Chunk, Pattern=Follow, Seen=Seen), else=''))
+
+      -- Keep the gap up to each command. Allow an empty leading boundary
+      -- only when locating candidate ends. CommandWindow checks the original
+      -- rule. Its second pass removes ^ because a later chunk is not a new input.
+      LET StatementHits(Text, Pattern, Follow, Seen, State) = regex_replace(
+          source=Text, re='(?s:.*?)(?:' +
+              regex_replace(source=Pattern, re='''^\Q(?:^|\E''', replace='(?:|') + ')|(?s:.+)',
+          replace_lambda='x=>CommandWindow(Chunk=x, State=State, Pattern=Pattern, Follow=Follow, Seen=Seen)')
+
+      -- Only the three shipped command rules share this leading pattern.
+      -- Other rules retain ordinary non-overlap semantics. A dot alone means
+      -- the event ID supplies the evidence.
       LET UniqueHits(Text, Pattern, Seen) = if(
           condition=Pattern != '.' AND if(
-              condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ ';',
-              then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen),
-              else=regex_replace(source=Text, re=Pattern,
-                  replace_lambda='x=>Remember(Hit=x, Seen=Seen)')) AND Seen,
+              condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ '''[;|&\r\n]|\\(?:[nr]|u0026)''',
+              then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen, State=dict(Tail=''),
+                      Follow=regex_replace(source=Pattern, re='''\Q(?:^|\E''', replace='(?:')),
+              else=CollectHits(Text=Text, Pattern=Pattern, Seen=Seen)) AND Seen,
           then=items(item=Seen)._key, else=[])
 
       LET FileRegex <= if(condition=rules, then=CandidateRegex(Patterns=rules.rule))
