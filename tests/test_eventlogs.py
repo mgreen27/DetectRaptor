@@ -164,6 +164,66 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_multiline_affirmative_literals(self):
+        cases = []
+        for newline in ("\n", "\r\n"):
+            for value, expected in (
+                ("$true", DEFENDER), ("[bool]" + newline + "1", DEFENDER),
+                ("$false", None), ("[bool]" + newline + "0", None),
+                ("$true -and $false", None), ("10", None),
+            ):
+                text = "Set-MpPreference -DisableRealtimeMonitoring (" + newline + value + newline + ")"
+                cases.append(("powershell", 4104, text, expected))
+            cases.append(("powershell", 4104, "Set-MpPreference -Force" + newline +
+                          "-DisableRealtimeMonitoring $true", None))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_quoted_invocation_and_preceding_arguments(self):
+        cases = []
+        for prefix in (
+            '& "Set-MpPreference"', "& 'Set-MpPreference'",
+            r'Set-MpPreference -ExclusionProcess "C:\Windows\Example.exe"',
+            r"Set-MpPreference -ExclusionProcess 'C:\Program Files\Example.exe'",
+            r'Set-MpPreference -ExclusionProcess C:\Windows\Example.exe',
+            r'Set-MpPreference -ExclusionProcess:"C:\Program Files\Example.exe"',
+        ):
+            for value, expected in (("$true", DEFENDER), ("$false", None), ("10", None)):
+                cases.append(("powershell", 4104, prefix + " -DisableRealtimeMonitoring " + value, expected))
+        for prefix in ('Write-Output "Set-MpPreference"', 'Set-MpPreference -Force; Write-Output',
+                       'Set-MpPreference -Force #', 'Set-MpPreference -Force | Write-Output'):
+            cases.append(("powershell", 4104, prefix + " -DisableRealtimeMonitoring $true", None))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_exclusion_requires_a_value(self):
+        cases = []
+        for command in ("Set-MpPreference -Force", "Add-MpPreference"):
+            for arg in ("", " ", "  ", "\t", ":", ": ", ' ""', " ''", ' "  "', " $null",
+                        ' "\t"', " -Force", " -Confirm:$false", " # comment", " & other", " ; Write-Output test"):
+                cases.append(("powershell", 4104, command + " -ExclusionPath" + arg, None))
+            for arg in (r' C:\Example', r':"C:\Test Folder"', r" 'C:\Test Folder'",
+                        r' \\server\share', " $Folder", r' $env:TEMP\Example', r' ${env:TEMP}\Example',
+                        r' .\Example', r' \temp\Example', r' $(Join-Path $HOME Example)'):
+                cases.append(("powershell", 4104, command + " -ExclusionPath" + arg, DEFENDER))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_exclusion_hit_includes_quoted_path(self):
+        path = r'C:\Test Folder\Example'
+        text = f'Add-MpPreference -ExclusionPath "{path}"'
+        cases = [("powershell", 4104, text, DEFENDER)]
+        evtx, = self.assert_evtx_matches(cases)
+        history, autosave = self.assert_powershell_matches(cases)
+        for row in (history[0], autosave[0]):
+            self.assertEqual(row["Detection"]["HitString"], [text])
+        hit, = evtx["Detection"]["HitString"]
+        self.assertIn(json.dumps(text)[1:-1], hit)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_version_after_abbreviated_host_options(self):
         cases = []
         # Only complete prefixes of these host options may precede the version.
@@ -289,6 +349,7 @@ class EventlogsDetectionTests(unittest.TestCase):
             self.assertEqual(detection["EventId"], rule["eventid"])
             self.assertEqual(detection["IgnoreRegex"], rule["ignore"])
             self.assertNotIn("Ignore", detection)
+        return rows
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_one_hunter_call_per_glob_with_editable_rules(self):
@@ -388,6 +449,7 @@ class EventlogsDetectionTests(unittest.TestCase):
             self.assertCountEqual(
                 [(int(Path(r["FileInfo"]["OSPath"]).stem), r["Detection"]["ID"]) for r in autosave],
                 expected_hits)
+        return history, autosave
 
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]
