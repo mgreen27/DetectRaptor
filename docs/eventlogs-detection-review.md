@@ -105,11 +105,15 @@ rule IDs, case-insensitively by default. A blank value or `.*` selects all
 `win_proxy_hunter`. Use `^win_powershell_web$` for just the web request rule.
 If no ID qualifies, the artifact skips the source entirely.
 
-| Artifact | One row for each matching rule per | Rule ID | Original expression | Match array |
-| --- | --- | --- | --- | --- |
-| EVTX | Event | `Detection.ID` | `Detection.Regex` | `Detection.HitString` |
-| PSReadLine | History line | `RuleID` | `RuleRegex` | `HitString` |
-| ISEAutoSave | Autosave file | `Detection.ID` | `Detection.Regex` | `Detection.HitString` |
+All three artifacts return `Detection.ID`, `Detection.Name`, `Detection.Regex`
+and `Detection.HitString`. PSReadLine and ISEAutoSave use the same five-field
+object, including the original exclusion expression.
+
+| Artifact | One row per matching rule per | Exclusion | Source context |
+| --- | --- | --- | --- |
+| EVTX | Event | `Detection.Ignore` | `Detection.EventId` is the event ID filter |
+| PSReadLine | History line | `Detection.IgnoreRegex` | `Username`, `LineNum`, `Line`, `FileInfo` |
+| ISEAutoSave | Autosave file | `Detection.IgnoreRegex` | `Content`, `FileInfo` |
 
 For example, `Invoke-WebRequest Net.WebClient Invoke-WebRequest` produces
 one web request row with `["Invoke-WebRequest", "Net.WebClient"]`.
@@ -117,9 +121,8 @@ Identical history lines at two line numbers produce two rows. In an autosave
 file, repeated text across lines appears once per matching rule. Distinct case
 and delimiters consumed by a rule are preserved.
 
-PSReadLine adds a top-level array. ISEAutoSave changes the previous scalar
-`Detection.HitString` to an array, including for a single match. Consumers
-that expect a string should explicitly select an element or join the values.
+Both PowerShell artifacts return an array even for a single match. Consumers
+of earlier ISEAutoSave scalar values can select an element or join the values.
 The entire history line or returned autosave `Content` is eligible for each
 rule's exclusion. The existing ISE file read uses the engine default, which
 read the first 4 MiB of a larger file on 0.76.1 and 0.77.3.
@@ -149,7 +152,21 @@ existing glob reuses the scan and a new glob gets its own scan.
 
 ## Filter migration
 
-Use `Detection.ID` in EVTX or ISEAutoSave and `RuleID` in PSReadLine for stable filters.
+Use `Detection.ID` in all three artifacts for stable filters.
+For new PSReadLine collections, update queries and exports using this mapping.
+
+| Previous PSReadLine field | Current field |
+| --- | --- |
+| `RuleID` | `Detection.ID` |
+| `RuleName` | `Detection.Name` |
+| `RuleRegex` | `Detection.Regex` |
+| `HitString` | `Detection.HitString` |
+
+The **Legacy PSReadLine columns** notebook suggestion projects new rows into
+the previous layout. Existing collections keep their original fields. The
+MFT **Cross-artifact correlation pivots** notebook reads both layouts and
+orders the combined rows by event time.
+
 The EVTX `Detection` object keeps `Name`, `EventId`, `Regex` and `Ignore`.
 Replace exact name filters for the three updated labels.
 

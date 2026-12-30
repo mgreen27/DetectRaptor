@@ -68,20 +68,16 @@ class PowerShellCoverageTests(unittest.TestCase):
                     with self.subTest(artifact=name, selector=pattern):
                         args = {"DetectionRegex": pattern} if pattern else {}
                         expected = [
-                            (i, text, key, rules[key]["name"], rules[key]["rule"], matches)
+                            (i, text, dict(ID=key, Name=rules[key]["name"], Regex=rules[key]["rule"],
+                                           IgnoreRegex=rules[key]["ignore"], HitString=matches))
                             for i, (text, hits) in enumerate(CASES.items())
                             for key, matches in hits.items() if not pattern or re.search(pattern, key)
                         ]
                         if name == "PSReadline":
                             rows = collect(artifact, source, args=args)
-                            actual = [(r["LineNum"], r["Line"], r["RuleID"], r["RuleName"],
-                                       r["RuleRegex"], r["HitString"]) for r in rows]
+                            actual = [(r["LineNum"], r["Line"], r["Detection"]) for r in rows]
                         else:
                             rows = collect(artifact, args=dict(args, AutoSaveFiles=root / "*.txt"))
-                            actual = []
-                            for row in rows:
-                                d = row["Detection"]
-                                self.assertEqual(d["IgnoreRegex"], rules[d["ID"]]["ignore"])
-                                actual.append((int(Path(row["FileInfo"]["OSPath"]).stem), row["Content"],
-                                               d["ID"], d["Name"], d["Regex"], d["HitString"]))
+                            actual = [(int(Path(r["FileInfo"]["OSPath"]).stem), r["Content"], r["Detection"])
+                                      for r in rows]
                         self.assertCountEqual(actual, expected)

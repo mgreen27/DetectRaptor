@@ -257,7 +257,7 @@ class EventlogsDetectionTests(unittest.TestCase):
         ])
         source["sources"][0]["query"] += " WHERE Line =~ SearchStrings"
         history = collect(self.shipped("PSReadline"), source)
-        self.assertCountEqual([(r["LineNum"], r["RuleID"]) for r in history], expected_hits)
+        self.assertCountEqual([(r["LineNum"], r["Detection"]["ID"]) for r in history], expected_hits)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

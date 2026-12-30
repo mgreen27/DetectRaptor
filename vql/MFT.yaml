@@ -866,14 +866,16 @@ sources:
                         artifact='DetectRaptor.Windows.Detection.Evtx')
                 },
                 psreadline={
-                    SELECT Fqdn,'PSReadLine' as Artifact,
+                    -- Older collections stored rule metadata in flat columns.
+                    SELECT get(field='Fqdn') as Fqdn,'PSReadLine' as Artifact,
                         FileInfo.OSPath as OSPath,'' as FileName,
-                        RuleID,RuleName as DetectionName,
+                        get(field='Detection').ID || get(field='RuleID') as RuleID,
+                        get(field='Detection').Name || get(field='RuleName') as DetectionName,
                         FileInfo.Mtime as EventTime,Line as Context
                     FROM source(
                         artifact='DetectRaptor.Windows.Detection.Powershell.PSReadline')
                 })
-            ORDER BY Fqdn,EventTime
+            ORDER BY EventTime
 
       - type: vql_suggestion
         name: SI and FN timestamp differences

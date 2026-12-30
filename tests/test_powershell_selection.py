@@ -43,13 +43,16 @@ class PowerShellSelectionTests(unittest.TestCase):
         """
         rows = collect(artifact("PSReadline"), source, args={"DetectionRegex": "^WIN_SAMPLE$"})
         self.assertCountEqual(
-            [(r["LineNum"], r["RuleID"], r["HitString"]) for r in rows],
+            [(r["LineNum"], r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
             [(0, "win_sample", ["alpha", "beta", "ALPHA", "gamma"]),
              (2, "win_sample", ["gamma", "alpha"]),
              (3, "win_sample", ["gamma", "alpha"])])
         for row in rows:
             self.assertEqual(row["Username"], "fixture")
-            self.assertEqual(row["FileInfo"]["OSPath"], "history.txt")
+            self.assertEqual(row["Line"], LINES[row["LineNum"]])
+            self.assertEqual(row["FileInfo"], dict(OSPath="history.txt", Size=124, Mtime=1, Ctime=2, Btime=3))
+            self.assertEqual(row["Detection"]["IgnoreRegex"], "skip")
+            self.assertFalse({"RuleID", "RuleName", "RuleRegex", "HitString"} & row.keys())
 
     def test_autosave_deduplicates_across_lines_but_never_across_files(self):
         files = {"one": "beta alpha\nbeta ALPHA gamma\nalpha", "two": "gamma alpha",

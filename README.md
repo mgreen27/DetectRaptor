@@ -97,8 +97,10 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   Confirm the result of a requested change independently. Use
   [DetectionRegex](docs/eventlogs-detection-review.md#selecting-evtx-rules)
   to select rule IDs before scanning. Each matching rule produces one row per
-  event, history line or autosave file. [Match arrays](docs/eventlogs-detection-review.md#powershell-history-and-autosave)
-  preserve distinct text in first-seen order.
+  event, history line or autosave file. All three expose `Detection.ID`,
+  `Detection.Name`, `Detection.Regex` and `Detection.HitString`. See the
+  [PSReadLine field mapping](docs/eventlogs-detection-review.md#filter-migration)
+  for older notebooks and exports.
 
 ## Validation
 
