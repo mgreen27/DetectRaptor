@@ -263,6 +263,68 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assert_powershell_matches(cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_version_with_noexit_windowstyle_and_executionpolicy_prefixes(self):
+        cases = []
+        for option, minimum, arg in (("NoExit", 3, ""), ("WindowStyle", 1, " Normal"),
+                                     ("ExecutionPolicy", 2, " RemoteSigned")):
+            for n in range(minimum, len(option) + 1):
+                host = "powershell.exe -" + option[:n] + arg
+                for requested, expected in (("2", VERSION), ("2.0", VERSION),
+                                            ("2.1", None), ("20", None), ("5", None)):
+                    cases.append(("powershell", 4104, host + " -Version " + requested, expected))
+        for option in ("-No", "-NoExiting", "-Windowed Normal", "-Win", "-Exec", "-ExecPolicy AllSigned",
+                       "-E RemoteSigned", "-Win Normal -File demo.ps1", "-Exec RemoteSigned -Command other",
+                       "-NoE -File sample.ps1", "-Win -NoE"):
+            cases.append(("powershell", 4104, "powershell " + option + " -Version 2", None))
+        combo = 'powershell -NoEx -Win "Normal" -Exec RemoteSigned -Ver 2'
+        cases.extend([("powershell", 4104, combo, VERSION),
+                      ("powershell", 4104, combo + " Microsoft Azure AD Sync", None)])
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_adjacent_commands_share_a_semicolon_without_losing_hits(self):
+        pairs = [
+            ("security", 4688, RECOVERY, "bcdedit /set {default} recoveryenabled no",
+             "bcdedit /set {current} bootstatuspolicy IgnoreAllFailures"),
+            ("powershell", 4104, DEFENDER, "Set-MpPreference -DisableRealtimeMonitoring $true",
+             "Set-MpPreference -DisableScriptScanning 1"),
+            ("powershell", 4104, VERSION, "powershell -Version 2", "powershell.exe -Ver 2.0"),
+        ]
+        cases = []
+        wanted = []
+        for source, code, rule, first, second in pairs:
+            for sep in (";", "; ", ";;"):
+                text = first + sep + second
+                cases.append((source, code, text, rule))
+                wanted.append([first + ";", sep[-1] + second])
+            # The two identical interior matches share both boundaries.
+            cases.append((source, code, ";".join((first, second, second, first)), rule))
+            wanted.append([first + ";", ";" + second + ";", ";" + first])
+        evtx = self.assert_evtx_matches(cases)
+        for row in evtx:
+            hits = row["Detection"]["HitString"]
+            expected = wanted[int(row["OSPath"])]
+            self.assertEqual(hits, ['"' + expected[0], *expected[1:-1], expected[-1] + '"'])
+        ps = [(case, hits) for case, hits in zip(cases, wanted) if case[0] == "powershell"]
+        history, autosave = self.assert_powershell_matches([case for case, _ in ps])
+        for row in history:
+            self.assertEqual(row["Detection"]["HitString"], ps[row["LineNum"]][1])
+        for row in autosave:
+            index = int(Path(row["FileInfo"]["OSPath"]).stem)
+            self.assertEqual(row["Detection"]["HitString"], ps[index][1])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_semicolons_inside_quoted_path_are_preserved(self):
+        text = r'Add-MpPreference -ExclusionPath "C:\one;two;;three"'
+        cases = [("powershell", 4104, text, DEFENDER)]
+        evtx, = self.assert_evtx_matches(cases)
+        self.assertIn(json.dumps(text)[1:-1], evtx["Detection"]["HitString"][0])
+        history, autosave = self.assert_powershell_matches(cases)
+        for row in (history[0], autosave[0]):
+            self.assertEqual(row["Detection"]["HitString"], [text])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_recovery_argument_quotes_and_script_blocks(self):
         # Raw command lines and the escaped quotes in formatted 4688 data.
         cases = []

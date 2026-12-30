@@ -39,7 +39,7 @@ sources:
 %unique_hits%
 
       LET hits = SELECT * FROM Artifact.Windows.System.Powershell.PSReadline(
-          SearchStrings=join(array=rules.rule, sep='|'))
+          SearchStrings=CandidateRegex(Patterns=rules.rule))
 
       LET matches = SELECT * FROM foreach(row=hits, query={
           SELECT dict(ID=id, Name=name, Regex=rule, IgnoreRegex=ignore,

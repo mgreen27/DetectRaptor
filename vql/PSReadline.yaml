@@ -36,7 +36,7 @@ parameters:
         "{Powershell,Security,Sysmon}",win_proxy_hunter,T1090-Proxy,.,"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{1,5}:\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5} :\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5}:socks",
         powershell,win_powershell_tcpsocket,C2-Powershell Socket Connection,^(4103|4104)$,Net\.Sockets\.TCPClient,\\ProgramData\\Microsoft\\Windows Defender Advanced Threat Protection\\Downloads\\PSScript_.+\.ps1
         powershell,win_powershell_dns,Powershell potential DNS disruption,^(4103|4104)$,Add-DnsClientNrptRule|New-NetRoute|drivers\\etc\\hosts,Microsoft\.PowerShell\.Cmdletization\.MethodParameter
-        powershell,win_powershell_downgrade,PowerShell version 2 requested,^(4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?[""'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoExit|Sta|Mta|(?:ExecutionPolicy|EP|WindowStyle|W|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?""[a-z]+\\?""|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?[""'])?2(?:\.0)?(?:$|[\s;""'&|)}]|\\[""tnr])",Microsoft Azure AD Sync
+        powershell,win_powershell_downgrade,PowerShell version 2 requested,^(4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?[""'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?""[a-z]+\\?""|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?[""'])?2(?:\.0)?(?:$|[\s;""'&|)}]|\\[""tnr])",Microsoft Azure AD Sync
         powershell,win_powershell_suspicious_cmdlet,Powershell Suspicious CommandLet - IN DEVELOPMENT,^(4103|4104)$,Add-Exfiltration|Add-Persistence|Add-RegBackdoor|Add-ScrnSaveBackdoor|Check-VM|Do-Exfiltration|Enabled-DuplicateToken|Exploit-Jboss|Find-Fruit|Find-GPOLocation|Find-TrustedDocuments|Get-ApplicationHost|Get-ChromeDump|Get-ClipboardContents|Get-FoxDump|Get-GPPPassword|Get-IndexedItem|Get-Keystrokes|LSASecret|Get-PassHash|Get-RegAlwaysInstallElevated|Get-RegAutoLogon|Get-RickAstley|Get-Screenshot|Get-SecurityPackages|Get-ServiceFilePermission|Get-ServicePermission|Get-ServiceUnquoted|Get-SiteListPassword|Get-System|Get-TimedScreenshot|Get-UnattendedInstallFile|Get-Unconstrained|Get-VaultCredential|Get-VulnAutoRun|Get-VulnSchTask|Gupt-Backdoor|HTTP-Login|Install-SSP|Install-ServiceBinary|Invoke-ACLScanner|Invoke-ADSBackdoor|Invoke-ARPScan|Invoke-AllChecks|Invoke-BackdoorLNK|Invoke-BypassUAC|Invoke-CredentialInjection|Invoke-DCSync|Invoke-DllInjection|Invoke-DowngradeAccount|Invoke-EgressCheck|Invoke-Inveigh|Invoke-InveighRelay|Invoke-Mimikittenz|Invoke-NetRipper|Invoke-NinjaCopy|Invoke-PSInject|Invoke-Paranoia|Invoke-PortScan|Invoke-PoshRat|Invoke-PostExfil|Invoke-PowerDump|Invoke-PowerShellTCP|Invoke-PsExec|Invoke-PsUaCme|Invoke-ReflectivePEInjection|Invoke-ReverseDNSLookup|Invoke-RunAs|Invoke-SMBScanner|Invoke-SSHCommand|Invoke-Service|Invoke-Shellcode|Invoke-Tater|Invoke-ThunderStruck|Invoke-Token|Invoke-UserHunter|Invoke-VoiceTroll|Invoke-WScriptBypassUAC|Invoke-WinEnum|MailRaider|New-HoneyHash|Out-Minidump|Port-Scan|PowerBreach|PowerUp|PowerView|Remove-Update|Set-MacAttribute|Set-Wallpaper|Show-TargetScreen|Start-CaptureServer|VolumeShadowCopyTools|CachedRDPConnection|invoke-\S+hunter|get-\S+(credent|password)|Kerberos.*(policy|ticket)|netfirewall|Uninstall-Windows|Verb\s+Runas|AmsiBypass|nishang|Invoke-Interceptor|EXEonRemote|NetworkRelay|PowerShelludp|PowerShellIcmp|CreateShortcut|copy-vss|invoke-dll|invoke-mass|out-shortcut,\\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|Lenovo.ThinkPad
         powershell,win_powershell_suspicious_keywords2,Suspicious Powershell Keywords2 - IN DEVELOPMENT,^(4103|4104)$,bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|beacon,\\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|# Remote Desktop Management Localization File|Microsoft System Center 2025|New-remoteConnectorCertificate.ps1
         powershell,win_powershell_encoded_command,T1059.001-Powershell encoded command,^(4103|4104)$,"(?:^|\s)-(?:e|en|enc|enco|encod|encode|encodedcommand)\s+['""]?[A-Za-z0-9+\/]{16,}={0,2}['""]?(?:\s|$)",
@@ -53,21 +53,37 @@ sources:
         WHERE eventlog =~ 'powershell'
           AND (NOT DetectionRegex OR id =~ DetectionRegex)
 
+      -- Scope inline flags to their own alternative in each shared prefilter.
+      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+          then=Patterns[0], else='(?:' + join(array=Patterns, sep=')|(?:') + ')')
+
       -- Insert each nonempty match once. Replacing a key would reorder it.
       LET Remember(Hit, Seen) = if(
           condition=Hit != '' AND NOT get(item=Seen, field=Hit)
               AND set(item=Seen, field=Hit, value=TRUE),
           then=Hit, else='')
 
-      -- Visit full matches in the original text, including across newlines.
-      -- Return the ordered keys, never the rewritten text. Skip ID-only rules.
+      -- Three command rules consume a boundary on both sides. RE2 visits only
+      -- non-overlapping matches, so give each statement its own semicolon during
+      -- extraction. Restore any semicolons inside the match before deduplication.
+      LET StatementHits(Text, Pattern, Seen) = regex_replace(
+          source=regex_replace(source=Text, re=';', replace=';;'), re=Pattern,
+          replace_lambda='''x=>Remember(Hit=regex_replace(
+              source=x, re=";;", replace=";"), Seen=Seen)''')
+
+      -- Only the shared command prefix consumes a leading statement delimiter.
+      -- Other expressions, including custom rules with literal semicolons, scan
+      -- the original text. A dot alone is the event-ID-only marker.
       LET UniqueHits(Text, Pattern, Seen) = if(
-          condition=Pattern != '.' AND regex_replace(source=Text, re=Pattern,
-              replace_lambda='x=>Remember(Hit=x, Seen=Seen)') AND Seen,
+          condition=Pattern != '.' AND if(
+              condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ ';',
+              then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen),
+              else=regex_replace(source=Text, re=Pattern,
+                  replace_lambda='x=>Remember(Hit=x, Seen=Seen)')) AND Seen,
           then=items(item=Seen)._key, else=[])
 
       LET hits = SELECT * FROM Artifact.Windows.System.Powershell.PSReadline(
-          SearchStrings=join(array=rules.rule, sep='|'))
+          SearchStrings=CandidateRegex(Patterns=rules.rule))
 
       LET matches = SELECT * FROM foreach(row=hits, query={
           SELECT dict(ID=id, Name=name, Regex=rule, IgnoreRegex=ignore,

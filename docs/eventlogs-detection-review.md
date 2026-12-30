@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `4fe3f992f79b1dffa0d451ebdb1bdaa4338158b1deaadeec64f7088a46f45fed`
+- CSV SHA-256 `a1cd74e5adc6dc6cf2a87749663027208cefa974e6488ac99dbe450731e4e961`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -80,9 +80,16 @@ selection. A valid expression matching no IDs makes no EvtxHunter calls.
 
 `Detection.HitString` is an array of distinct, nonempty matches for one
 rule in one event. The search follows EvtxHunter's formatted `EventData`,
-`UserData` and `Message` in that order. Each full, non-overlapping match
-keeps its original case and any delimiters consumed by the expression.
+`UserData` and `Message` in that order. Each full match keeps its original
+case and any delimiters consumed by the expression.
 Exact repeats keep their first position. Case variants remain distinct.
+
+Matches normally do not overlap. The recovery, Defender preference and
+PowerShell version rules can share a semicolon between adjacent commands.
+For these rules the evidence helper gives each command its own copy of the
+separator during extraction and restores quoted values before deduplication.
+Selection and exclusion checks always use the original text. A single
+detection row can therefore show both commands in their original order.
 
 For example, a Security event 4688 containing
 `nltest RcLoNe rsync RcLoNe rclone` produces two rows.
@@ -892,10 +899,10 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
-(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoExit|Sta|Mta|(?:ExecutionPolicy|EP|WindowStyle|W|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t)+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t)+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')))*(?:[ \t]|\\t)+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t)+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0. The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. The NoExit, WindowStyle and ExecutionPolicy options also accept prefixes starting at NoE, W and Ex. The last two require a value. The [PowerShell host parser](https://github.com/PowerShell/PowerShell/blob/master/src/Microsoft.PowerShell.ConsoleHost/host/msh/CommandLineParameterParser.cs) provides a reference for these spellings. The replay tests text recognition only. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 

@@ -1,12 +1,28 @@
+-- Scope inline flags to their own alternative in each shared prefilter.
+LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+    then=Patterns[0], else='(?:' + join(array=Patterns, sep=')|(?:') + ')')
+
 -- Insert each nonempty match once. Replacing a key would reorder it.
 LET Remember(Hit, Seen) = if(
     condition=Hit != '' AND NOT get(item=Seen, field=Hit)
         AND set(item=Seen, field=Hit, value=TRUE),
     then=Hit, else='')
 
--- Visit full matches in the original text, including across newlines.
--- Return the ordered keys, never the rewritten text. Skip ID-only rules.
+-- Three command rules consume a boundary on both sides. RE2 visits only
+-- non-overlapping matches, so give each statement its own semicolon during
+-- extraction. Restore any semicolons inside the match before deduplication.
+LET StatementHits(Text, Pattern, Seen) = regex_replace(
+    source=regex_replace(source=Text, re=';', replace=';;'), re=Pattern,
+    replace_lambda='''x=>Remember(Hit=regex_replace(
+        source=x, re=";;", replace=";"), Seen=Seen)''')
+
+-- Only the shared command prefix consumes a leading statement delimiter.
+-- Other expressions, including custom rules with literal semicolons, scan
+-- the original text. A dot alone is the event-ID-only marker.
 LET UniqueHits(Text, Pattern, Seen) = if(
-    condition=Pattern != '.' AND regex_replace(source=Text, re=Pattern,
-        replace_lambda='x=>Remember(Hit=x, Seen=Seen)') AND Seen,
+    condition=Pattern != '.' AND if(
+        condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ ';',
+        then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen),
+        else=regex_replace(source=Text, re=Pattern,
+            replace_lambda='x=>Remember(Hit=x, Seen=Seen)')) AND Seen,
     then=items(item=Seen)._key, else=[])

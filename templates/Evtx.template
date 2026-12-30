@@ -70,9 +70,7 @@ sources:
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
         GROUP BY eventlog
 
-      -- Scope inline flags to their own alternative in each shared prefilter.
-      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
-          then=Patterns[0], else='(?:' + join(array=Patterns, sep=')|(?:') + ')')
+%unique_hits%
 
       -- Use the group's event IDs and patterns only to shortlist events.
       -- EvtxHunter searches these three fields in this order.
@@ -83,8 +81,6 @@ sources:
             IdRegex=CandidateRegex(Patterns=Rules.EventIdRegex),
             IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
-
-%unique_hits%
 
       -- Test each original rule independently, including its own exclusions.
       SELECT * FROM foreach(row=Scans, query={

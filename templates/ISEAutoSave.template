@@ -40,11 +40,11 @@ sources:
 
 %unique_hits%
 
-      LET CandidateRegex <= if(condition=rules, then=join(array=rules.rule, sep='|'))
+      LET FileRegex <= if(condition=rules, then=CandidateRegex(Patterns=rules.rule))
       LET hits = SELECT OSPath, Size, Mtime, Btime, Ctime, Atime,
                         read_file(filename=OSPath) AS Content
         FROM glob(globs=AutoSaveFiles)
-        WHERE Content =~ CandidateRegex
+        WHERE Content =~ FileRegex
 
       LET matches = SELECT * FROM foreach(row=hits, query={
           SELECT dict(ID=id, Name=name, Regex=rule, IgnoreRegex=ignore,

@@ -77,6 +77,31 @@ class PowerShellSelectionTests(unittest.TestCase):
         self.assertCountEqual([r["Detection"] for r in selected],
                               [r["Detection"] for r in rows if r["Detection"]["ID"] == "win_sample"])
 
+    def test_inline_case_flag_does_not_disable_another_rule(self):
+        entries = ["powershell,strict,Exact,.,(?-i)Alpha,",
+                   "powershell,other,Other,.,GAMMA,skip"]
+        source = history()
+        source["sources"][0]["query"] += " WHERE Line =~ SearchStrings"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "test.txt").write_text("gamma alpha", encoding="utf-8")
+            for name in ("PSReadline", "ISEAutoSave"):
+                for order in (entries, entries[::-1]):
+                    definition = artifact(name)
+                    table = next(p for p in definition["parameters"] if p["name"] == "IOCs")
+                    table["default"] = "\n".join([CUSTOM.splitlines()[0], *order, ""])
+                    with self.subTest(name=name, first=order[0]):
+                        if name == "PSReadline":
+                            rows = collect(definition, source)
+                            self.assertCountEqual([row["LineNum"] for row in rows], [0, 2, 3])
+                        else:
+                            rows = collect(definition, args={"AutoSaveFiles": root / "*.txt"})
+                            self.assertEqual(len(rows), 1)
+                        for row in rows:
+                            self.assertEqual(row["Detection"]["ID"], "other")
+                            self.assertEqual(row["Detection"]["Regex"], "GAMMA")
+                            self.assertEqual(row["Detection"]["HitString"], ["gamma"])
+
     def test_no_eligible_rule_skips_history_and_autosave_io(self):
         # Trip the guard on source entry, even if all rows would later be dropped.
         guard = "log(level='ERROR', message='Unexpected source scan')"
