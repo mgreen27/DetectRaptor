@@ -79,6 +79,8 @@ class WeeklyFeedTests(unittest.TestCase):
             for name, feed in weekly.PROJECTS.items():
                 for output in feed.outputs:
                     (self.root / output).write_bytes(project_csv(name, ["old"]))
+                # Each subtest starts from its own verified checkout.
+                weekly.feed_health.update(self.root, name, feed, None, "healthy", {})
             (self.root / "scripts/fail.py").write_text(group.generators[-1])
             with self.subTest(failed=failed), patch.object(weekly, "validate") as validate:
                 log = self.run_group("projects")

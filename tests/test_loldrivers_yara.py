@@ -97,11 +97,28 @@ class DriverScanTests(unittest.TestCase):
     def test_digest_coverage_counts_categories_independently_of_attributions(self):
         previous = drivers.render(coverage_feed(4, 4, copies=2))
         self.assertEqual(drivers.digest_counts(previous), {"malicious": 4, "vulnerable driver": 4})
-        drivers.check_coverage(previous, drivers.render(coverage_feed(3, 3)))
+        drivers.check_coverage(previous, drivers.render(coverage_feed(3, 3, copies=2)))
         for category, counts in (("malicious", (2, 10)), ("vulnerable driver", (10, 2))):
             with self.subTest(category=category), self.assertRaisesRegex(
                     ValueError, f"{category} driver coverage fell from 4 to 2"):
                 drivers.check_coverage(previous, drivers.render(coverage_feed(*counts, copies=4)))
+
+    def test_shared_digest_must_retain_each_source_and_rule(self):
+        before = drivers.render(coverage_feed(4, 4, copies=2))
+        for category in drivers.FEEDS:
+            for field in ("source", "rule", "removed"):
+                feeds = coverage_feed(4, 4, copies=2)
+                if field == "removed":
+                    feeds[category] = coverage_feed(4, 4)[category]
+                else:
+                    prefix = "yaml/" if field == "source" else "LOLDrivers_"
+                    feeds[category] = feeds[category].replace(prefix, prefix + "other_", 1)
+                after = drivers.render(feeds)
+                with self.subTest(category=category, field=field):
+                    self.assertEqual(drivers.digest_sets(before), drivers.digest_sets(after))
+                    with self.assertRaisesRegex(ValueError, "rule/source"):
+                        drivers.check_coverage(before, after)
+        drivers.check_coverage(before, drivers.render(coverage_feed(4, 4, copies=3)))
 
     def test_complete_two_digest_candidate_cannot_replace_a_larger_index(self):
         previous = drivers.render(coverage_feed(8, 8))

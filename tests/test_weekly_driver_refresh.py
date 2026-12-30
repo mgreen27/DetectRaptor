@@ -30,7 +30,7 @@ GENERATOR = """
 import os
 from pathlib import Path
 
-from driver_source import check_coverage, digest_sets
+from driver_source import associations, check_coverage
 
 if __name__ == "__main__":
     root = Path(os.environ["FIXTURE"])
@@ -164,6 +164,22 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         self.assertTrue((self.root / "fallback-replayed").exists())
         self.assertTrue((self.root / "full-suite-ran").exists())
         self.assertTrue((self.root / "mft-ran").exists())
+
+    def test_shared_digest_source_loss_rejects_refresh_and_keeps_verified_file(self):
+        self.old = drivers.render(coverage_feed(4, 4, copies=2)).encode()
+        self.artifact.write_bytes(self.old)
+        (self.root / "old").write_bytes(self.old)
+        (self.root / "new").write_text(drivers.render(coverage_feed(4, 4)))
+        result = self.run_release("success", WEEKLY)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("rule/source", result.stderr)
+        self.assertFalse((self.root / "candidate-replayed").exists())
+        self.assertTrue((self.root / "fallback-replayed").exists())
+        self.assertTrue((self.root / "full-suite-ran").exists())
+        self.assertEqual(self.artifact.read_bytes(), self.old)
+        report = weekly.feed_health.read_state(self.root, "driver")
+        self.assertEqual((report["status"], report["current"]), ("retained", 8))
+        self.assertEqual(report["associations"]["current"], 16)
 
     def test_driver_promotion_reads_back_and_recovers_from_interference(self):
         replace = Path.replace

@@ -80,42 +80,49 @@ def render(feeds):
     return result
 
 
-def digest_sets(artifact):
-    """Keep a shared digest once in each applicable category."""
+def associations(artifact):
+    """Map each category and digest to its distinct source/rule pairs."""
     try:
         encoded, = re.findall(r'base64decode\(string="([^"]+)"\)', artifact)
         index = json.loads(gzip.decompress(base64.b64decode(encoded, validate=True)))
-        digests = {category: set() for category in FEEDS}
+        groups = {category: {} for category in FEEDS}
         for digest, entries in index.items():
-            categories = set()
+            if not entries:
+                raise ValueError("Missing driver attribution")
             for entry in entries:
                 meta = entry["Meta"]
-                if meta["hash"] != digest:
-                    raise ValueError("Mismatched driver digest")
-                categories.add(meta["category"])
-            if not categories:
-                raise ValueError("Missing driver attribution")
-            for category in categories:
-                digests[category].add(digest)
+                if meta["hash"] != digest or not meta["source"] or not entry["Rule"]:
+                    raise ValueError("Mismatched driver attribution")
+                pairs = groups[meta["category"]].setdefault(digest, set())
+                pairs.add((meta["source"], entry["Rule"]))
     except (AttributeError, KeyError, TypeError, ValueError, EOFError, OSError, zlib.error) as error:
         raise ValueError("Invalid LOLDrivers digest index") from error
-    if not all(digests.values()):
+    if not all(groups.values()):
         raise ValueError("Missing LOLDrivers digest category")
-    return digests
+    return groups
+
+
+def digest_sets(artifact):
+    """Keep a shared digest once in each applicable category."""
+    return {category: set(items) for category, items in associations(artifact).items()}
 
 
 def digest_counts(artifact):
-    return {category: len(items) for category, items in digest_sets(artifact).items()}
+    return {category: len(items) for category, items in associations(artifact).items()}
 
 
 def check_coverage(previous, candidate):
-    # A complete Git blob can contain an unexpectedly small upstream snapshot.
-    # Duplicate attributions or growth in the other category must not mask it.
-    before, after = digest_counts(previous), digest_counts(candidate)
+    # Whole digests may retire. Losing an attribution on a retained digest
+    # is invisible to the per-category count, even when a new source replaces it.
+    before, after = associations(previous), associations(candidate)
     for category in FEEDS:
-        if after[category] * 4 < before[category] * 3:
-            raise ValueError(f"{category} driver coverage fell from {before[category]} "
-                             f"to {after[category]} distinct digests")
+        old, new = before[category], after[category]
+        if len(new) * 4 < len(old) * 3:
+            raise ValueError(f"{category} driver coverage fell from {len(old)} "
+                             f"to {len(new)} distinct digests")
+        lost = sum(len(old[digest] - new[digest]) for digest in old.keys() & new.keys())
+        if lost:
+            raise ValueError(f"{category} lost {lost} rule/source associations on retained digests")
 
 
 def download_rules():

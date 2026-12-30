@@ -85,6 +85,98 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(self.report()["consecutive_failures"], 0)
         self.assertFalse(self.output.exists())
 
+    def test_altered_fallback_never_inherits_a_success_even_on_retry(self):
+        before = health.snapshot(self.root, "bootloaders", self.feed)
+        source = {"seed": "a" * 64}
+        health.update(self.root, "bootloaders", self.feed, before, "healthy", source)
+        verified = self.report()
+        original = self.csv.read_bytes()
+        with patch.object(weekly, "build", side_effect=OSError("offline")), patch.object(weekly, "validate"):
+            # Both a smaller pair and a same-count substitution can pass internal validation.
+            for count, rows in enumerate(("A,X\n", "A,X\nC,Z\n"), start=1):
+                self.csv.write_text("SHA256,AuthentiSHA256\n" + rows)
+                with self.assertRaisesRegex(ValueError, "last validated"):
+                    self.refresh()
+                state = health.read_state(self.root, "bootloaders")
+                self.assertEqual((state["status"], state["consecutive_failures"]), ("failed", count))
+                self.assertEqual(state["last_validated"]["output_sha256"], verified["output_sha256"])
+                self.assertIsNone(state["removed"])
+                self.assertEqual(self.report()["status"], "changed")
+                self.assertIsNone(self.report()["last_success_at"])
+                self.assertNotIn("source_sha256", self.report())
+            self.csv.write_bytes(original)
+            self.assertFalse(self.refresh())
+            restored = self.report()
+            self.assertEqual((restored["status"], restored["consecutive_failures"]), ("retained", 3))
+            self.assertEqual(restored["last_success_at"], verified["last_success_at"])
+            self.assertEqual(restored["source_sha256"], source)
+
+    def test_depleted_install_cannot_lower_the_next_candidate_guard(self):
+        original = self.csv.read_bytes()
+        reduced = b"SHA256,AuthentiSHA256\nA,X\n"
+        health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+
+        def build(root, stage, feed):
+            (stage / "csv").mkdir()
+            (stage / "vql").mkdir()
+            (stage / feed.outputs[0]).write_bytes(candidate)
+            (stage / feed.outputs[1]).write_text("original")
+
+        with patch.object(weekly, "build", build), patch.object(weekly, "validate"):
+            candidate = reduced
+            self.csv.write_bytes(reduced)
+            with self.assertRaisesRegex(ValueError, "last validated"):
+                self.refresh()
+            self.assertEqual(self.report()["status"], "changed")
+            # Even an inflated or unreadable install must not prevent an exact
+            # verified restoration. The restored candidate still runs validation.
+            self.csv.write_bytes(original + b"C,Z\nD,W\n")
+            candidate = original
+            self.assertTrue(self.refresh())
+            self.assertEqual(self.csv.read_bytes(), original)
+            self.assertEqual(self.report()["status"], "healthy")
+
+    def test_first_validated_retention_pins_both_members_without_claiming_freshness(self):
+        with patch.object(weekly, "build", side_effect=OSError("offline")), patch.object(weekly, "validate"):
+            self.assertFalse(self.refresh())
+            self.assertIsNone(self.report()["last_success_at"])
+            (self.root / self.feed.outputs[1]).write_text("altered")
+            with self.assertRaisesRegex(ValueError, "last validated"):
+                self.refresh()
+            self.assertEqual(self.report()["status"], "changed")
+
+    def test_corrupt_history_or_inconsistent_counts_do_not_reset_trust(self):
+        path = self.root / health.HEALTH / "bootloaders.json"
+        with patch.object(weekly, "build", side_effect=OSError("offline")), patch.object(weekly, "validate"):
+            health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+            report = json.loads(path.read_text())
+            path.write_text(json.dumps(dict(report, current=520)))
+            with self.assertRaisesRegex(ValueError, "coverage differs"):
+                self.refresh()
+            for corrupt in ("{", json.dumps(dict(report, current="invalid"))):
+                path.write_text(corrupt)
+                for attempt in (1, 2):
+                    with self.assertRaisesRegex(ValueError, "last validated"):
+                        self.refresh()
+                    state = health.read_state(self.root, "bootloaders")
+                    self.assertEqual(state["consecutive_failures"], attempt)
+            health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+            self.assertFalse(self.refresh())
+
+    def test_driver_association_deltas_are_separate_from_distinct_digest_counts(self):
+        from test_loldrivers_yara import drivers, coverage_feed
+        feed = weekly.DRIVER_YARA
+        path = self.root / feed.outputs[0]
+        path.write_text(drivers.render(coverage_feed(4, 4, copies=2)))
+        before = health.snapshot(self.root, "driver", feed)
+        path.write_text(drivers.render(coverage_feed(4, 4)))
+        health.update(self.root, "driver", feed, before, "healthy", {})
+        row = health.manifest(self.root, {"driver": feed})["driver"]
+        self.assertEqual((row["previous"], row["current"], row["added"], row["removed"]), (8, 8, 0, 0))
+        self.assertEqual(row["associations"], {"previous": 16, "current": 8, "added": 0, "removed": 8})
+        self.assertIn("Associations 16 → 8 (+0 / −8)", self.summary.read_text())
+        self.assertNotIn("LOLDrivers_", json.dumps(row))
+
     def test_invalid_fallback_fails_job_and_only_names_its_health_record(self):
         with patch.object(weekly, "build", side_effect=OSError("blocked")), \
                 patch.object(weekly, "validate", side_effect=ValueError("broken fallback")):

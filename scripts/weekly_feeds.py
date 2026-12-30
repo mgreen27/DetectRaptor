@@ -135,6 +135,11 @@ def csv_counts(path, keys):
 
 
 def check_counts(root, stage, feed):
+    # A manually replaced checkout cannot redefine the minimum for a fresh
+    # candidate. An exact restoration still goes through full native validation.
+    key = next((name for name, group in FEEDS.items() if group == feed), None)
+    if key and feed_health.check_recorded_coverage(root, stage, key, feed):
+        return
     # A 25% drop is allowed. Optional fields may be empty in both snapshots.
     if feed == DRIVER_YARA:
         from loldrivers_yara import check_coverage
@@ -282,6 +287,7 @@ def _refresh(root, name, feed, binary, sources):
     # Invalid fallback files must still fail the release.
     try:
         validate(root, name, feed, binary)
+        feed_health.check_fallback(root, "driver" if feed == DRIVER_YARA else name, feed)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"::error::No valid fallback for {name}: {error}", file=sys.stderr)
         raise
