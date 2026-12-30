@@ -96,8 +96,8 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   Defender settings and PowerShell version requests by their arguments.
   Confirm the result of a requested change independently.
 - **EVTX** accepts [DetectionRegex](docs/eventlogs-detection-review.md#selecting-evtx-rules)
-  to select rule IDs before scanning. `Detection.HitString` shows the first
-  text match for each rule. Event ID checks with a single dot leave it blank.
+  to select rule IDs before scanning. [Detection.HitString](docs/eventlogs-detection-review.md#reading-hitstring)
+  lists unique text matches in order, with one row per event and matching rule.
 
 ## Validation
 

@@ -68,16 +68,34 @@ selection. A valid expression matching no IDs makes no EvtxHunter calls.
 
 ### Reading HitString
 
-Each result shows the first complete match of its own rule, preserving case
-and any delimiters the expression consumes. The search uses EvtxHunter's
-formatted `EventData`, `UserData` and `Message` in that order. For example,
-an event 4688 containing `nltest RcLoNe rsync` produces a discovery hit
-with `nltest` and an exfiltration hit with `RcLoNe`. Repeated matches of the
-same rule do not create extra rows.
+`Detection.HitString` is an array of distinct, nonempty matches for one
+rule in one event. The search follows EvtxHunter's formatted `EventData`,
+`UserData` and `Message` in that order. Each full, non-overlapping match
+keeps its original case and any delimiters consumed by the expression.
+Exact repeats keep their first position. Case variants remain distinct.
+
+For example, a Security event 4688 containing
+`nltest RcLoNe rsync RcLoNe rclone` produces two rows.
+
+| Detection.ID | Detection.HitString |
+| --- | --- |
+| `win_domain_trust_discovery_execution` | `["nltest"]` |
+| `win_exfiltration_programs` | `["RcLoNe", "rsync", "rclone"]` |
 
 The log-clear and Defender-disabled rules use `.` to accept any text.
-Their `HitString` is empty because the event ID provides the evidence.
+They return `[]` because the event ID provides the evidence. A rule with
+only zero-length matches also retains its detection row with `[]`.
 Exclusions still apply to the whole formatted event for each rule.
+
+**Compatibility.** Earlier EVTX results stored a single string. For a
+notebook or export that needs the former first-match value from new rows,
+use the following projection.
+
+```vql
+SELECT EventTime, Computer, Detection.ID, Detection.Regex,
+       if(condition=Detection.HitString, then=Detection.HitString[0], else='') AS FirstHit
+FROM source(artifact="DetectRaptor.Windows.Detection.Evtx")
+```
 
 ### Editing EVTX rules
 

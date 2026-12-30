@@ -106,35 +106,83 @@ class EvtxDifferentialTests(unittest.TestCase):
         self.assertGreater(len(hits["ps-overlap"]), 1)
         self.assertTrue({"security-clear", "system-clear", "proxy", "web"} <= hits.keys())
         self.assertFalse({"bits-ignored", "wrong-channel", "wrong-id"} & hits.keys())
-        # Remove only the new field. Compare every old field and duplicate.
+        # Only HitString is absent from the reference. Compare every other field and duplicate.
         for row in shipped:
             detection = row["Detection"]
-            text = detection.pop("HitString")
+            matches = detection.pop("HitString")
+            self.assertIsInstance(matches, list)
             if detection["Regex"] == ".":
-                self.assertEqual(text, "")
+                self.assertEqual(matches, [])
             else:
-                self.assertIsInstance(text, str)
-                self.assertTrue(text, detection["ID"])
+                self.assertTrue(matches, detection["ID"])
+                self.assertTrue(all(isinstance(text, str) and text for text in matches))
+                self.assertEqual(len(matches), len(set(matches)))
         self.assertCountEqual(shipped, previous)
 
-    def test_first_hit_is_specific_to_the_rule_and_event(self):
+    def test_unique_matches_stay_in_one_row_per_event_and_rule(self):
         source = event_source({
-            "multi": event("security", 4688, "audit line\nNMAP.EXE  RcLoNe rsync  nltest"),
+            "multi": event("security", 4688, "audit line\nNMAP.EXE RcLoNe rsync RcLoNe rclone nltest"),
             "new-event": event("security", 4688, "megacmd", data={"CommandLine": "rsync"}),
-            "nested": event("bits", 59, "first.ZiP second.exe"),
+            "nested": event("bits", 59, "first.ZiP second.exe third.ZiP"),
             "user": event("powershell", 4104, user={"Text": "Invoke-WebRequest"}),
             "id-only": event("system.evtx", 104, "cleared"),
         })
         rows = collect(self.artifact, source, args=self.args)
         self.assertCountEqual(
             [(r["OSPath"], r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
-            [("multi", "win_enumeration_execution", "NMAP.EXE"),
-             ("multi", "win_exfiltration_programs", "RcLoNe"),
-             ("multi", "win_domain_trust_discovery_execution", "nltest"),
-             ("new-event", "win_exfiltration_programs", "rsync"),
-             ("nested", "win_sus_bitsjobs", ".ZiP"),
-             ("user", "win_powershell_web", "Invoke-WebRequest"),
-             ("id-only", "win_eventlog_clear", "")])
+            [("multi", "win_enumeration_execution", ["NMAP.EXE"]),
+             ("multi", "win_exfiltration_programs", ["RcLoNe", "rsync", "rclone"]),
+             ("multi", "win_domain_trust_discovery_execution", ["nltest"]),
+             ("new-event", "win_exfiltration_programs", ["rsync", "megacmd"]),
+             ("nested", "win_sus_bitsjobs", [".ZiP", ".exe"]),
+             ("user", "win_powershell_web", ["Invoke-WebRequest"]),
+             ("id-only", "win_eventlog_clear", [])])
+
+    def test_filtered_matches_follow_field_order_and_ignore_the_whole_event(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        # In "ababa", the overlapping "bab" must not become another match.
+        pattern = "a(ba)|ba(b)|later|first"
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            f"security,win_selected,Selected,^4688$,{pattern},suppress\n"
+            "security,win_other,Other,^4688$,first,\n")
+        source = event_source({
+            "ordered": event("security", 4688, "first later", data={"Text": "ababa"},
+                             user={"Text": "later aba"}),
+            "ignored": event("security", 4688, "suppress", data={"Text": "first later"}),
+        })
+        rows = collect(self.artifact, source, args=dict(self.args, DetectionRegex="^win_selected$"))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["OSPath"], "ordered")
+        detection = rows[0]["Detection"]
+        self.assertEqual(detection["ID"], "win_selected")
+        self.assertEqual(detection["Regex"], pattern)
+        self.assertEqual(detection["HitString"], ["aba", "later", "first"])
+
+    def test_long_event_preserves_boundaries_and_distinct_literal_values(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            r'security,win_marker,Marker,^4688$,"(?-i)Tag=[a-z.]+,[0-9]+|END$",'
+            "\n")
+        # No match at the first END. The second tag crosses the 64 KiB boundary.
+        text = "Tag=one.xyz,1 END".ljust(65520) + "Tag=two.xyz,2 tag=skip,3 Tag=one.xyz,1 END"
+        source = event_source({"long": event("security", 4688, text)})
+        rows = collect(self.artifact, source, args=self.args)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Detection"]["HitString"], ["Tag=one.xyz,1", "Tag=two.xyz,2", "END"])
+
+    def test_empty_matches_do_not_discard_the_detection_or_hide_later_text(self):
+        table = next(p for p in self.artifact["parameters"] if p["name"] == "IOCs")
+        table["default"] = (
+            "eventlog,id,name,eventid,rule,ignore\n"
+            "security,win_empty,Empty,^4688$,^,\n"
+            "security,win_mixed,Mixed,^4688$,^|hello|world,\n")
+        source = event_source({"empty": event("security", 4688, "hello hello world")})
+        rows = collect(self.artifact, source, args=self.args)
+        self.assertCountEqual(
+            [(r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
+            [("win_empty", []), ("win_mixed", ["hello", "world"])])
 
     def test_filtered_hits_are_the_exact_subset_of_default_hits(self):
         all_hits = collect(self.artifact, hunter(), args=self.args)
