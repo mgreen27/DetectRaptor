@@ -49,8 +49,11 @@ export: |
   LET DriverPaths(Services, WinDir) = SELECT
       AbsoluteDriverPath(RawPath=CleanDriverPath(Value=PathName), WinDir=WinDir) AS DriverPath
     FROM Services
-    WHERE PathName AND DriverPath =~ '''^[a-z]:\\(?:[^\\/:*?"<>|]+\\)*[^\\/:*?"<>|]+$'''
-      AND NOT DriverPath =~ '''\\[. ]+(\\|$)'''
+    -- Windows pathspec collapses repeated separators and interior "." components.
+    -- Reject parent traversal and ambiguous dot/space components before parsing.
+    WHERE PathName AND DriverPath =~ '''^[a-z]:\\+(?:[^\\/:*?"<>|]+\\+)*[^\\/:*?"<>|]+$'''
+      AND NOT DriverPath =~ '''\\(?:\x20|[. ]{2,})\\'''
+      AND NOT DriverPath =~ '''\\[. ]+$'''
   LET DriverDirs(Services, WinDir) = SELECT
       lowcase(string=pathspec(path_type='windows', parse=DriverPath).Dirname) + '/*' AS FolderGlob
     FROM DriverPaths(Services=Services, WinDir=WinDir)

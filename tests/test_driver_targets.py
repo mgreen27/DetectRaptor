@@ -26,6 +26,16 @@ def driver_fixture(digest):
 
 @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
 class DriverTargetTests(unittest.TestCase):
+    def driver_dirs(self, services):
+        exports = yaml.safe_load((ROOT / "vql/LolDriversYara.yaml").read_text())["export"]
+        rows = query(exports + """
+            SELECT FolderGlob FROM DriverDirs(
+                Services={ SELECT * FROM parse_json_array(data=ServicesJSON) },
+                WinDir=WindowsDirectory)
+        """, ServicesJSON=json.dumps([{"PathName": p} for p in services]),
+                     WindowsDirectory=r"C:\Windows")
+        return [r["FolderGlob"] for r in rows]
+
     def test_drive_root_preserves_sibling_scan_and_rejects_wildcards(self):
         services = [
             r'C:\Root.sys', r'"C:\ROOT.sys"', r'\??\D:\Second Driver.sys',
@@ -34,16 +44,31 @@ class DriverTargetTests(unittest.TestCase):
             r'E:\..\root.sys', r'E:\Vendor\..\root.sys', r'E:\Vendor\*', 'E:\\',
             r'\\host\share\a.sys',
         ]
-        exports = driver_fixture("0" * 64)["export"]
-        rows = query(exports + """
-            SELECT FolderGlob FROM DriverDirs(
-                Services={ SELECT * FROM parse_json_array(data=ServicesJSON) },
-                WinDir=WindowsDirectory)
-        """, ServicesJSON=json.dumps([{"PathName": p} for p in services]),
-                     WindowsDirectory=r"C:\Windows")
-        self.assertCountEqual([r["FolderGlob"] for r in rows], [
+        self.assertCountEqual(self.driver_dirs(services), [
             'c:/*', 'd:/*', r'c:\{guid}/*', r'c:\[test]/*', r'c:\vendor/*',
         ])
+
+    def test_redundant_separators_and_current_directories_preserve_wmi_targets(self):
+        services = [
+            r'C:\Two\\driver.sys', r'C:\\Three\driver.sys', r'C:\Four\.\driver.sys',
+            r'"C:\.\.\\Five\.\.\driver.sys"', r'D:\\.\root.sys',
+            r'%SystemRoot%\\.\Drivers\\test.sys', r'\??\E:\.\Tools\\test.sys',
+            # Equivalent spellings of the same directory must share one scan.
+            'F:/Vendor//./first.sys', r'f:\vendor\second.sys',
+        ]
+        self.assertCountEqual(self.driver_dirs(services), [
+            r'c:\two/*', r'c:\three/*', r'c:\four/*', r'c:\five/*', 'd:/*',
+            r'c:\windows\drivers/*', r'e:\tools/*', r'f:\vendor/*',
+        ])
+
+    def test_path_normalization_cannot_broaden_wmi_targets(self):
+        self.assertEqual(self.driver_dirs([
+            r'\\host\\share\.\a.sys', r'\\?\UNC\host\share\driver.sys',
+            r'\Device\HarddiskVolume3\\.\a.sys', r'\\SystemRoot\.\a.sys',
+            r'C:.\relative.sys', r'C:\.\..\driver.sys', r'C:\A\\..\\driver.sys',
+            r'C:\A\ .\driver.sys', r'C:\A\...\driver.sys', r'C:\A\ \driver.sys',
+            r'C:\A\.\*.sys', r'C:\\A\?.sys', r'C:\A\.', 'C:\\A\\.\\', 'C:\\\\',
+        ]), [])
 
     def test_literal_wmi_targets_never_expand_to_other_paths(self):
         content = b"fixture"

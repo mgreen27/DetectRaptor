@@ -91,6 +91,12 @@ could create false positives. Avoid editing the generated YAML directly.
   match because it shares a directory with a registered driver. An explicit
   `CustomTargetGlob` replaces discovery. Use a narrow glob to control I/O,
   especially in directories with large files.
+- Discovery requires an absolute local drive path after expanding supported
+  Windows prefixes. Windows path parsing collapses repeated separators and
+  interior `.` components before grouping directories. For example,
+  `C:\Vendor\\.\driver.sys` and `C:\Vendor\other.sys` yield one scan of
+  `C:\Vendor`. Discovery rejects parent traversal, ambiguous dot or space
+  components, wildcards and paths ending in a separator or `.` component.
 - The built-in path handles literal brackets and braces in discovered
   directory names. Custom YARA skips discovered directories with literal
   braces because its glob engine expands them. Unresolved device paths and
