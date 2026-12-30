@@ -9,6 +9,8 @@ import zlib
 
 import yaml
 
+import validate_yara_golden
+
 
 # Uncompressed read limits in the static vql/YaraFile.yaml.
 FILE_LIMITS = {"windows": 30_000_000, "linux": 2_000_000, "macos": 1_000_000}
@@ -70,6 +72,8 @@ def _replay(binary, path, data):
     if ("ERROR:yara:" in result.stderr or "[ERROR]" in result.stderr
             or hits != [{"Rule": "DetectRaptor_Weekly_Control", "Bytes": len(data)}]):
         raise ValueError(f"Native YARA replay failed for {path.name}: {result.stderr[-1200:]}")
+    if path.name.endswith("_process.yar"):
+        validate_yara_golden.process_match(binary, path)
 
 
 def validate(root, feed, binary):

@@ -8,12 +8,12 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from textwrap import indent
 import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
 import requests
-import yaml
 
 from native_vql import BINARY, ROOT
 
@@ -69,11 +69,12 @@ class WeeklyYaraTests(unittest.TestCase):
         self.assertEqual(forge.include_private_dependencies(
             [primary, base], [helper, base, rule("Unused")]), [base, helper, primary])
 
-    def process(self, platform, data):
-        (self.rules / f"full_{platform}_process.yar").write_bytes(data)
-        params = [{"name": "YaraRule", "default": data.decode()}]
-        (self.vql / f"YaraProcess{check.PROCESS[platform]}.yaml").write_text(
-            yaml.safe_dump({"parameters": params}))
+    def process(self, platform, data, root=None):
+        root = root or self.root
+        (root / f"yara/full_{platform}_process.yar").write_bytes(data)
+        name = f"YaraProcess{check.PROCESS[platform]}"
+        template = (ROOT / f"templates/{name}.template").read_text()
+        (root / f"vql/{name}.yaml").write_text(template.replace("%splitme%", indent(data.decode(), "        ")))
 
     def webshell(self, data, root=None):
         root = root or self.root
@@ -133,7 +134,7 @@ class WeeklyYaraTests(unittest.TestCase):
             return [{"Filename": path.name.removesuffix(".gz")}]
 
         # Staging has no trusted golden manifest. The checkout defines the
-        # six self-matches. macOS process rules still get the positive control.
+        # seven self-matches, including the macOS process bundle.
         with patch.object(weekly, "verify_yaml"), patch.object(check, "_replay") as replay, \
                 patch.object(golden, "self_match", side_effect=match) as self_match:
             for name, feed in weekly.FORGE.items():
@@ -199,8 +200,59 @@ class WeeklyYaraTests(unittest.TestCase):
         self.files()
         check.validate(self.root, "file", BINARY)
         for platform in check.PROCESS:
-            self.process(platform, RULE)
+            self.process(platform, self.process_fixture(platform))
         check.validate(self.root, "process", BINARY)
         self.process("macos", b"rule Example { condition: MissingHelper }\n")
         with self.assertRaisesRegex(ValueError, "full_macos_process"):
             check.validate(self.root, "process", BINARY)
+
+    @staticmethod
+    def process_fixture(platform, condition=None):
+        # Preserve every public name while replacing the source with inert
+        # test conditions. Never copy a shipped YARA bundle to a temp file.
+        path = ROOT / f"yara/full_{platform}_process.yar"
+        expected, probe = golden.PROCESS_PROBES[path.name]
+        names = sorted(n.decode() for n in check.public_rules(path))
+        names.remove(expected)
+        condition = condition or f"filesize == {len(probe)} or filesize > 256"
+        rules = [f"rule {expected} {{ condition: {condition} }}"]
+        rules.extend(f"rule {name} {{ condition: false }}" for name in names)
+        return ("\n".join(rules) + "\n").encode()
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_count_preserving_always_matching_candidates_fail_for_every_platform(self):
+        for platform in check.PROCESS:
+            self.process(platform, self.process_fixture(platform))
+        for platform in check.PROCESS:
+            with self.subTest(platform=platform):
+                self.process(platform, self.process_fixture(platform, "true"))
+                path = f"yara/full_{platform}_process.yar"
+                self.assertEqual(check.public_rules(self.root / path), check.public_rules(ROOT / path))
+                golden.self_match(BINARY, self.root / path)
+                with self.assertRaisesRegex(ValueError, "process probe"):
+                    check.validate(self.root, "process", BINARY)
+                self.process(platform, self.process_fixture(platform))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_process_refresh_keeps_all_previous_outputs_if_one_platform_loses_its_hit(self):
+        feed = weekly.FORGE["process"]
+        for platform in check.PROCESS:
+            self.process(platform, self.process_fixture(platform))
+        previous = {name: (self.root / name).read_bytes() for name in feed.outputs}
+
+        def build(root, stage, group):
+            (stage / "yara").mkdir()
+            (stage / "vql").mkdir()
+            # macOS still matches its own rule text, but loses its positive fixture.
+            for platform in check.PROCESS:
+                condition = "filesize > 256" if platform == "macos" else None
+                self.process(platform, self.process_fixture(platform, condition), stage)
+
+        with patch.object(weekly, "build", build), patch.object(weekly, "promote") as promote, \
+                patch.dict(os.environ, GITHUB_OUTPUT="", GITHUB_STEP_SUMMARY=""), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertFalse(weekly.refresh(self.root, "process", feed, BINARY))
+        self.assertIn("process probe failed for full_macos_process.yar", log.getvalue())
+        self.assertEqual(weekly.feed_health.read_state(self.root, "process")["status"], "retained")
+        promote.assert_not_called()
+        self.assertEqual({name: (self.root / name).read_bytes() for name in feed.outputs}, previous)

@@ -1,4 +1,4 @@
-"""Verify the six golden self-matches directly from the shipped rule bundles."""
+"""Check shipped YARA bundles in place using self-matches and inert process probes."""
 
 import gzip
 import json
@@ -15,8 +15,22 @@ BUNDLES = {
     "macos_file_bundle": "full_macos_file.yar.gz",
     "windows_process_bundle": "full_windows_process.yar",
     "linux_process_bundle": "full_linux_process.yar",
+    "macos_process_bundle": "full_macos_process.yar",
     "webshell_bundle": "webshells.yar",
 }
+# Review these pairs when a rule is retired. Never derive the expected
+# signature or input from the candidate. All three fixtures are plain text.
+PROCESS_PROBES = {
+    "full_windows_process.yar": (
+        "VOLEXITY_Apt_Malware_Win_Applejeus_Oct22", "HijackingLib.dll"),
+    "full_linux_process.yar": (
+        "VOLEXITY_Apt_Malware_Elf_Verdantbamboo_Paths", "bin/Release/net8.0/linux-x64/native/server"),
+    "full_macos_process.yar": (
+        "VOLEXITY_Apt_Malware_Macos_Vpnclient_Cc_Oct23",
+        "New file imported successfully.\nError in importing the File."),
+}
+BENIGN = ("DetectRaptor weekly validation\nLibrary.dll\nbin/Release/net8.0/linux-x64/native/client\n"
+          "New file imported successfully.")
 MAX_BYTES = 30_000_000
 # Data is both the original rules and their scan target. A match must come from
 # the bundle itself, independently of the weekly positive-control rule.
@@ -27,8 +41,21 @@ QUERY = f"""
     LIMIT 1
 """
 
+# Scan the unmodified bundle. An injected rule would mask a false positive
+# on the benign text. Multiple strings from the same rule count once.
+PROCESS_QUERY = f"""
+    LET Body <= read_file(filename=Bundle, length={MAX_BYTES})
+    LET Hits(Target) = SELECT Rule
+        FROM yara(rules=Body, accessor='data', files=Target, number=100)
+        GROUP BY Rule
+    LET PositiveHits <= SELECT * FROM Hits(Target=Probe)
+    LET BenignHits <= SELECT * FROM Hits(Target=Benign)
+    SELECT len(list=Body) AS Bytes, PositiveHits.Rule AS Positive, BenignHits.Rule AS Benign
+    FROM scope()
+"""
 
-def self_match(binary, path):
+
+def _scan(binary, path, query, label, *args):
     compressed = path.suffix == ".gz"
     if compressed:
         # Independently verify the uncompressed length and gzip checksum.
@@ -42,15 +69,29 @@ def self_match(binary, path):
     result = subprocess.run(
         [binary, "-v", "query", "--timeout=120", "--format=jsonl",
          "--env", f"Bundle={path}", "--env", "Accessor=" + ("gzip" if compressed else "file"),
-         QUERY], capture_output=True, text=True, timeout=130, check=True)
+         *args, query], capture_output=True, text=True, timeout=130, check=True)
     hits = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     # Velociraptor can log a YARA error even when the command exits zero.
     if ("[ERROR]" in result.stderr or "ERROR:" in result.stderr
-            or len(hits) != 1 or not isinstance(hits[0], dict)
-            or hits[0].get("Filename") != path.name or not hits[0].get("Rule")
-            or hits[0].get("Bytes") != size):
+            or len(hits) != 1 or not isinstance(hits[0], dict) or hits[0].get("Bytes") != size):
+        raise ValueError(f"Expected one full-length YARA {label} for {path.name}")
+    return hits[0]
+
+
+def self_match(binary, path):
+    hit = _scan(binary, path, QUERY, "self-match")
+    if hit.get("Filename") != path.name or not hit.get("Rule"):
         raise ValueError(f"Expected one full-length YARA self-match for {path.name}")
-    return [{"Filename": hits[0]["Filename"].removesuffix(".gz")}]
+    return [{"Filename": hit["Filename"].removesuffix(".gz")}]
+
+
+def process_match(binary, path):
+    expected, probe = PROCESS_PROBES[path.name]
+    hit = _scan(binary, path, PROCESS_QUERY, "process probe",
+                "--env", f"Probe={probe}", "--env", f"Benign={BENIGN}")
+    if hit.get("Positive") != [expected] or hit.get("Benign") != []:
+        raise ValueError(f"YARA process probe failed for {path.name}. Expected {expected} "
+                         f"on positive text only. Observed {hit}")
 
 
 def _expected(root):
@@ -75,7 +116,10 @@ def validate(root, binary):
     actual = {}
     for key, filename in BUNDLES.items():
         print(f"=== {key.replace('_', ' ')} ===", flush=True)
-        actual[key] = self_match(binary, root / "yara" / filename)
+        path = root / "yara" / filename
+        actual[key] = self_match(binary, path)
+        if filename.endswith("_process.yar"):
+            process_match(binary, path)
         print(json.dumps(actual[key], indent=2))
     if actual != expected:
         raise ValueError("YARA validation did not match the golden file.")
