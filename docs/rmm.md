@@ -26,17 +26,20 @@ Controlio range in cached feed data.
 
 ### Check the Applications notebook filter
 
-The **Detection Filter** example uses `Category =~ "Remote"`. It misses
-categories such as `RMM - AnyDesk`. Inspect the raw Applications rows or
-replace the example's `WHERE` line in your notebook to include both
-category prefixes.
+The Applications **Detection Filter** notebook selects the RMM and
+Remote Access categories. It includes `RMM - AnyDesk`, `Remote Access - VNC`
+and the older labels `RMM _ Guacamole` and `RMM. - MSP360`. It ignores
+unrelated categories that mention "Remote" only in a product name.
+
+If a saved notebook still filters on `Category =~ "Remote"`, replace its
+`WHERE` line or load the updated suggestion.
 
 ```vql
-WHERE Category =~ "^(RMM|Remote Access)"
+WHERE Category =~ "^(RMM[.]?|Remote Access)($| [-_] )"
 ```
 
-This filters the rows already returned by Applications. It cannot recover
-an uncollected program or search the other LolRMM sources.
+This filters existing Applications results. It does not search the other
+LolRMM sources.
 
 ## Count the evidence
 

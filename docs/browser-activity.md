@@ -80,13 +80,13 @@ BrowserExtensions derives Chromium IDs from manifest paths and Firefox IDs
 from `extensions.json`. Check that the `extsentry` tool was available
 before interpreting an empty result.
 
-**macOS coverage gap** — BrowserExtensions labels its macOS paths
-`macos` in `ExtensionTargets`. Clients reporting `darwin` from `info()`
-skip those rows. For that collection, change only the `OS` cells on the
-macOS rows to `darwin`. Keep the globs and all other platform rows intact.
-With Velociraptor 0.77.3 reporting `darwin`, the target filter selected
-zero default rows and all six macOS rows after this override. Check
-profile paths and read access separately.
+On macOS the six default profile patterns apply to clients reporting
+`darwin`. Existing `ExtensionTargets` tables can use either `macos` or
+`darwin` in the `OS` column. Keep one row per target. Check profile paths
+and read access separately.
+
+A hit requires a complete, nonempty extension ID. A fragment of a longer
+ID cannot identify that extension.
 
 Compare `extension_id`, `version`, `OSPath` and `Metadata` with the installed
 profile. `category`, `threat_type`, `reference_url` and `crx_sha256` come

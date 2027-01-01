@@ -4,8 +4,8 @@ description: |
   Detects browser extensions associated with known malicious or suspicious 
   activity by matching installed extension IDs against the extsentry dataset.
 
-  This artifact enumerates extensions across Chromium-based browsers on Windows, 
-  macOS, and Linux systems.
+  This artifact checks Chromium-based browsers and Firefox on Windows,
+  macOS and Linux. Only complete, nonempty extension IDs match.
 
   For Chromium-based browsers, extension identifiers are derived directly from 
   the filesystem path (Extensions/<extension_id>/<version>/manifest.json). 
@@ -36,6 +36,7 @@ parameters:
     default: auto
 
   - name: ExtensionTargets
+    description: Use macos or darwin for macOS profile paths.
     type: csv
     default: |
       Glob,Description,OS
@@ -71,12 +72,13 @@ sources:
   - query: |
       LET CurrentOS <= SELECT OS
         FROM info()
-      
+
+      -- Keep existing custom OS matches. The shipped Mac paths use macos.
       LET TargetGlobs <= SELECT *
         FROM ExtensionTargets
         WHERE OS =~ CurrentOS[0].OS
-      
-      
+           OR (CurrentOS[0].OS = 'darwin' AND OS =~ '^macos$')
+
       LET Extensions <= SELECT
           OSPath,
           Mtime,
@@ -126,7 +128,7 @@ sources:
             basename(path=dirname(path=OSPath)) AS version,
             parse_json(data=read_file(filename=OSPath, accessor=Accessor)) AS Metadata
           FROM Extensions
-          WHERE extension_id in ExtensionId
+          WHERE extension_id AND extension_id = ExtensionId
         })
         
       LET ff_hits = SELECT * FROM foreach(row=target_iocs,
@@ -142,10 +144,10 @@ sources:
             chrome_webstore_url,
             OSPath,
             Mtime,
-            version,
+            get(field='version') AS version,
             { SELECT * FROM FF_Extensions WHERE ExtensionId = extension_id } as Metadata
           FROM FF_Extensions
-          WHERE extension_id in ExtensionId
+          WHERE extension_id AND extension_id = ExtensionId
         })
         
       SELECT * 
