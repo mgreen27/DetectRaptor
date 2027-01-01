@@ -1,6 +1,6 @@
 eventlog,id,name,eventid,rule,ignore
 security,win_domain_trust_discovery_execution,T1482-Execution of Domain Trust Discovery Tools,^(4688|4648)$,adfind|adget|dsquery|nltest,
-security,win_enumeration_execution,T1046-Network and discovery tools,^(4688|4648)$,fscan.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpShares|PingCastle,
+security,win_enumeration_execution,T1046-Network and discovery tools,^(4688|4648)$,fscan(?:32|64|[_-][\w.-]*)?\.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpShares|PingCastle,
 security,win_exfiltration_programs,T1567.002-Execution of Exfiltration Programs,^(4688)$,meg\.exe|rclone|rsync|megacmd|megasync|megaclient,
 "{Security.evtx,System.evtx}",win_eventlog_clear,T1070.001-Windows Event Log Cleared,^(104|1102)$,.,
 system.evtx,win_sus_service,T1543.003-Suspicious Windows Service Creation,^(7045)$,echo|COMSPEC|powershell|\\(?:ADMIN|[A-Z])\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver,
