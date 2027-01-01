@@ -296,24 +296,88 @@ class MFTReplayTests(unittest.TestCase):
         self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
                               [(0, "rule-0"), (0, "rule-1000")])
 
-    def check_literal_filename(self, rule_id, positives, negatives, entry_type="File"):
+    def check_filenames(self, expected, entry_type="File"):
+        """Replay a {file name: matching rule IDs} table in Python and VQL."""
+        names = list(expected)
+        pairs = [(name, rule_id) for name in names for rule_id in expected[name]]
         artifacts = ("MFT", "Amcache") if entry_type == "File" else ("MFT",)
-        for name in artifacts:
+        for artifact_name in artifacts:
             cases = [
-                dict(CaseID=str(i), Artifact=name, EntryType=entry_type,
-                     FileName=filename, OSPath="C:\\Replay\\" + filename)
-                for i, filename in enumerate(positives + negatives)
+                dict(CaseID=str(i), Artifact=artifact_name, EntryType=entry_type,
+                     FileName=name, OSPath="C:\\Replay\\" + name)
+                for i, name in enumerate(names)
             ]
-            expected = [(i, rule_id) for i in range(len(positives))]
-            with self.subTest(artifact=name, rule=rule_id):
+            with self.subTest(artifact=artifact_name):
                 matches = replay_mft.replay(self.rules, cases)
                 self.assertCountEqual(
-                    [(int(row["CaseID"]), row["RuleID"]) for row in matches], expected)
+                    [(row["FileName"], row["RuleID"]) for row in matches], pairs)
                 if BINARY:
-                    artifact, reader, key = self.native_inputs(name, cases)
+                    artifact, reader, key = self.native_inputs(artifact_name, cases)
                     rows = collect(artifact, reader)
                     self.assertCountEqual(
-                        [(row[key], row["RuleID"]) for row in rows], expected)
+                        [(names[row[key]], row["RuleID"]) for row in rows], pairs)
+
+    def check_literal_filename(self, rule_id, positives, negatives, entry_type="File"):
+        self.check_filenames({**{name: (rule_id,) for name in positives},
+                              **{name: () for name in negatives}}, entry_type)
+
+    def test_versioned_and_renamed_tools_match(self):
+        # Names from release pages and sandbox reports, and common renames.
+        # Supporting files, longer words and names kept exact stay quiet.
+        defender_control = ("DR-MFT-TOOL-008", "DR-MFT-EVA-001")
+        for tool, expected in {
+            "CrackMapExec": {
+                "crackmapexec_x64.exe": ("DR-MFT-TOOL-006",), "cme.exe": ("DR-MFT-TOOL-006",),
+                "cme_helper.exe": (), "crackmapexec-notes.txt": (), "libcrackmapexec.exe": ()},
+            "DeadPotato": {
+                "DeadPotato-NET4.exe": ("DR-MFT-TOOL-007",),
+                "DeadPotato.cs": (), "NotDeadPotato.exe": ()},
+            "Defender Control": {
+                "DefenderControl.exe": defender_control, "Defender_Control.exe": defender_control,
+                "DefenderControl v2.1.exe": defender_control, "dControl.exe": defender_control,
+                "DefenderControl v1.6.rar": ("DR-MFT-TOOL-008",),
+                "DefenderControl_v2.1.zip": ("DR-MFT-TOOL-008",),
+                "DefenderControl.ini": (), "WindowsDefenderControl.exe": ()},
+            "Mimikatz": {
+                "mimikatz_x64.exe": ("DR-MFT-TOOL-039",), "mimikatz_trunk.zip": ("DR-MFT-TOOL-039",),
+                "mimikatz_trunk.7z": ("DR-MFT-TOOL-039",), "Invoke-Mimikatz.ps1": ("DR-MFT-TOOL-039",),
+                "mimikatz.log": (), "win_mimikatz.yml": ()},
+            "LaZagne and Rubeus": {
+                "laZagne_x64.exe": ("DR-MFT-CRED-001",), "Rubeus_v4.5.exe": ("DR-MFT-CRED-001",),
+                "Rubeus.exe.config": (), "lazagne.txt": (), "hydra-gtk.exe": ()},
+            "ProcDump": {
+                "procdump64a.exe": ("DR-MFT-CRED-002",), "procdump64.exe": ("DR-MFT-CRED-002",),
+                "procdump64b.exe": (), "procdumper.exe": ()},
+            "PetitPotam": {
+                "PetitPotam_x64.exe": ("DR-MFT-CRED-005",), "PetitPotam.vcxproj": ()},
+            "Restic": {
+                "restic.exe": ("DR-MFT-XFER-004",),
+                "restic_0.18.0_windows_amd64.exe": ("DR-MFT-XFER-004",),
+                "resticprofile.exe": (), "restic_notes.txt": ()},
+            "Process Hacker": {
+                "processhacker-2.39-setup.exe": ("DR-MFT-EVA-002",),
+                "processhacker.exe.config": (), "processhacker.sys": ()},
+            "EDRSilencer": {
+                "EDRSilencer_x64.exe": ("DR-MFT-EVA-003",), "EDRSilencer.c": ()},
+            "Scanners": {
+                "fscan32.exe": ("DR-MFT-DISC-002",), "fscan64.exe": ("DR-MFT-DISC-002",),
+                "fscan_2.2.2_windows_x64.exe": ("DR-MFT-DISC-002",),
+                "Advanced_IP_Scanner_2.5.4594.1.exe": ("DR-MFT-DISC-002",),
+                "Advanced_Port_Scanner_2.5.3869.exe": ("DR-MFT-DISC-002",),
+                "advanced_ip_scanner_console.exe": ("DR-MFT-DISC-002",),
+                "fscanner.exe": (), "advanced_ip_scanner_de_de.qm": ()},
+            "SharpHound": {
+                "SharpHound_v2.7.2_windows_x86.zip": ("DR-MFT-DISC-003",),
+                "SharpHound-v2.0.1.exe": ("DR-MFT-DISC-003",), "SharpHound.pdb": ()},
+            "Nmap": {
+                "nmap-7.993-setup.exe": ("DR-MFT-DISC-004",), "nmapper.exe": (),
+                "brand-nmap.svg": (), "Everything-1.4.1.1026.x64-Setup.exe": ()},
+            "ExtraPuTTY": {
+                "ExtraPuTTY-0.30-2016-01-28-installer.exe": ("DR-MFT-RMM-053",),
+                "ExtraPuTTY-0.29-RC2-installer.exe": ("DR-MFT-RMM-053",), "ExtraPuTTY.chm": ()},
+        }.items():
+            with self.subTest(tool=tool):
+                self.check_filenames(expected)
 
     def test_gosecretsdump_matches_any_version(self):
         # Release builds carry a version. Building from source gives the bare name.

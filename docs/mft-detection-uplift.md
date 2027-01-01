@@ -392,7 +392,7 @@ coverage.
 - `csv/MFT_RMM_Coverage.csv` records every generated, excluded, or overridden
   source.
 
-Current output contains 265 generated LOLRMM rules, 33 curated overrides, and
+Current output contains 264 generated LOLRMM rules, 34 curated overrides, and
 74 exclusions, including sources without usable Windows filename indicators.
 
 ### Post-hunt DLL and Local Temp tuning
@@ -614,6 +614,31 @@ The 396-rule snapshot covers 789 cases, or 312,444 estimated rule evaluations
 per iteration. Exact match and timing metrics are regenerated
 during validation because they vary with rule tuning and development-host
 performance.
+
+### Versioned and renamed tools
+
+Exact names missed the file names that projects publish. Examples are
+`gosecretsdump_win_v0.2.0.exe`, `DeadPotato-NET4.exe`, `fscan32.exe`,
+`procdump64a.exe`, `restic_0.18.0_windows_amd64.exe`, `nmap-7.993-setup.exe`
+and `Advanced_IP_Scanner_2.5.4594.1.exe`.
+
+- Distinctive names now accept a suffix before a fixed extension. This covers
+  CrackMapExec, DeadPotato, Defender Control, EDRSilencer, ExtraPuTTY,
+  gosecretsdump, LaZagne, Mimikatz, PetitPotam, Process Hacker, Rubeus,
+  SharpHound and the Advanced IP and Port Scanners.
+- fscan, Nmap and Restic need a separator or a known architecture after the
+  name, so `fscanner.exe` and `resticprofile.exe` don't match.
+- The Mimikatz rule also covers `Invoke-Mimikatz.ps1` and the release archive.
+  The Defender Control and SharpHound rules cover release archives too.
+- Short or common names such as `cme`, `hydra`, `john`, `ns` and `everything`
+  stay exact. A suffix would add noise.
+- `DR-MFT-RMM-053` is a curated override, because LOLRMM lists a single
+  ExtraPuTTY release.
+
+Translation files, icons, logs and configuration files still don't match.
+The rules keep their confidence, because the fixed part of the name identifies
+the tool. Match and non-match names for every rule are in
+[the replay tests](../tests/test_mft_replay.py).
 
 ## Current acceptance state
 

@@ -16,8 +16,8 @@ DR-MFT-TOOL-006,COVERAGE-DR-MFT-TOOL-006,MFT,File,crackmapexec.exe,C:\Replay\cra
 DR-MFT-TOOL-006,COVERAGE-DR-MFT-TOOL-006-Amcache,Amcache,File,crackmapexec.exe,C:\Replay\crackmapexec.exe,True,
 DR-MFT-TOOL-007,COVERAGE-DR-MFT-TOOL-007,MFT,File,DeadPotato.exe,C:\Replay\DeadPotato.exe,True,
 DR-MFT-TOOL-007,COVERAGE-DR-MFT-TOOL-007-Amcache,Amcache,File,DeadPotato.exe,C:\Replay\DeadPotato.exe,True,
-DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008,MFT,File,DefenderControl.exe,C:\Replay\DefenderControl.exe,True,DR-MFT-EVA-001
-DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008-Amcache,Amcache,File,DefenderControl.exe,C:\Replay\DefenderControl.exe,True,DR-MFT-EVA-001
+DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008,MFT,File,Disable Defender.exe,C:\Replay\Disable Defender.exe,True,
+DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008-Amcache,Amcache,File,Disable Defender.exe,C:\Replay\Disable Defender.exe,True,
 DR-MFT-TOOL-009,COVERAGE-DR-MFT-TOOL-009,MFT,File,Direct HTTP Tunnel.exe,C:\Replay\Direct HTTP Tunnel.exe,True,
 DR-MFT-TOOL-009,COVERAGE-DR-MFT-TOOL-009-Amcache,Amcache,File,Direct HTTP Tunnel.exe,C:\Replay\Direct HTTP Tunnel.exe,True,
 DR-MFT-TOOL-010,COVERAGE-DR-MFT-TOOL-010,MFT,File,DomainPasswordSpray.ps1,C:\Replay\DomainPasswordSpray.ps1,True,
@@ -80,8 +80,8 @@ DR-MFT-TOOL-038,COVERAGE-DR-MFT-TOOL-038,MFT,File,vulnrecon.exe,C:\Replay\vulnre
 DR-MFT-TOOL-038,COVERAGE-DR-MFT-TOOL-038-Amcache,Amcache,File,vulnrecon.exe,C:\Replay\vulnrecon.exe,True,
 DR-MFT-XFER-001,COVERAGE-DR-MFT-XFER-001,MFT,File,OneDrive.exe,C:\Replay\OneDrive.exe,True,
 DR-MFT-XFER-001,COVERAGE-DR-MFT-XFER-001-Amcache,Amcache,File,OneDrive.exe,C:\Replay\OneDrive.exe,True,
-DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039,MFT,File,mimikatz.exe,C:\Replay\mimikatz.exe,True,
-DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039-Amcache,Amcache,File,mimikatz.exe,C:\Replay\mimikatz.exe,True,
+DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039,MFT,File,mimilove.exe,C:\Replay\mimilove.exe,True,
+DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039-Amcache,Amcache,File,mimilove.exe,C:\Replay\mimilove.exe,True,
 DR-MFT-CRED-001,COVERAGE-DR-MFT-CRED-001,MFT,File,AccountRestore.exe,C:\Replay\AccountRestore.exe,True,
 DR-MFT-CRED-001,COVERAGE-DR-MFT-CRED-001-Amcache,Amcache,File,AccountRestore.exe,C:\Replay\AccountRestore.exe,True,
 DR-MFT-CRED-002,COVERAGE-DR-MFT-CRED-002,MFT,File,procdump.exe,C:\Replay\procdump.exe,True,
@@ -279,8 +279,6 @@ DR-MFT-RMM-244,COVERAGE-DR-MFT-RMM-244,MFT,File,EricomConnectRemoteHost.exe,C:\R
 DR-MFT-RMM-244,COVERAGE-DR-MFT-RMM-244-Amcache,Amcache,File,EricomConnectRemoteHost.exe,C:\Replay\EricomConnectRemoteHost.exe,True,
 DR-MFT-RMM-245,COVERAGE-DR-MFT-RMM-245,MFT,File,ERAAgent.exe,C:\Replay\ERAAgent.exe,True,
 DR-MFT-RMM-245,COVERAGE-DR-MFT-RMM-245-Amcache,Amcache,File,ERAAgent.exe,C:\Replay\ERAAgent.exe,True,
-DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053,MFT,File,ExtraPuTTY-0.30-2016-01-28-installer.exe,C:\Replay\ExtraPuTTY-0.30-2016-01-28-installer.exe,True,
-DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053-Amcache,Amcache,File,ExtraPuTTY-0.30-2016-01-28-installer.exe,C:\Replay\ExtraPuTTY-0.30-2016-01-28-installer.exe,True,
 DR-MFT-RMM-054,COVERAGE-DR-MFT-RMM-054,MFT,File,ezHelpManager.exe,C:\Replay\ezHelpManager.exe,True,DR-MFT-RMM-245
 DR-MFT-RMM-054,COVERAGE-DR-MFT-RMM-054-Amcache,Amcache,File,ezHelpManager.exe,C:\Replay\ezHelpManager.exe,True,DR-MFT-RMM-245
 DR-MFT-RMM-246,COVERAGE-DR-MFT-RMM-246,MFT,File,CoreAgentService.exe,C:\Replay\CoreAgentService.exe,True,
@@ -757,3 +755,5 @@ DR-MFT-RMM-324,COVERAGE-DR-MFT-RMM-324,MFT,File,RemSupp.exe,C:\Replay\RemSupp.ex
 DR-MFT-RMM-324,COVERAGE-DR-MFT-RMM-324-Amcache,Amcache,File,RemSupp.exe,C:\Replay\RemSupp.exe,True,
 DR-MFT-RMM-352,COVERAGE-DR-MFT-RMM-352,MFT,File,installer.exe,C:\Users\A\AppData\Local\remsupp-updater\installer.exe,True,
 DR-MFT-RMM-352,COVERAGE-DR-MFT-RMM-352-Amcache,Amcache,File,installer.exe,C:\Users\A\AppData\Local\remsupp-updater\installer.exe,True,
+DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053,MFT,File,ExtraPuTTY.exe,C:\Replay\ExtraPuTTY.exe,True,
+DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053-Amcache,Amcache,File,ExtraPuTTY.exe,C:\Replay\ExtraPuTTY.exe,True,

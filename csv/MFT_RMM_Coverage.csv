@@ -72,7 +72,6 @@ endar,Endar,Excluded,DR-MFT-RMM-380,0,,,No safe Windows filename indicator,1
 ericom_accessnow,Ericom AccessNow,Generated,DR-MFT-RMM-243,2,^accessserver.*\.exe$|^accessserver\.exe$,,,1
 ericom_connect,Ericom Connect,Generated,DR-MFT-RMM-244,2,^EricomConnectRemoteHost.*\.exe$|^ericomconnectconfigurationtool\.exe$,,,1
 eset_remote_administrator,ESET Remote Administrator,Generated,DR-MFT-RMM-245,5,^ERAAgent\.exe$|^einstaller\.exe$|^era\.exe$|^eratool\.exe$|^ezhelp.*\.exe$,,,1
-extraputty,ExtraPuTTY,Generated,DR-MFT-RMM-053,1,^ExtraPuTTY-0\.30-2016-01-28-installer\.exe$,,,1
 ezhelp,ezHelp,Generated,DR-MFT-RMM-054,3,^ezHelpManager\.exe$|^ezhelpclient\.exe$|^ezhelpclientmanager\.exe$,,,1
 faronics_core,Faronics Core,Generated,DR-MFT-RMM-246,3,^CoreAgentService\.exe$|^FaronicsCoreAgent\.exe$|^FCAForStartupMonitor\.msi$,,,1
 faronics_deep_freeze,Faronics Deep Freeze,Generated,DR-MFT-RMM-247,8,^DFC\.exe$|^DFServEx\.exe$|^DFServ\.exe$|^DFWks\.exe$|^CloudWksInstall\.exe$|^DFInst\.exe$|^DFStdInstall\.exe$|^DFStd\.exe$,,,1
@@ -371,3 +370,4 @@ net_monitor_for_employees,RMM - Net Monitor for Employees,Override,DR-MFT-RMM-29
 ,RMM - Net Monitor for Employees WinPTY in Product Path,Override,DR-MFT-RMM-351,,^winpty-agent(64)?\.exe$,,Generic WinPTY helper restricted to the upstream Net Monitor for Employees product path,
 remsupp,RMM - RemSupp,Override,DR-MFT-RMM-324,,^(RemSupp|Uninstall RemSupp)\.exe$,,RemSupp product-specific binaries; https://lolrmm.io/tools/remsupp,
 ,RMM - RemSupp Updater Installer in Product Path,Override,DR-MFT-RMM-352,,^installer\.exe$,,Generic updater installer basename restricted to the upstream RemSupp product path,
+extraputty,RMM - ExtraPuTTY,Override,DR-MFT-RMM-053,,^ExtraPuTTY.*\.exe$,,ExtraPuTTY installers of any version; https://lolrmm.io/tools/extraputty,
