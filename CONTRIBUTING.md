@@ -83,6 +83,10 @@ Add focused regression tests under [tests/](tests/). Keep the
 hashes unchanged. Record expected matches and quiet cases independently of
 the implementation. Propose a new corpus version separately if needed.
 
+When combining custom expressions, the prefilter closes an open RE2
+literal quote (`\Q`) at the end of its expression. Each detection still uses
+and reports its original rule wherever the regex is exposed.
+
 ## Rebuild offline
 
 To reproduce the release workflow's offline build, run this from the root.
@@ -141,6 +145,10 @@ the pinned Exchange importer. It verifies the archive locally without
 publishing it.
 
 ## Open a pull request
+
+Use the [pull request template](.github/pull_request_template.md) and
+remove sections that do not apply. Link the relevant
+[operator guide](docs/README.md) if the change affects collection or triage.
 
 - Describe the detection or workflow change, its source and any changes to
   result fields or defaults. Include a migration example for affected filters.

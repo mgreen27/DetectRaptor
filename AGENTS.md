@@ -2,7 +2,9 @@
 
 DetectRaptor ships Velociraptor YAML definitions in `vql/` and supporting
 IOC and YARA data. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
-source ownership, build order and pull request guidance.
+source ownership, build order and pull request guidance. Update the
+[operator guides](docs/README.md) when changing collection defaults,
+result fields or the interpretation of a finding.
 
 ## Before editing
 

@@ -6,6 +6,19 @@ default. Preview returns `Artifact`, `CostClass`, `Warning` and
 previously relied on the broad default should review the new selection before
 changing their arguments.
 
+## Grouping artifacts
+
+Each selected row creates a separate hunt with one artifact. If a notebook
+needs results from multiple artifacts, select them together in a single
+client collection or hunt. For example, collect MFT and Amcache together
+for [exact path correlation](mft.md#compare-mft-and-amcache).
+
+See [collection groups](README.md#preview-separate-hunts) for tested
+preview filters covering RMM, file records and Windows commands.
+`ArtifactRegex` selects artifacts by name. Set artifact-specific options
+such as `DetectionRegex` in a direct collection or hunt. The StartHunts
+CSV reader uses the five columns listed below and ignores any others.
+
 ## Choose targets
 
 1. Leave `TestTargeting=Y` and set `TargetCost`. Each class selects
