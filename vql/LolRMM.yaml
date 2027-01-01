@@ -9,6 +9,11 @@ description: |
   
   NOTE: This artifact may not detect RMMs that are not installed, renamed or 
   using custom DNS.
+
+  ResolvedDomains shows the matching feed product in Name. Shared GitHub
+  services and general Zoho domains have Low DNSSpecificity. Corroborate
+  them with program or process evidence before attributing an installation.
+  The tagging notebook skips those DNS matches.
   
   Special thanks to Herbert Bärschneider for inspiring this artifact on the 
   Artifact Exchange. :)
@@ -33,22 +38,91 @@ sources:
                 ToolName='DetectRaptorLolRMM',
                 IsExecutable='N' )
       
-      LET lolrmm_csv <= SELECT Name, Description, LolRMMLink, PathRegex, DomainRegex 
+      -- Match complete path components. Bare names such as tmate may also
+      -- be Windows executables. A final backslash introduces a subtree.
+      LET PathTerm(Term, Product) = if(
+          condition=Term =~ '''(?i)^\Q^connect\.exe$\E$''',
+          -- Three products share Connect.exe. Require the corresponding
+          -- product directory in the same alternative as the executable.
+          then='''\Q''' + Product + '''\E[\\/](?:.*[\\/])?connect\.exe$''',
+          else=if(condition=Term =~ '''(?:^|\\\\)[a-zA-Z0-9_ -]+$''',
+              then=Term + '''(?:\.exe$)?''',
+              else=if(condition=Term =~ '''\\\\$''', then=Term + '.*', else=Term)))
+      LET PathPattern(Pattern, Product) = if(condition=Pattern,
+          then='''(?:^|[\\/])(?:''' + regex_replace(source=Pattern, re='[^|]+',
+              replace_lambda='x=>PathTerm(Term=x, Product=Product)') + ''')(?:$|[\\/])''',
+          else='')
+
+      -- Product names are literal labels. Keep the older spelling without
+      -- parentheses too, and accept attached versions such as TeamViewer15.
+      LET Literal(Label) = regex_replace(source=Label,
+          re='''[\\.+*?()|[\]{}^$]''', replace='''\$0''')
+      -- Reviewed executable, path and PE metadata spellings from LolRMM.
+      -- Require a full display name, allowing a separate numeric version.
+      LET DisplayAliases <= dict(
+          TeamViewer='TeamViewerHost', NinjaRMM='NinjaRMMAgent',
+          Atera='AteraAgent', Lavawall='LavawallWin', RdViewer='RdViewerPro',
+          Tanium='TaniumClient', TrustConnect='TrustConnectAgent',
+          VNC='VNCViewer', RemotePC='RemotePCService', SimpleHelp='SimpleHelpCustomer')
+      LET ProductPattern(Label, Alias) = if(condition=Label,
+          then='''(?:^|[^\pL\pN])(?:''' + Literal(Label=Label)
+              + if(condition=Label =~ ''' \([^)]+\)$''',
+                  then='|' + Literal(Label=regex_replace(source=Label, re='[()]', replace='')),
+                  else='')
+              + ')' + if(condition=Label =~ '''\d$''', then='', else='''(?:v?\d+)?''')
+              + '''(?:$|[^\pL\pN])'''
+              + if(condition=Alias, then='|^' + Literal(Label=Alias)
+                  + '''(?:\s+v?\d+(?:\.\d+)*)?$''', else=''),
+          else='')
+
+      -- The feed ends each DNS alternative with $. Apply that anchor once
+      -- after the optional root dot. Keep the leading ^ on exact IPs.
+      LET DomainPattern(Pattern) = if(condition=Pattern,
+          then='''(?:^|\.)(?:''' + regex_replace(source=Pattern,
+              re='''\$(\||$)''', replace='$1') + ''')\.?$''', else='')
+
+      -- Servers may still cache a Controlio launcher pattern with an invalid range.
+      LET lolrmm_csv <= SELECT Name, Description, LolRMMLink,
+            ProductPattern(Label=Name, Alias=get(item=DisplayAliases, member=Name, default='')) AS NameRegex,
+            PathPattern(Pattern=regex_replace(source=PathRegex,
+                re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]'), Product=Name) AS PathRegex,
+            DomainPattern(Pattern=DomainRegex) AS DomainRegex
         FROM parse_csv(filename=lolrmm[0].OSPath)
-        
-      LET AllNameRegex <= join(array=filter(list=lolrmm_csv.Name, regex="^[^$]"),sep='|')
+
+      LET AllNameRegex <= join(array=filter(list=lolrmm_csv.NameRegex, regex="^[^$]"),sep='|')
       LET AllPathRegex <= join(array=filter(list=lolrmm_csv.PathRegex, regex="^[^$]"),sep='|')
                 
+      -- Some feed directories identify a vendor or a different VNC product.
+      -- Narrow only alternatives ending in a shared directory wildcard.
+      -- A matching display name still stands alone. Keep process rules intact.
+      LET Subdirectory(Pattern, Parent, Child) = regex_replace(source=Pattern,
+          re='''\Q\\''' + Parent + '''\\.*\E([|)])''',
+          replace='''\\''' + Parent + '''\\''' + Child + '$1')
+      LET InstallPattern(Product, Pattern) = if(
+          condition=Product = 'Yandex.Disk',
+          then=Subdirectory(Pattern=Pattern, Parent='Yandex', Child='''(?:Yandex[. ]?)?Disk\d*(?:\.exe)?'''),
+          else=if(condition=Product = 'Free Tools Launcher',
+              then=Subdirectory(Pattern=Pattern, Parent='ManageEngine', Child='''(?:ManageEngine )?Free Tools(?: Launcher)?'''),
+              else=if(condition=Product IN ('TigerVNC', 'SmartCode Web VNC'),
+                  then=Subdirectory(Pattern=Pattern, Parent='TightVNC', Child=Literal(Label=Product)),
+                  else=Pattern)))
+      LET installed_csv <= SELECT *, InstallPattern(Product=Name, Pattern=PathRegex) AS InstallRegex
+        FROM lolrmm_csv
+
+      -- InstallLocation may omit its terminal separator. Never append one
+      -- to process paths, where a directory glob must exclude a bare file.
+      LET InstallMatch(Location, Pattern) = Location =~ Pattern
+          OR (Location AND Location + '\\' =~ Pattern)
       LET program_hits = SELECT * FROM Artifact.Windows.Sys.Programs()
         WHERE DisplayName =~ AllNameRegex
-            OR ProcessName =~ AllPathRegex
+            OR InstallMatch(Location=InstallLocation, Pattern=AllPathRegex)
         
       SELECT * FROM foreach(row=program_hits, 
                 query={
                     SELECT _Source as Source,
                         Name,Description,LolRMMLink, 
                         dict( 
-                            PathRegex = PathRegex,
+                            PathRegex = InstallRegex,
                             DomainRegex=DomainRegex
                                 ) as HitRegex,
                         dict(
@@ -60,10 +134,10 @@ sources:
                             UninstallString=UninstallString,
                             InstallDate=InstallDate
                                 ) as Event
-                    FROM lolrmm_csv
+                    FROM installed_csv
                     WHERE 
-                        ( Name AND DisplayName =~ Name )
-                        OR ( PathRegex AND InstallLocation =~ PathRegex )
+                        ( NameRegex AND DisplayName =~ NameRegex )
+                        OR ( InstallRegex AND InstallMatch(Location=InstallLocation, Pattern=InstallRegex) )
                 },workers=20)
       WHERE NOT ( Name = 'ToDesk' AND Event.DisplayName =~ '^Autodesk' )
                 
@@ -89,7 +163,7 @@ sources:
                             ) as HitRegex,
                     dict(
                         Pid=Pid,
-                        ProcessName=Name,
+                        ProcessName=ProcessName,
                         Exe=Exe,
                         CommandLine=CommandLine,
                         VersionInformation=VersionInformation,
@@ -105,13 +179,24 @@ sources:
 
   - name: ResolvedDomains
     query: |
-      LET dns_hits = SELECT Name as DNSName, *, _Source as Source FROM Artifact.Windows.System.DNSCache()
-        WHERE DNSName =~ join(array=filter(list=lolrmm_csv.DomainRegex, regex="^[^$]"),sep='|')
+      -- Score the matching feed entry, not every product on the DNS record.
+      -- A general Zoho wildcard also covers mail and account services.
+      LET SharedService(Host, Product) =
+          Host =~ '''(?:^|\.)(?:github\.com|githubusercontent\.com|ghcr\.io)\.?$'''
+          OR (Product = 'Zoho Assist'
+              AND Host =~ '''\.zoho\.(?:com(?:\.au|\.cn)?|eu|in)\.?$'''
+              AND NOT Host =~ '''(?:^|\.)assist\.zoho\.(?:com(?:\.au|\.cn)?|eu|in)\.?$''')
+      LET AllDomainRegex <= join(array=filter(list=lolrmm_csv.DomainRegex, regex="^[^$]"),sep='|')
+      LET dns_hits = SELECT Name as DNSName, *, _Source as Source
+        FROM Artifact.Windows.System.DNSCache()
+        WHERE NOT DNSName =~ '''^\.|\.\.''' AND DNSName =~ AllDomainRegex
         
       SELECT * FROM foreach(row=dns_hits, 
                 query={
                     SELECT Source, 
                         Name,Description,LolRMMLink, 
+                        if(condition=SharedService(Host=DNSName, Product=Name),
+                           then='Low', else='Standard') AS DNSSpecificity,
                         dict( PathRegex = PathRegex,
                               DomainRegex=DomainRegex
                             ) as HitRegex,
@@ -157,24 +242,25 @@ sources:
             /*
             ## DNS resolver RMM summary
             */
-            LET results <= SELECT *
+            LET results <= SELECT *,
+                get(item=scope(), member='DNSSpecificity', default='Unknown') AS DNSSpecificity
               FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM/ResolvedDomains")
 
-            LET x(name) = SELECT *, Event.DNSName as DNSName FROM results 
-              WHERE Name = name
+            LET x(Product, Level) = SELECT Event.DNSName AS DNSName FROM results
+              WHERE Name = Product AND DNSSpecificity = Level
               GROUP BY DNSName
 
-            LET y(name) = SELECT *, Event.Record as Record FROM results 
-              WHERE Name = name
+            LET y(Product, Level) = SELECT Event.Record AS Record FROM results
+              WHERE Name = Product AND DNSSpecificity = Level
               GROUP BY Record
 
-            SELECT Name,Description,
+            SELECT Name, Description, DNSSpecificity,
                   count() as Total,
-                  x(name=Name).DNSName as DNSNames,
-                  y(name=Name).Record as Records
+                  x(Product=Name, Level=DNSSpecificity).DNSName as DNSNames,
+                  y(Product=Name, Level=DNSSpecificity).Record as Records
               FROM results
-              GROUP BY Name,Description
-              
+              GROUP BY Name, Description, DNSSpecificity
+
       - type: vql_suggestion
         name: Add Tags and stack all results
         template: |
@@ -183,10 +269,13 @@ sources:
             */
             
             LET DoIt = False
-            SELECT *, 
-                if(condition=DoIt, 
-                    then= label(client_id=ClientId,op='set',labels='RMM:' + Name),
-                    else= 'Set DotIt as True to add tag - RMM:' + Name)  as Tag
+            SELECT *,
+                if(condition=Event.DNSName AND NOT get(item=scope(),
+                        member='DNSSpecificity') = 'Standard',
+                    then='Confirm DNS evidence with a program or process before tagging.',
+                    else=if(condition=DoIt,
+                        then=label(client_id=ClientId,op='set',labels='RMM:' + Name),
+                        else='Set DoIt to True to add tag - RMM:' + Name)) as Tag
             FROM chain(
                     a= { SELECT * FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM") },
                     b= { SELECT * FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM/Processes") },
@@ -195,4 +284,4 @@ sources:
                 -- Try to filter by individual event to ensure we dont filter out TPs masquerading
                 AND NOT Event.DisplayName = 'Rapid7 Insight Agent' 
                 AND NOT ( Event.Authenticode.SubjectName = "C=US, ST=Massachusetts, L=Boston, O=Rapid7 LLC, CN=Rapid7 LLC" AND Event.Authenticode.Trusted = "trusted" ) 
-                AND NOT Event.DNSName =~ '''\.rapid7\.com$'''
+                AND NOT Event.DNSName =~ '''\.rapid7\.com\.?$'''

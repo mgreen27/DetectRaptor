@@ -48,6 +48,7 @@ connectwise,DR-MFT-RMM-233
 connectwise_automate__labtech_,DR-MFT-RMM-031
 connectwise_control,DR-MFT-RMM-032
 controlio,DR-MFT-RMM-234
+controlio#wildcard,DR-MFT-RMM-398
 controlr,DR-MFT-RMM-353
 crossloop,DR-MFT-RMM-033
 crosstec_remote_control,DR-MFT-RMM-034

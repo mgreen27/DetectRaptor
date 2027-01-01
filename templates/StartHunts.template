@@ -1,11 +1,13 @@
 name: DetectRaptor.Server.StartHunts
 author: Matt Green - @mgreen27
 description: |
-    This is an automatically generated artifact that can be used to execute 
-    DetectRaptor hunts.
+    Preview DetectRaptor client hunts by name and catalog cost.
+    Standard covers narrow checks, extended covers deeper inventory and
+    expensive covers broad disk, event log and YARA scans.
 
-    Use the ArtifactRegex filter for targeting.  
-    If Timeout, CpuLimit or IopsLimit is blank, the artifact default will be used.
+    Set TargetCost to all to include every cost class. Review the selected
+    rows before setting TestTargeting to N. Blank resource limits use artifact defaults.
+    Only client artifacts in the release catalog are eligible.
 
 reference:
   - https://github.com/mgreen27/DetectRaptor
@@ -13,40 +15,71 @@ type: SERVER
 
 parameters:
   - name: ArtifactRegex
-    description: regex filter to target artifact name
+    description: Regular expression used to filter artifact names.
     default: .
     type: regex
+  - name: TargetCost
+    description: Select one cost class or explicitly include all classes.
+    type: choices
+    default: standard
+    choices:
+      - standard
+      - extended
+      - expensive
+      - all
   - name: TestTargeting
-    description: If selected only report hunts to target
-    type: bool
+    description: Preview by default. Select N to create the selected hunts.
+    type: choices
+    default: 'Y'
+    choices:
+      - 'Y'
+      - 'N'
   - name: JustRun
-    description: If selected do not start start paused. Warning - Will Run all selected hunts!
+    description: Start hunts immediately when TestTargeting is N. Otherwise create paused hunts.
     type: bool
   - name: HuntList
     type: csv
     default: |
-%splitme% 
-
+%splitme%
 sources:
   - query: |
-      SELECT 
-        Artifact,
-        if(condition= TestTargeting,
-            then= 'Only testing',
-            else= hunt(
-                    timeout=int(int=Timeout),
-                    cpu_limit=int(int=CpuLimit),
-                    iops_limit=int(int=IopsLimit),
-                    artifacts= [Artifact],
-                    description = regex_replace(source=
-                                    Artifact + if(condition=Tag, 
-                                                    then=' - ' + Tag,
-                                                    else= ''),
-                                                re='^DetectRaptor\.',
-                                                replace='DetectRaptor: '),
-                    pause=if(condition= JustRun,
-                            then= Null,
-                            else= 'Y' ) 
-                )) as RunHunt
-      FROM HuntList
-      WHERE Artifact =~ ArtifactRegex
+      -- Generated from catalog/artifacts.csv. The editable list only supplies
+      -- the artifact name, tag and resource limits.
+      LET Costs <= parse_json(data='''%catalog%''')
+
+      -- A bool parameter would coerce unknown CLI strings to false before
+      -- evaluation. Accept only explicit opt-outs from preview.
+      LET CreateHunts <= TestTargeting =~ '^(?-i:N|[Ff]alse)$'
+
+      -- Drop any extra CSV columns before evaluating the operator's settings.
+      LET Requested <= SELECT Artifact, Tag, Timeout, CpuLimit, IopsLimit
+        FROM HuntList
+
+      LET Selected <= SELECT *, get(item=Costs, field=Artifact) AS CostClass
+        FROM Requested
+        WHERE Artifact =~ ArtifactRegex
+          AND CostClass
+          AND (TargetCost = 'all' OR TargetCost = CostClass)
+
+      LET Combined = 'DetectRaptor.Windows.Detection.LolDrivers'
+      LET Malicious = 'DetectRaptor.Windows.Detection.LolDriversMalicious'
+      LET Vulnerable = 'DetectRaptor.Windows.Detection.LolDriversVulnerable'
+      LET Overlap = Combined IN Selected.Artifact AND
+          (Malicious IN Selected.Artifact OR Vulnerable IN Selected.Artifact)
+
+      SELECT Artifact, CostClass,
+        if(condition=Overlap AND Artifact IN (Combined, Malicious, Vulnerable),
+           then='Combined and category-specific LOLDrivers hunts can return duplicate Amcache hits.') AS Warning,
+        if(condition=NOT CreateHunts,
+           then='Only testing',
+           else=hunt(
+              timeout=int(int=Timeout),
+              cpu_limit=int(int=CpuLimit),
+              iops_limit=int(int=IopsLimit),
+              artifacts=[Artifact],
+              description=regex_replace(
+                  source=Artifact + if(condition=Tag, then=' - ' + Tag, else=''),
+                  re='^DetectRaptor\.', replace='DetectRaptor: '),
+              pause=if(condition=JustRun, then=Null, else='Y')
+           )) AS RunHunt
+      FROM Selected

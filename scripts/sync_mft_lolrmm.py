@@ -27,6 +27,8 @@ WINDOWS_EXTENSION_RE = re.compile(
 DLL_EXTENSION_RE = re.compile(
     r"\\?\.dll(?:\\?\$|\$)$", re.IGNORECASE)
 RULE_ID_RE = re.compile(r"^DR-MFT-RMM-(\d{3})$")
+WILDCARD_KEY = "#wildcard"
+WILDCARD_LABEL = " (wildcard)"
 SOURCE_ID_ALIASES = {
     "lite_manager": "litemanager",
     "quick_assist": "microsoft_quick_assist",
@@ -182,7 +184,10 @@ def load_registry(path, existing_rows):
                 and row["Source"] == "LOLRMM"
                 and row["SourceID"]
                 and RULE_ID_RE.fullmatch(row["RuleID"])):
-            registry.setdefault(row["SourceID"], row["RuleID"])
+            key = row["SourceID"]
+            if row["Detection"].endswith(WILDCARD_LABEL):
+                key += WILDCARD_KEY
+            registry.setdefault(key, row["RuleID"])
     return registry
 
 
@@ -204,6 +209,20 @@ def allocate_rule_ids(registry, source_ids, existing_rows):
     return registry
 
 
+def _rule_patterns(indicators):
+    patterns = OrderedDict()
+    paths = OrderedDict()
+    requires_path = False
+    for pattern, path in indicators:
+        patterns.setdefault(pattern.casefold(), pattern)
+        requires_path |= path is not None
+        # Keep each filename paired with its own allowed path. Combining
+        # directory prefixes separately would admit cross-product matches.
+        path = path or r"\\(?:" + pattern.removeprefix("^") + ")"
+        paths.setdefault(path.casefold(), path)
+    return list(patterns.values()), list(paths.values()), requires_path
+
+
 def build_generated_rules(lolrmm_rows, registry, exclusions=None):
     exclusions = exclusions or {}
     grouped = OrderedDict()
@@ -213,21 +232,18 @@ def build_generated_rules(lolrmm_rows, registry, exclusions=None):
             "Name": row["Name"],
             "LolRMMLink": row["LolRMMLink"],
             "SourceRows": 0,
-            "Patterns": OrderedDict(),
-            "Paths": OrderedDict(),
-            "RequiresPath": False,
+            "Indicators": {},
             "FilteredPatterns": OrderedDict(),
         })
         group["SourceRows"] += 1
         accepted, filtered = indicator_patterns(
             row["PathRegex"], row["Name"], item)
+        # A reserved wildcard ID keeps new broad matches from reducing the
+        # confidence of existing exact matches. Both follow the live feed.
+        wildcard = item + WILDCARD_KEY
         for pattern, path in accepted:
-            group["Patterns"].setdefault(pattern.casefold(), pattern)
-            group["RequiresPath"] |= path is not None
-            # Keep each filename paired with its own allowed path. Combining
-            # directory prefixes separately would admit cross-product matches.
-            path = path or r"\\(?:" + pattern.removeprefix("^") + ")"
-            group["Paths"].setdefault(path.casefold(), path)
+            key = wildcard if wildcard in registry and ".*" in pattern else item
+            group["Indicators"].setdefault(key, []).append((pattern, path))
         for pattern in filtered:
             group["FilteredPatterns"].setdefault(
                 pattern.casefold(), pattern)
@@ -250,9 +266,8 @@ def build_generated_rules(lolrmm_rows, registry, exclusions=None):
             })
             continue
 
-        patterns = list(group["Patterns"].values())
         filtered_patterns = list(group["FilteredPatterns"].values())
-        if not patterns:
+        if not group["Indicators"]:
             report.append({
                 "SourceID": item,
                 "Name": group["Name"],
@@ -269,44 +284,44 @@ def build_generated_rules(lolrmm_rows, registry, exclusions=None):
             })
             continue
 
-        rule_id = registry[item]
-        keyword_regex = "|".join(patterns)
-        confidence = (
-            "High" if ".*" not in keyword_regex else "Medium")
-        generated.append({
-            "RuleID": rule_id,
-            "Detection": f"RMM - {group['Name']}",
-            "Category": "Remote Access Software",
-            "Technique": "",
-            "Confidence": confidence,
-            "KeywordRegex": keyword_regex,
-            "PathRegex": (
-                "|".join(f"(?:{path})" for path in group["Paths"].values())
-                if group["RequiresPath"] else "."),
-            "IgnoreRegex": "",
-            "Reference": group["LolRMMLink"],
-            "Criticality": "Medium",
-            "Scope": "Both",
-            "EntryType": "File",
-            "Source": "LOLRMM",
-            "SourceID": item,
-        })
-        report.append({
-            "SourceID": item,
-            "Name": group["Name"],
-            "Status": "Generated",
-            "RuleID": rule_id,
-            "FilenamePatternCount": str(len(patterns)),
-            "FilenameRegex": keyword_regex,
-            "FilteredFilenameRegex": "|".join(filtered_patterns),
-            "Reason": "; ".join(reason for reason in (
-                "Filtered ambiguous or non-specific filename indicators"
-                if filtered_patterns else "",
-                "Preserved source paths for generic filename indicators"
-                if group["RequiresPath"] else "",
-            ) if reason),
-            "SourceRows": str(group["SourceRows"]),
-        })
+        for key, indicators in sorted(group["Indicators"].items()):
+            patterns, paths, requires_path = _rule_patterns(indicators)
+            keyword_regex = "|".join(patterns)
+            suffix = WILDCARD_LABEL if key != item else ""
+            generated.append({
+                "RuleID": registry[key],
+                "Detection": f"RMM - {group['Name']}{suffix}",
+                "Category": "Remote Access Software",
+                "Technique": "",
+                "Confidence": "Medium" if ".*" in keyword_regex else "High",
+                "KeywordRegex": keyword_regex,
+                "PathRegex": (
+                    "|".join(f"(?:{path})" for path in paths)
+                    if requires_path else "."),
+                "IgnoreRegex": "",
+                "Reference": group["LolRMMLink"],
+                "Criticality": "Medium",
+                "Scope": "Both",
+                "EntryType": "File",
+                "Source": "LOLRMM",
+                "SourceID": item,
+            })
+            report.append({
+                "SourceID": item,
+                "Name": group["Name"],
+                "Status": "Generated",
+                "RuleID": registry[key],
+                "FilenamePatternCount": str(len(patterns)),
+                "FilenameRegex": keyword_regex,
+                "FilteredFilenameRegex": "|".join(filtered_patterns),
+                "Reason": "; ".join(reason for reason in (
+                    "Filtered ambiguous or non-specific filename indicators"
+                    if filtered_patterns else "",
+                    "Preserved source paths for generic filename indicators"
+                    if requires_path else "",
+                ) if reason),
+                "SourceRows": str(group["SourceRows"]),
+            })
     return generated, report
 
 

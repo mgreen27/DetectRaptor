@@ -18,6 +18,7 @@ parameters:
     default: .
     type: regex
   - name: IOCs
+    description: Built-in domains match complete hosts and subdomains. Custom DomainRegex and AllowRegex values use regular expressions.
     type: csv
     default: |
 %splitme%
@@ -111,9 +112,15 @@ sources:
                 )
             })
 
-      -- run first pass to extract any DomainRegex hits
+      -- Parse the authority only. A nested URL in the path or query is not
+      -- the visited host. Preserve the original URL in ArtifactData.
+      -- Scope custom flags to their own IOC in the shared prefilter.
+%regex_prefilter%
+
+      LET FirstPassRegex <= CandidateRegex(Patterns=IOCs.DomainRegex)
+%host_helpers%
       LET hits = SELECT BrowserArtifact,
-            parse_string_with_regex(string=VisitedURL, regex='^.+://([^:/\\s]+)').g1 as Domain,
+            Hosts(Value=VisitedURL) AS Candidates,
             ArtifactData
         FROM chain(
             chromehistory = {
@@ -228,7 +235,7 @@ sources:
                     ORDER BY Download_Date DESC
                   })
             })
-        WHERE Domain =~ join(array=IOCs.DomainRegex,sep='|')
+        WHERE Candidates AND Candidates =~ FirstPassRegex
 
       -- output rows with enrichment
       SELECT * FROM foreach(row=hits,
@@ -236,7 +243,7 @@ sources:
             SELECT
                 BrowserArtifact,
                 Category,
-                Domain,
+                MatchedDomain AS Domain,
                 ArtifactData,
                 dict(
                     Category=Category,
@@ -244,10 +251,5 @@ sources:
                     AllowRegex=AllowRegex,
                     Comment=Comment   
                 ) as Detection
-            FROM IOCs
-            WHERE Domain =~ DomainRegex
-                AND NOT if(condition= AllowRegex,
-                            then= Domain =~ AllowRegex,
-                            else= False)
-            LIMIT 1 -- limit 1 hit per domain for performance
+            FROM HostMatch(Names=Candidates)
         }, workers= 20)

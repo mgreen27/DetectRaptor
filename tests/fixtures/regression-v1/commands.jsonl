@@ -1,0 +1,1170 @@
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin \"delete\" \"shadows\" \"/all\"", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{vssadmin delete shadows /all}", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit \"/set\" \"{default}\" \"recoveryenabled\" \"no\"", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{bcdedit /set {default} recoveryenabled no}", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin.exe list shadows", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit.exe /enum", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled yes", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin.exe", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin delete shadows /all", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\VSSADMIN.EXE\" resize shadowstorage /for=C:", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled no", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "BCDEDIT.exe /set \"{current}\" bootstatuspolicy IgnoreAllFailures", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableScriptScanning:0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableScriptScanning:0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableScriptScanning:0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableBlockAtFirstSeen 10", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableBlockAtFirstSeen 10", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableBlockAtFirstSeen 10", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force; Write-Output -DisableScriptScanning 1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -Force; Write-Output -DisableScriptScanning 1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force; Write-Output -DisableScriptScanning 1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Remove-MpPreference -ExclusionPath C:\\Lab", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Remove-MpPreference -ExclusionPath C:\\Lab", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Remove-MpPreference -ExclusionPath C:\\Lab", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Write-Output 'test'\nSet-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Write-Output 'test'\nSet-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Write-Output 'test'\nSet-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"False\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"False\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "ParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"False\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "Set-MpPreference -Force -DisableBehaviorMonitoring:$True", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -Force -DisableBehaviorMonitoring:$True", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -DisableBehaviorMonitoring:$True", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableScriptScanning 1", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"C:\\Lab\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"C:\\Lab\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"C:\\Lab\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionPath C:\\Lab", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionPath C:\\Lab", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionPath C:\\Lab", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "powershell.exe -Version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -Version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -Version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -Command 'other.exe -v 2'", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -Command 'other.exe -v 2'", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -Command 'other.exe -v 2'", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "other.exe -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "other.exe -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "other.exe -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -WindowStyle Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -WindowStyle Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -WindowStyle Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -InputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -InputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -InputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -OutputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -OutputFormat Text -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -EP RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -EP RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -EP RemoteSigned -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -W Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -W Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -W Normal -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true\t-Force", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true\t-Force", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true\t-Force", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true\n", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true\n", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true\n", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "CommandInvocation(Set-MpPreference)\r\nParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "CommandInvocation(Set-MpPreference)\r\nParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "CommandInvocation(Set-MpPreference)\r\nParameterBinding(Set-MpPreference): name=\"DisableRealtimeMonitoring\"; value=\"True\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "if ($result) {powershell.exe -Version 2.0}", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "if ($result) {powershell.exe -Version 2.0}", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "if ($result) {powershell.exe -Version 2.0}", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit.exe /set \"{default}\" recoveryenabled \"No\"", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit.exe /set \"{default}\" recoveryenabled No", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit.exe /set {current} bootstatuspolicy \"IgnoreAllFailures\"", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin.exe\tdelete shadows /all", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin.exe\tlist shadows", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit.exe /set \"{default}\" recoveryenabled \"Yes\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 5.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 5.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -ExecutionPolicy RemoteSigned -Version 5.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -WindowStyle Normal -Command 'other.exe -Version 2'", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell.exe -WindowStyle Normal -Command 'other.exe -Version 2'", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell.exe -WindowStyle Normal -Command 'other.exe -Version 2'", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $false}", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $false}", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "if ($result) {Set-MpPreference -DisableRealtimeMonitoring $false}", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(vssadmin delete shadows /all)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(\"C:\\Windows\\System32\\VSSADMIN.EXE\" resize shadowstorage /for=C:)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit /set {default} recoveryenabled no)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(BCDEDIT.exe /set \"{current}\" bootstatuspolicy IgnoreAllFailures)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "(Set-MpPreference -Force -DisableBehaviorMonitoring:$True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -Force -DisableBehaviorMonitoring:$True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -Force -DisableBehaviorMonitoring:$True)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableScriptScanning 1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableScriptScanning 1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableScriptScanning 1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableBlockAtFirstSeen $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableBlockAtFirstSeen $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableBlockAtFirstSeen $true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Add-MpPreference -ExclusionPath \"C:\\Lab\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Add-MpPreference -ExclusionPath \"C:\\Lab\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Add-MpPreference -ExclusionPath \"C:\\Lab\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -ExclusionPath C:\\Lab)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -ExclusionPath C:\\Lab)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -ExclusionPath C:\\Lab)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell -version 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell -version 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell -version 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4103, "text": "(PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(PowerShell.exe -NoProfile -Ver \"2.0\" -NoLogo)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -v 2)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -ExecutionPolicy RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -WindowStyle Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -WindowStyle Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -WindowStyle Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -InputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -InputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -InputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -OutputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -OutputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -OutputFormat Text -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -EP RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -EP RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -EP RemoteSigned -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -W Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -W Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -W Normal -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "(powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(powershell.exe -ExecutionPolicy \"RemoteSigned\" -Version 2.0)", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring ($True))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring ($True))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring ($True))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring ([bool]1))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring ([bool]1))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring ([bool]1))", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring\t$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring\t$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring\t$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\t-Force)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\t-Force)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\t-Force)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "(Set-MpPreference -DisableRealtimeMonitoring $true\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit.exe /set \"{default}\" recoveryenabled \"No\")", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit.exe /set \"{default}\" recoveryenabled No)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit.exe /set {current} bootstatuspolicy \"IgnoreAllFailures\")", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(vssadmin.exe\tdelete shadows /all)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin delete shadows /all", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin list shadows /all", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin delete shadowssuffix /all", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\VSSADMIN.EXE\" resize shadowstorage /for=C:", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\VSSADMIN.EXE\" list shadowstorage /for=C:", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled no", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled yes", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled nosuffix", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "BCDEDIT.exe /set \"{current}\" bootstatuspolicy IgnoreAllFailures", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "BCDEDIT.exe /set \"{current}\" bootstatuspolicy DisplayAllFailures", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring 0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring 10", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $trueValue", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoLogo -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoL -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonInteractive -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NonI -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProfile -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -version 5", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -version 20", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -version 2.1", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -version 2x", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "powershell -NoProf -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (0)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (10)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($trueValue)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( 0 )", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( 10 )", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( $trueValue )", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$false)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]10)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$trueValue)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $false)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 0)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 10)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $trueValue)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\vssadmin.exe\" delete shadows /all", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\vssadmin.exe\" list shadows /all", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\vssadmin.exe\" delete shadowssuffix /all", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin \"list\" \"shadows\" \"/all\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "vssadmin \"delete\" \"shadowssuffix\" \"/all\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(vssadmin delete shadows /all)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(vssadmin list shadows /all)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(vssadmin delete shadowssuffix /all)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{vssadmin list shadows /all}", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{vssadmin delete shadowssuffix /all}", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\bcdedit.exe\" /set {default} recoveryenabled no", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\bcdedit.exe\" /set {default} recoveryenabled yes", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "\"C:\\Windows\\System32\\bcdedit.exe\" /set {default} recoveryenabled nosuffix", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit \"/set\" \"{default}\" \"recoveryenabled\" \"yes\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "bcdedit \"/set\" \"{default}\" \"recoveryenabled\" \"nosuffix\"", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit /set {default} recoveryenabled no)", "expected": "win_vssadmin_execution"}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit /set {default} recoveryenabled yes)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "(bcdedit /set {default} recoveryenabled nosuffix)", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{bcdedit /set {default} recoveryenabled yes}", "expected": null}
+{"suite": "core", "artifact": "Evtx", "event": 4688, "text": "{bcdedit /set {default} recoveryenabled nosuffix}", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring 0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring 10", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $trueValue", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoLogo -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoL -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonInteractive -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NonI -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProfile -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -version 5", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -version 20", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -version 2.1", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -version 2x", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "powershell -NoProf -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (0)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (10)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($trueValue)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( 0 )", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( 10 )", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $trueValue )", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$false)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]10)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$trueValue)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $false)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 0)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 10)", "expected": null}
+{"suite": "core", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $trueValue)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring 0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring 10", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $trueValue", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoLogo -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoL -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonInteractive -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NonI -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -version 2", "expected": "win_powershell_downgrade"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProfile -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -version 5", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -version 20", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -version 2.1", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -version 2x", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -OutputFormat Text -File test.ps1 -Version 2.0", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "powershell -NoProf -EP RemoteSigned -Command \"other.exe -Version 2.0\"", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($false)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (0)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (10)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($trueValue)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( 0 )", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( 10 )", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $trueValue )", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$false)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]10)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$trueValue)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $false)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 0)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] 10)", "expected": null}
+{"suite": "core", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool] $trueValue)", "expected": null}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\r\nvssadmin delete shadows /all\r\n}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\r\nbcdedit /set {default} recoveryenabled no\r\n}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\r\nvssadmin.exe list shadows\r\n}\"", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\r\n$true\r\n)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\r\n$false\r\n)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\nvssadmin delete shadows /all\n}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\nbcdedit /set {default} recoveryenabled no\n}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\nvssadmin.exe list shadows\n}\"", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\n$true\n)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\n$false\n)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\tvssadmin delete shadows /all\t}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\tbcdedit /set {default} recoveryenabled no\t}\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) {\tvssadmin.exe list shadows\t}\"", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$true\t)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$false\t)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) { vssadmin delete shadows /all }\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) { bcdedit /set {default} recoveryenabled no }\"", "expected": "win_vssadmin_execution", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "powershell -Command \"if ($result) { vssadmin.exe list shadows }\"", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -NoE -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -NoE -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -Win Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -Win Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -Exec RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -Exec RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -NoExit -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -NoExit -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -WindowStyle Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -WindowStyle Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -ExecutionPolicy RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -ExecutionPolicy RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath  ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath\t", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath C:\\Example", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath \"C:\\Example One\"", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true;Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled no;BCDEDIT.exe /set \"{current}\" bootstatuspolicy IgnoreAllFailures", "expected": "win_vssadmin_execution", "hits": 2}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2;powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true; Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4688, "text": "bcdedit /set {default} recoveryenabled no; BCDEDIT.exe /set \"{current}\" bootstatuspolicy IgnoreAllFailures", "expected": "win_vssadmin_execution", "hits": 2}
+{"suite": "adjacent", "artifact": "Evtx", "event": 4104, "text": "powershell -version 2; powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\r\n$true\r\n)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\r\n$false\r\n)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\n$true\n)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\n$false\n)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$true\t)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$false\t)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -NoE -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -NoE -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -Win Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -Win Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -Exec RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -Exec RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -NoExit -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -NoExit -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -WindowStyle Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -WindowStyle Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -ExecutionPolicy RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -ExecutionPolicy RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath  ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath\t", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath C:\\Example", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath \"C:\\Example One\"", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true;Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -version 2;powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true; Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "ISEAutoSave", "text": "powershell -version 2; powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$true\t)", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (\t$false\t)", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $true )", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ( $false )", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -NoE -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -NoE -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -Win Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -Win Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -Exec RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -Exec RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -NoExit -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -NoExit -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -WindowStyle Normal -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -WindowStyle Normal -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -ExecutionPolicy RemoteSigned -version 2", "expected": "win_powershell_downgrade", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -ExecutionPolicy RemoteSigned -version 5", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Windows\\Example.exe\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "& \"Set-MpPreference\" -DisableRealtimeMonitoring $false", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath  ", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath\t", "expected": null, "hits": 0}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath C:\\Example", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath \"C:\\Example One\"", "expected": "win_powershell_tamper_with_windows_defender", "hits": 1}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true;Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -version 2;powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true; Set-MpPreference -DisableBlockAtFirstSeen $true", "expected": "win_powershell_tamper_with_windows_defender", "hits": 2}
+{"suite": "adjacent", "artifact": "PSReadline", "text": "powershell -version 2; powershell.exe -version 2.0", "expected": "win_powershell_downgrade", "hits": 2}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\n   2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\n   -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\n   -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\n   5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\r\n  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\r\n  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\r\n  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\r\n  5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version  5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring  $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\t2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\t5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\t$false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\n2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\n5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\n$true", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\n$false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe #hello\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile #hello\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version #hello\n2.0", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe #hello\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile #hello\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version #hello\n5", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$true", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -O XML -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OF Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OF invalid -Version 2", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoLogo -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat \"-File\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -InputFormat \"-Command\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Command \"write -v 2\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -File demo.ps1 -Version 2", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"C:\\Fixture\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath 'C:\\Fixture\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"C:\\Fixture\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Fixture\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"C:\\Users\\User Name\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath 'C:\\Users\\User Name\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"C:\\Users\\User Name\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Users\\User Name\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"\\\\server\\docs\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath '\\\\server\\docs'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"\\\\server\\docs\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"\\\\server\\docs\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$env:TEMP\\example\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath '$env:TEMP\\example'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"$env:TEMP\\example\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"$env:TEMP\\example\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$( $null )\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ${null}", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$null\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n$null\n)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ($null) -Force", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath -WhatIf", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath   2> $null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ${true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ${false}", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (${false})", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$false)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]0)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring @()", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath $null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath 2> $null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "Evtx", "event": 4688, "text": "   vssadmin delete shadows", "expected": "win_vssadmin_execution"}
+{"suite": "edge", "artifact": "Evtx", "event": 4688, "text": "   bcdedit /set recoveryenabled no", "expected": "win_vssadmin_execution"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "   Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "Evtx", "event": 4104, "text": "   powershell.exe -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version `\n   2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe `\n   -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile `\n   -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version `\n   5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version `\r\n  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe `\r\n  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile `\r\n  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version `\r\n  5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version  5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring  $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version\t2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version\t5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version\n2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version\n5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring\n$true", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring\n$false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe #hello\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile #hello\n-Version 2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version #hello\n2.0", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe #hello\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoProfile #hello\n-Version 5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Version #hello\n5", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$true", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -O XML -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -OF Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -OF invalid -Version 2", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -OutputFormat Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -NoLogo -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -OutputFormat \"-File\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -InputFormat \"-Command\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -Command \"write -v 2\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "powershell.exe -File demo.ps1 -Version 2", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"C:\\Fixture\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath 'C:\\Fixture\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\"C:\\Fixture\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Fixture\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"C:\\Users\\User Name\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath 'C:\\Users\\User Name\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\"C:\\Users\\User Name\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Users\\User Name\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"\\\\server\\docs\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath '\\\\server\\docs'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\"\\\\server\\docs\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\r\n  \"\\\\server\\docs\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath (\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"$env:TEMP\\example\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath '$env:TEMP\\example'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\"$env:TEMP\\example\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\r\n  \"$env:TEMP\\example\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath (\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\n)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\r\n)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"$( $null )\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath ${null}", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath \"$null\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath (\n$null\n)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath ($null) -Force", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath -WhatIf", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath   2> $null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Add-MpPreference -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ${true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ${false}", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring (${false})", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$false)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]0)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -DisableRealtimeMonitoring @()", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath $null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath 2> $null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "Set-MpPreference -Force -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "   Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "ISEAutoSave", "text": "   powershell.exe -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile -Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile  -Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version  5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring  $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version\t2.0", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoProfile\t-Version 5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Version\t5", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring\t$false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -O XML -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -OF Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -OF invalid -Version 2", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -OutputFormat Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -NoLogo -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -OutputFormat \"-File\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -InputFormat \"-Command\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -Command \"write -v 2\" -Version 2", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "powershell.exe -File demo.ps1 -Version 2", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"C:\\Fixture\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath 'C:\\Fixture\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\"C:\\Fixture\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"C:\\Users\\User Name\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath 'C:\\Users\\User Name\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\"C:\\Users\\User Name\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"\\\\server\\docs\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath '\\\\server\\docs'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\"\\\\server\\docs\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"$env:TEMP\\example\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath '$env:TEMP\\example'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\"$env:TEMP\\example\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"$( $null )\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath ${null}", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath \"$null\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath ($null) -Force", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath -WhatIf", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath   2> $null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Add-MpPreference -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ${true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ${false}", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring (${false})", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$false)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]0)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -DisableRealtimeMonitoring @()", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @()", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @( )", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @($null)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @(\"\")", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @('')", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath \"\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath ''", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath ($null)", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath $null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath 2> $null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath   > $null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath    # abc", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "Set-MpPreference -Force -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "edge", "artifact": "PSReadline", "text": "   Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "edge", "artifact": "PSReadline", "text": "   powershell.exe -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\n   -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\n   2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\n   -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\n   -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\n   5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\n   $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\r\n  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\r\n  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe `\r\n  -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile `\r\n  -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version `\r\n  5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring `\r\n  $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile  -Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version  2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe  -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile  -Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version  5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring  $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring  $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\t-Version 2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\t2.0", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\t-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\t-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\t5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\t$true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\t$false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\n-Version 2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\n-Version 2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\n2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe\n-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile\n-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version\n5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\n$true", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring\n$false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe #hello\n-Version 2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile #hello\n-Version 2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version #hello\n2.0", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe #hello\n-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoProfile #hello\n-Version 5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Version #hello\n5", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$true", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring #hello\n$false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -O XML -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OF Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OF invalid -Version 2", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat Text -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -NoLogo -Version 2", "expected": "win_powershell_downgrade"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -OutputFormat \"-File\" -Version 2", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -InputFormat \"-Command\" -Version 2", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -Command \"write -v 2\" -Version 2", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "powershell.exe -File demo.ps1 -Version 2", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"C:\\Fixture\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath 'C:\\Fixture\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"C:\\Fixture\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Fixture\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Fixture\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"C:\\Users\\User Name\\test\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath 'C:\\Users\\User Name\\test'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"C:\\Users\\User Name\\test\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"C:\\Users\\User Name\\test\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"C:\\Users\\User Name\\test\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"\\\\server\\docs\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath '\\\\server\\docs'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"\\\\server\\docs\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"\\\\server\\docs\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"\\\\server\\docs\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$env:TEMP\\example\"", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath '$env:TEMP\\example'", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"$env:TEMP\\example\")", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n  \"$env:TEMP\\example\"\r\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n  \"$env:TEMP\\example\"\n)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ''", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @()", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @( )", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\n)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\r\n)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @($null)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\"\")", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @('')", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ($null)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$( $null )\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ${null}", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath \"$null\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath (\n$null\n)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath ($null) -Force", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath -WhatIf", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath   > $null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath   2> $null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath    # abc", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Add-MpPreference -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ${true}", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]${true})", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]1)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]$true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ($true)", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ${false}", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring (${false})", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]$false)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([System.Boolean]0)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring ([bool]0)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -DisableRealtimeMonitoring @()", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ErrorAction Stop -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Confirm:$false -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -AsJob -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\",\"C:\\Lab\\Two.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess @(\"C:\\Lab\\One.exe\", \"C:\\Lab\\Two.exe\") -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionProcess \"C:\\Lab\\One.exe\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -ExclusionExtension \".abc\",\".xyz\" -DisableRealtimeMonitoring $false", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @()", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @( )", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @($null)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @(\"\")", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @('')", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath \"\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath ''", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath \"$($null)\"", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath @(\" \",\"\")", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath ($null)", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath $null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath 2> $null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath   > $null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath    # abc", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "Set-MpPreference -Force -ExclusionPath  | Out-Null", "expected": null}
+{"suite": "rendered", "artifact": "Evtx", "event": 4688, "text": "   vssadmin delete shadows", "expected": "win_vssadmin_execution"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4688, "text": "   bcdedit /set recoveryenabled no", "expected": "win_vssadmin_execution"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "   Set-MpPreference -DisableRealtimeMonitoring $true", "expected": "win_powershell_tamper_with_windows_defender"}
+{"suite": "rendered", "artifact": "Evtx", "event": 4104, "text": "   powershell.exe -Version 2", "expected": "win_powershell_downgrade"}

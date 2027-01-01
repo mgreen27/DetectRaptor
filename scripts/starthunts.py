@@ -1,37 +1,33 @@
-#!/usr/bin/python3
-"""
-This script builds DetectRaptor.Server.StartHunts.
+#!/usr/bin/env python3
+"""Build the five-column operator list and its independent catalog of costs."""
 
-Simply set variables and run the script.
+import json
+from pathlib import Path
 
-"""
+from artifact_catalog import read_catalog
 
-from base_functions import *
 
-# set variables
-template_vql = '../templates/StartHunts.template'
-output_path = '../vql/'
-    
+def client_costs(root):
+    rows = read_catalog(root, building_hunt_list=True)
+    return {r["name"]: r["cost"] for r in rows if r["cost"] != "server"}
+
+
+def hunt_list(root, *, costs=None):
+    if costs is None:
+        costs = client_costs(root)
+    lines = ["Artifact,Tag,Timeout,CpuLimit,IopsLimit"]
+    lines.extend(name + ",,,," for name in costs)
+    return "".join(f"        {line}\n" for line in lines)
+
+
+def render(root):
+    template = (root / "templates/StartHunts.template").read_text(encoding="utf-8")
+    costs = client_costs(root)
+    catalog = json.dumps(costs, indent=2).replace("\n", "\n      ")
+    return (template.replace("%splitme%", hunt_list(root, costs=costs))
+            .replace("%catalog%", catalog))
+
+
 if __name__ == "__main__":
-    print('Building Server.StartHunts')
-
-    lookup_table = ['Artifact,Tag,Timeout,CpuLimit,IopsLimit\n']
-
-    # grab each yaml file's name
-    for artifact in os.listdir(output_path):
-      if not (artifact=='StartHunts.yaml' or artifact=='ManageContent.yaml'):
-        with open(output_path + artifact, 'r') as stream:
-          try:
-              lookup_table.append(yaml.safe_load(stream)['name'] + ',,,,' + '\n')
-          except yaml.YAMLError as exc:
-              print(exc)
-
-    # format lookup table txt for VQL insertion
-    lookup_table = ''.join(["        " + x for x in lookup_table])
-    
-    #grab VQL template
-    with open(template_vql, 'r') as file:
-      template = file.read()
-
-    # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+    root = Path(__file__).resolve().parents[1]
+    (root / "vql/StartHunts.yaml").write_text(render(root), encoding="utf-8")

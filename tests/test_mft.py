@@ -10,6 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from regex_prefilter import render_prefilter
 import validate_mft
 import validate_mft_whitelist
 import assign_mft_metadata
@@ -29,6 +30,18 @@ class MFTDetectionTests(unittest.TestCase):
 
     def test_mft_csv_is_valid(self):
         self.assertEqual([], validate_mft.validate_mft_csv(self.csv_path))
+
+    def test_mft_and_amcache_embed_the_current_tables(self):
+        def indented(path):
+            return "".join("        " + line for line in path.read_text(encoding="utf-8").splitlines(True))
+
+        rules = indented(self.csv_path)
+        policies = indented(REPO_ROOT / "csv/MFT_Whitelist.csv")
+        for name in ("MFT", "Amcache"):
+            with self.subTest(artifact=name):
+                source = (REPO_ROOT / f"templates/{name}.template").read_text(encoding="utf-8")
+                expected = render_prefilter(source).replace("%whitelist%", policies).replace("%splitme%", rules)
+                self.assertEqual((REPO_ROOT / f"vql/{name}.yaml").read_text(encoding="utf-8"), expected)
 
     def test_mft_whitelist_is_valid(self):
         self.assertEqual(
@@ -167,22 +180,23 @@ class MFTDetectionTests(unittest.TestCase):
         before = {
             path: path.read_bytes() for path in managed_paths}
 
-        sync_mft_lolrmm.sync(
-            REPO_ROOT / "csv" / "MFT.csv",
-            REPO_ROOT / "csv" / "lolrmm.csv",
-            REPO_ROOT / "csv" / "MFT_RMM_Overrides.csv",
-            REPO_ROOT / "csv" / "MFT_RMM_IDs.csv",
-            REPO_ROOT / "csv" / "MFT_RMM_Coverage.csv",
-            REPO_ROOT / "csv" / "MFT_RMM_Exclusions.csv",
-        )
-        normalize_mft_metadata.normalize_files(
-            REPO_ROOT / "csv" / "MFT.csv",
-            REPO_ROOT / "csv" / "MFT_Metadata_Summary.csv",
-        )
-
-        self.assertEqual(
-            before,
-            {path: path.read_bytes() for path in managed_paths})
+        # Concurrent test runs must never observe a partially rewritten registry.
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            for path, data in before.items():
+                (temp / path.name).write_bytes(data)
+            sync_mft_lolrmm.sync(
+                temp / "MFT.csv",
+                REPO_ROOT / "csv" / "lolrmm.csv",
+                REPO_ROOT / "csv" / "MFT_RMM_Overrides.csv",
+                temp / "MFT_RMM_IDs.csv",
+                temp / "MFT_RMM_Coverage.csv",
+                REPO_ROOT / "csv" / "MFT_RMM_Exclusions.csv",
+            )
+            normalize_mft_metadata.normalize_files(
+                temp / "MFT.csv", temp / "MFT_Metadata_Summary.csv")
+            for path, data in before.items():
+                self.assertEqual(data, (temp / path.name).read_bytes(), path.name)
 
         with (
                 REPO_ROOT / "csv" / "MFT_RMM_Coverage.csv"
@@ -280,11 +294,11 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertEqual([r"^controlio\.dll$"], accepted)
         self.assertEqual([r"^control\.dll$"], filtered)
 
-        generated = {
-            row["SourceID"]: row
-            for row in self.rows
-            if row["Source"] == "LOLRMM"
-        }
+        generated = {}
+        for row in self.rows:
+            if row["Source"] == "LOLRMM":
+                generated.setdefault(row["SourceID"], []).append(
+                    row["KeywordRegex"])
 
         removed = {
             "controlio": ("libeay32.dll", "ssleay32.dll"),
@@ -294,7 +308,7 @@ class MFTDetectionTests(unittest.TestCase):
         }
         for source_id, filenames in removed.items():
             regex = re.compile(
-                generated[source_id]["KeywordRegex"], re.IGNORECASE)
+                "|".join(generated[source_id]), re.IGNORECASE)
             for filename in filenames:
                 with self.subTest(
                         source_id=source_id, filename=filename):
@@ -311,7 +325,7 @@ class MFTDetectionTests(unittest.TestCase):
         }
         for source_id, filenames in retained.items():
             regex = re.compile(
-                generated[source_id]["KeywordRegex"], re.IGNORECASE)
+                "|".join(generated[source_id]), re.IGNORECASE)
             for filename in filenames:
                 with self.subTest(
                         source_id=source_id, filename=filename):
@@ -481,6 +495,58 @@ class MFTDetectionTests(unittest.TestCase):
                     generated[0], {"Artifact": "MFT", "EntryType": "File",
                                    "FileName": path.rsplit("\\", 1)[-1], "OSPath": path}))
 
+    def test_controlio_exact_matches_retain_high_confidence(self):
+        rules = [row for row in self.rows if row["SourceID"] == "controlio"]
+        expected = {
+            filename: [("DR-MFT-RMM-234", "High")]
+            for filename in (
+                "bbl.exe", "weCliboardListener.exe", "weInstSvc.exe",
+                "wemonc.exe", "weprtct.exe", "wesvc.exe",
+            )
+        }
+        expected["wec_launcher_Ab_.exe"] = [("DR-MFT-RMM-398", "Medium")]
+        expected["wec_launcher_!b_.exe"] = []
+        for artifact in ("MFT", "Amcache"):
+            for filename, matches in expected.items():
+                with self.subTest(artifact=artifact, filename=filename):
+                    case = {
+                        "Artifact": artifact, "EntryType": "File",
+                        "FileName": filename, "OSPath": "C:\\Temp\\" + filename,
+                    }
+                    self.assertEqual(matches, [
+                        (row["RuleID"], row["Confidence"]) for row in rules
+                        if replay_mft.rule_matches_case(row, case)
+                    ])
+
+    def test_lolrmm_split_ids_follow_feed_updates(self):
+        registry = {
+            "example": "DR-MFT-RMM-001",
+            "example#wildcard": "DR-MFT-RMM-002",
+        }
+        exact = r"^newtool\.exe$"
+        wildcard = r"^new_launcher_.*\.exe$"
+        expected = {exact: "DR-MFT-RMM-001", wildcard: "DR-MFT-RMM-002"}
+        for patterns in ((exact,), (wildcard,), (wildcard, exact)):
+            rows = [
+                {"Name": "Example", "LolRMMLink": "https://lolrmm.io/tools/example",
+                 "PathRegex": pattern}
+                for pattern in patterns
+            ]
+            rules, report = sync_mft_lolrmm.build_generated_rules(rows, registry)
+            self.assertEqual(
+                {pattern: expected[pattern] for pattern in patterns},
+                {row["KeywordRegex"]: row["RuleID"] for row in rules})
+            self.assertEqual(len(patterns), len(report))
+            self.assertTrue(all(
+                row["SourceID"] == "example" for row in rules + report))
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(registry, sync_mft_lolrmm.load_registry(
+                Path(directory) / "missing.csv", rules))
+        excluded, report = sync_mft_lolrmm.build_generated_rules(
+            rows, registry, {"example": "Excluded product"})
+        self.assertEqual([], excluded)
+        self.assertEqual(["Excluded"], [row["Status"] for row in report])
+
     def test_lolrmm_generated_rules_are_safe_and_attributable(self):
         generated = [
             row for row in self.rows
@@ -490,7 +556,7 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertGreaterEqual(len(generated), 200)
         self.assertEqual(
             len(generated),
-            len({row["SourceID"] for row in generated}))
+            len({(row["SourceID"], row["Confidence"]) for row in generated}))
         for row in generated:
             with self.subTest(rule_id=row["RuleID"]):
                 self.assertEqual(
@@ -716,9 +782,9 @@ class MFTDetectionTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertNotIn("LIMIT 1", template)
-        self.assertIn("LET keyword_patterns <= SELECT KeywordRegex", template)
+        self.assertIn("GROUP BY KeywordRegex", template)
         self.assertIn(
-            "FileRegex=join(array=keyword_patterns.KeywordRegex", template)
+            "FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex)", template)
         self.assertIn("name: File match summary", template)
         self.assertIn(
             "enumerate(items=Detection.RuleID) as RuleIDs", template)

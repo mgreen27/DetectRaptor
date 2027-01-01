@@ -1,0 +1,7 @@
+# The Python CSV writer emits CRLF records, including for multiline descriptions.
+csv/lolrmm.csv whitespace=cr-at-eol
+# Process artifacts indent upstream YARA verbatim inside a YAML block scalar.
+vql/YaraProcess*.yaml whitespace=-space-before-tab,-blank-at-eol
+
+# The v1 acceptance corpus is byte-pinned on every platform.
+tests/fixtures/regression-v1/* text eol=lf

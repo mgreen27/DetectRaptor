@@ -8,6 +8,7 @@ Simply set variables and run the script.
 """
 
 from base_functions import *
+from regex_prefilter import render_prefilter
 from validate_mft import validate_mft_csv
 from validate_mft_whitelist import validate_whitelist
 
@@ -48,5 +49,5 @@ if __name__ == "__main__":
     template = template.replace('%whitelist%', whitelist_table)
 
     # build vql artifacts
-    build_vql(lookup_table,template,output_path)
+    build_vql(lookup_table, render_prefilter(template), output_path)
     #print(lookup_table)

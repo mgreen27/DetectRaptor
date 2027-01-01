@@ -14,6 +14,11 @@
       "Filename": "full_macos_file.yar"
     }
   ],
+  "macos_process_bundle": [
+    {
+      "Filename": "full_macos_process.yar"
+    }
+  ],
   "webshell_bundle": [
     {
       "Filename": "webshells.yar"

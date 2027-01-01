@@ -5,9 +5,10 @@ This script adds a YARA rule set to a Velociraptor YaraFile artifact.
 Simply set variables and run the script.
 """
 import gzip
-import io
 import shutil
 from pathlib import Path
+
+import plyara
 
 from base_functions_yara import *
 
@@ -28,12 +29,7 @@ urls = [
 extract_dir = str(SCRIPT_DIR / "yara-forge-rules")
 unsupported_modules = [ "hash", "dotnet", "console", "string" ]
 
-download_rules(urls,extract_dir)
-
-target_files = []
-for root, _, files in os.walk(extract_dir):
-    for filename in fnmatch.filter(files, "*.yar"):
-        target_files.append(os.path.join(root, filename))
+target_files = download_rules(urls, extract_dir)
 
 for file in target_files:
     with open(file, 'r') as yara_file:
@@ -104,21 +100,16 @@ for file in target_files:
 
                 filtered_rules += render_rule(rule)
 
+            if not filtered_rules or 'rule ' not in filtered_rules:
+                raise ValueError(f"No file rules for {output_path}")
             with open(output_path, 'w') as final_yara:
                 final_yara.write(filtered_rules)
             print(f'\tWriting to: {output_path}\t\tSHA1: {shasum(output_path)}')
 
-            try:
-                gz_path = output_path + '.gz'
-
-                # Open the input file for reading in binary mode
-                with open(output_path, 'rb') as output_yara:
-                    with gzip.open(gz_path, 'wb') as gz_file:
-                        gz_file.writelines(output_yara)
-                print(f'\tWriting to: {gz_path}\tSHA1: {shasum(gz_path)}')                
-
-            except:
-                continue
+            gz_path = output_path + '.gz'
+            with open(output_path, 'rb') as output_yara, gzip.open(gz_path, 'wb') as gz_file:
+                shutil.copyfileobj(output_yara, gz_file)
+            print(f'\tWriting to: {gz_path}\tSHA1: {shasum(gz_path)}')
 
     # finally copy yara forge to yara folder for licence reference
     shutil.copy(file, YARA_DIR / os.path.basename(file))

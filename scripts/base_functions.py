@@ -9,6 +9,26 @@ import re
 import os
 import yaml
 import hashlib
+import json
+
+
+def record_source(url, data):
+    """A weekly stage keeps only a digest of each original HTTP response."""
+    if log := os.environ.get("DETECTRAPTOR_SOURCE_LOG"):
+        with open(log, "a", encoding="utf-8") as stream:
+            print(json.dumps([url.rsplit("/", 1)[-1], hashlib.sha256(data).hexdigest()]), file=stream)
+
+
+def download_feed(url, timeout=60):
+    """Feed generators require a complete response, including on HTTP success."""
+    import requests
+    response = requests.get(url, timeout=timeout)
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise ValueError(f"Incomplete feed response (HTTP {response.status_code})")
+    record_source(url, response.content)
+    return response
+
 
 def build_vql2(lookup_table,template,output_path):
 

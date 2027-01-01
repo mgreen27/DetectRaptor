@@ -174,6 +174,7 @@ parameters:
         DR-MFT-RMM-031,RMM - Connectwise Automate (LabTech),Remote Access Software,T1219,High,^ltsvc\.exe$|^ltsvcmon\.exe$|^lttray\.exe$,.,,https://lolrmm.io/tools/connectwise_automate__labtech_,Medium,Both,File,LOLRMM,connectwise_automate__labtech_
         DR-MFT-RMM-032,RMM - ConnectWise Control,Remote Access Software,T1219,High,^connectwisechat-customer\.exe$|^connectwisecontrol\.client\.exe$|^screenconnect\.windowsclient\.exe$,.,,https://lolrmm.io/tools/connectwise_control,Medium,Both,File,LOLRMM,connectwise_control
         DR-MFT-RMM-234,RMM - Controlio,Remote Access Software,T1219,High,^bbl\.exe$|^weCliboardListener\.exe$|^weInstSvc\.exe$|^wemonc\.exe$|^weprtct\.exe$|^wesvc\.exe$,.,,https://lolrmm.io/tools/controlio,Medium,Both,File,LOLRMM,controlio
+        DR-MFT-RMM-398,RMM - Controlio (wildcard),Remote Access Software,T1219,Medium,^wec_launcher_[a-zA-Z0-9].*_\.exe$,.,,https://lolrmm.io/tools/controlio,Medium,Both,File,LOLRMM,controlio
         DR-MFT-RMM-353,RMM - ControlR,Remote Access Software,T1219,High,^ControlR\.Agent\.exe$|^ControlR\.DesktopClient\.dll$|^ControlR\.DesktopClient\.exe$,.,,https://lolrmm.io/tools/controlr,Medium,Both,File,LOLRMM,controlr
         DR-MFT-RMM-033,RMM - CrossLoop,Remote Access Software,T1219,High,^CrossLoopConnect\.exe$|^WinVNCStub\.exe$|^crossloopservice\.exe$,.,,https://lolrmm.io/tools/crossloop,Medium,Both,File,LOLRMM,crossloop
         DR-MFT-RMM-034,RMM - CrossTec Remote Control,Remote Access Software,T1219,High,^PCIVIDEO\.EXE$|^supporttool\.exe$,.,,https://lolrmm.io/tools/crosstec_remote_control,Medium,Both,File,LOLRMM,crosstec_remote_control
@@ -462,6 +463,23 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
+      -- An RE2 \Q literal can run through the end of a pattern. Ignore closed
+      -- literals and escaped backslash pairs when checking for that open quote.
+      -- Add its terminator only to the prefilter, never to the reported rule.
+      LET FirstPassRegexTerms(Patterns) = SELECT if(
+              condition=regex_replace(source=_value, re='''(?s-i)\\Q.*?\\E|\\[^Q]''',
+                  replace='') =~ '''(?-i)\\Q''',
+              then=_value + '''\E''', else=_value) AS Term
+          FROM foreach(row=Patterns)
+
+      -- Group alternatives to scope inline flags, skipping the extra scan
+      -- for ordinary patterns without literal quotes.
+      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+          then=Patterns[0], else='(?:' + join(array=if(
+              condition=Patterns =~ '''(?-i)\\Q''',
+              then=FirstPassRegexTerms(Patterns=Patterns).Term, else=Patterns),
+              sep=')|(?:') + ')')
+
       LET keyword_patterns <= SELECT KeywordRegex
         FROM all_the_things
         GROUP BY KeywordRegex
@@ -470,7 +488,7 @@ sources:
             Created0x10,LastModified0x10,LastRecordChange0x10,LastAccess0x10,
             Created0x30,LastModified0x30,LastRecordChange0x30,LastAccess0x30
         FROM Artifact.Windows.NTFS.MFT(
-                                FileRegex=join(array=keyword_patterns.KeywordRegex,sep='|'),
+                                FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex),
                                 DateBefore=DateBefore,
                                 DateAfter=DateAfter,
                                 AllDrives=AllDrives )
@@ -865,14 +883,16 @@ sources:
                         artifact='DetectRaptor.Windows.Detection.Evtx')
                 },
                 psreadline={
-                    SELECT Fqdn,'PSReadLine' as Artifact,
+                    -- Older collections stored rule metadata in flat columns.
+                    SELECT get(field='Fqdn') as Fqdn,'PSReadLine' as Artifact,
                         FileInfo.OSPath as OSPath,'' as FileName,
-                        RuleID,RuleName as DetectionName,
+                        get(field='Detection').ID || get(field='RuleID') as RuleID,
+                        get(field='Detection').Name || get(field='RuleName') as DetectionName,
                         FileInfo.Mtime as EventTime,Line as Context
                     FROM source(
                         artifact='DetectRaptor.Windows.Detection.Powershell.PSReadline')
                 })
-            ORDER BY Fqdn,EventTime
+            ORDER BY EventTime
 
       - type: vql_suggestion
         name: SI and FN timestamp differences

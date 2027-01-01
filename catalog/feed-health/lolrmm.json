@@ -1,0 +1,35 @@
+{
+  "added": null,
+  "consecutive_failures": 0,
+  "coverage": {
+    "csv/lolrmm.csv": {
+      "distinct DomainRegex": 227,
+      "distinct DomainRegex alternatives": 725,
+      "distinct Name": 354,
+      "distinct Name/DomainRegex": 229,
+      "distinct Name/DomainRegex alternatives": 755,
+      "distinct Name/PathRegex": 318,
+      "distinct Name/PathRegex alternatives": 1313,
+      "distinct PathRegex": 316,
+      "distinct PathRegex alternatives": 1264,
+      "rows": 358
+    }
+  },
+  "current": 358,
+  "feed": "lolrmm",
+  "last_success_at": null,
+  "output_sha256": {
+    "csv/MFT.csv": "4d9f94f3ea004a9496f88e9418e80517f03c42fe0a15b89927bf37d547207c90",
+    "csv/MFT_Metadata_Summary.csv": "76699860d5a8081e4f372abfca194ba66d7d834ace2b9cacf27e0f6ceab6bb0c",
+    "csv/MFT_RMM_Coverage.csv": "fb7142526827ee51bfd03284fe28358b0cdd468fa7f30f7d5d7a76261a1796fb",
+    "csv/MFT_RMM_IDs.csv": "84a1ba42c257fbd9ff8c3bd3ae0cb15f8c7a2dadeb84c6ce97599378ea5fbb78",
+    "csv/MFT_Replay_Coverage.csv": "a04526c6ff88dbe683f2ae55ae25bdff876f92138a903f5543f2f8b0ccaab45a",
+    "csv/lolrmm.csv": "52ad578f94067c552ea0ee687100ee0c852762246ea18a636c55ea860e2bd9d4",
+    "vql/Amcache.yaml": "766b32b6b5be16be9891548f687d069ffb0591bf8c2b5e1280c88ceeaad792fa",
+    "vql/MFT.yaml": "d1db409de93517602e8563f0b94e0ce8e793fa5ae6cbfddce3f5a9c6b0446d8a"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}

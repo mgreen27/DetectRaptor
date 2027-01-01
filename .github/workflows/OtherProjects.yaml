@@ -8,13 +8,20 @@ on:
     - cron: '0 15 * * 0' # Runs at 15:00 every Sunday
   workflow_dispatch:
 
+# Hold the branch queue through the reusable release, including health-only writes.
+concurrency:
+  group: detectraptor-update-${{ github.ref }}
+  queue: max
+
 jobs:
   build:
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
       with:
-        ref: ${{ github.head_ref }}    
+        ref: ${{ github.ref_name }}
 
     - name: Install Python
       uses: actions/setup-python@v6
@@ -25,34 +32,34 @@ jobs:
       run: |
           pip install PyYAML==6.0 -q
           pip install requests -q
-          pip install pandas -q
-          pip install regex -q
 
-    - name: Update project items and build vql
-      run: |
-          mkdir -p ./vql
-          cd ./scripts
-          python bootloaders.py
-          python hijacklibs.py
-          python loldrivers.py
-          python loldrivers_yara.py
-          python lolrmm.py
-          python sync_mft_lolrmm.py
-          python normalize_mft_metadata.py
-          python build_mft_replay_coverage.py
-          python mft.py
-          python amcache.py
-          
+    - name: Refresh projects independently and replay all detections
+      id: refresh
+      run: bash scripts/test_detections.sh --refresh-weekly projects
+
+    - name: Record failed refresh without publishing detection files
+      if: "!cancelled() && steps.refresh.outputs.health_only != ''"
+      uses: stefanzweifel/git-auto-commit-action@v7.2.0
+      with:
+        commit_message: Record weekly feed failure
+        file_pattern: ${{ steps.refresh.outputs.health_only }}
+
+    - name: Block publication if feed history could not be saved
+      if: steps.refresh.outputs.health_error == 'true'
+      run: exit 1
+
     - name: Git Auto Commit
       uses: stefanzweifel/git-auto-commit-action@v7.2.0
       with:
         commit_message: AutoUpdate VQL and yara
-        file_pattern: vql/*.yaml csv/*.csv
-        
-    - name: Zip Folder
-      run: zip -r DetectRaptorVQL.zip vql/*.yaml
-    - uses: ncipollo/release-action@v1
-      with:
-        artifacts: DetectRaptorVQL.zip
-        tag: DetectRaptor
-        allowUpdates: true
+        file_pattern: vql/*.yaml csv/*.csv catalog/feed-health/bootloaders.json catalog/feed-health/hijacklibs.json catalog/feed-health/loldrivers.json catalog/feed-health/lolrmm.json catalog/feed-health/driver.json
+
+    - id: revision
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/master' && needs.build.outputs.revision != ''
+    uses: ./.github/workflows/ZipVQL.yaml
+    with:
+      revision: ${{ needs.build.outputs.revision }}

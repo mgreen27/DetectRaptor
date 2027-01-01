@@ -81,6 +81,9 @@ sources:
       LET rules <= SELECT OSPath FROM Artifact.Generic.Utils.FetchBinary(
                 ToolName=ToolName,
                 IsExecutable='N' )
+
+      -- Decompress the selected bundle once for this collection.
+      LET RuleText <= read_file(filename=rules[0].OSPath, accessor='gzip', length=Length)
       
       -- first find all matching glob
       LET files = SELECT OSPath FROM glob(globs=PathGlob,nosymlink='True')
@@ -102,7 +105,7 @@ sources:
                 String.Offset as HitOffset,
                 String.Data as HitContext
             FROM yara(
-                rules=read_file(filename=rules[0].OSPath,accessor='gzip',length=Length),
+                rules=RuleText,
                 files=OSPath,
                 context=ContextBytes,
                 number=NumberOfHits,

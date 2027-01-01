@@ -1,23 +1,217 @@
 # DetectRaptor Eventlogs detection review
 
-> Scope: `/Users/matt/git/DetectRaptor/csv/Eventlogs.csv`, `DetectRaptor.Windows.Detection.Evtx`, and `DetectRaptor.Windows.Detection.Powershell.PSReadline`.
+The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Eventlogs.csv).
 
 ## Snapshot
 
-- Source CSV: `/Users/matt/git/DetectRaptor/csv/Eventlogs.csv`
 - CSV rows: **25**
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- Checked-in `vql/*.yaml` files are intentionally left unchanged; the commit workflow regenerates them.
-- CSV SHA-256: `adf5dbf0aa05ecc4837147550ac65a255cd7b31f9a22e7054e390e5e7e339f8e`
+- CSV SHA-256 `5d4fa5696660f1d92a0ec6e75fae106404b8796c09b66ab8b2d8d6703729546a`
+
+Regenerate all three artifacts from the scripts directory after editing the CSV.
 
 ## How matching currently works
 
-- EVTX passes each row to `Windows.EventLogs.EvtxHunter` as `EvtxGlob`, `IdRegex`, `IocRegex`, and `WhitelistRegex`.
-- PSReadLine ignores `eventid`; it searches command-history lines with the same PowerShell rule and applies `ignore` against the complete command line.
+- EVTX shares one `Windows.EventLogs.EvtxHunter` call per exact `eventlog` value. Every result still points to one CSV row. See the [walkthrough](#evtx-walkthrough).
+- [PSReadLine and ISEAutoSave](#powershell-history-and-autosave) use the 16 PowerShell-compatible rows. They ignore `eventid` and apply each rule's exclusions to the history line or the autosave content.
 - The `ignore` field is a suppression regex, not a contextual exception object. A broad match can hide malicious content anywhere in the event or command line.
-- EVTX and PSReadLine currently share rules even though event XML/script-block content and interactive command history have different noise characteristics.
+- Event logs, command history and autosave files share the PowerShell rules. Review each source separately for false positives.
+
+## EVTX walkthrough
+
+The editable source remains [Eventlogs.csv](../csv/Eventlogs.csv). Each row
+owns its log glob, stable ID, name, event ID filter, match pattern and optional
+ignore pattern. You can review a single rule without reading any other rule.
+
+Use a bare decimal `eventid` for one exact event ID. For example, `4688`
+matches only event 4688. The CSV reader converts decimal IDs to integers,
+including quoted values and zero. Both the shared scan and the per-rule check
+use `^4688$`. The result keeps `Detection.EventId` as the string `4688`
+without leading zeros. An explicit regex such as `^(4688|4648)$` retains
+its original text and matching behavior.
+
+Two existing Security rules overlap on event 4688.
+
+| ID | Event IDs | Example matching text |
+| --- | --- | --- |
+| `win_domain_trust_discovery_execution` | 4688 or 4648 | `nltest` |
+| `win_exfiltration_programs` | 4688 | `rclone` |
+
+The [EVTX template](../templates/Evtx.template) runs three steps.
+
+1. **Select and group rows.** `Scans` applies `DetectionRegex` to the CSV
+   `id` column, then groups the remaining rows by the exact `eventlog` string.
+   With the default selection all 25 rules participate.
+   Five Security rules share one call and 15 PowerShell rules share another.
+   Five other globs each have a single rule. This gives seven calls for 25
+   rules. Brace globs such as `{Powershell,Security,Sysmon}` stay intact.
+   Overlapping globs can still read the same physical file.
+2. **Find candidates.** For each shared scan, `CandidateRegex` wraps each
+   event ID expression and each positive pattern in its own noncapturing
+   group before joining alternatives. For example, `(?-i)Alpha` and `beta`
+   become `(?:(?-i)Alpha)|(?:beta)`. Only the first rule is case-sensitive.
+   A single rule uses its event ID filter and match pattern directly.
+   These filters exist only during collection. EvtxHunter handles date bounds,
+   VSS and log resolution. An event can pass the two filters via different rules.
+3. **Attribute hits.** Recheck the event ID and the formatted `EventData`,
+   `UserData` and `Message` against each original row. Apply only that row's
+   `ignore`. An event containing both example strings returns two rows for
+   4688 and only the discovery row for 4648. Each result preserves the
+   original `Detection.ID`, `Name`, `EventId`, `Regex` and `IgnoreRegex`, with
+   the matching text in `Detection.HitString`.
+   Result order may change. Compare matches by identity and multiplicity.
+
+### Selecting EVTX rules
+
+Set `DetectionRegex` on the EVTX collection. Matching is case-insensitive by
+default and uses stable IDs. Display names and event contents do not affect
+selection. A valid expression matching no IDs makes no EvtxHunter calls.
+
+| DetectionRegex | Selected rules |
+| --- | --- |
+| Blank or `.*` | All rules |
+| `^win_exfiltration_programs$` | Only the exfiltration programs rule |
+| `^win_powershell_` | The 15 PowerShell-prefixed IDs |
+| `^win_(powershell_.*\|proxy_hunter)$` | Also include the multi-log proxy rule |
+
+### Reading HitString
+
+`Detection.HitString` is an array of distinct, nonempty matches for one
+rule in one event. The search follows EvtxHunter's formatted `EventData`,
+`UserData` and `Message` in that order. Each full match keeps its original
+case and any delimiters consumed by the expression.
+Exact repeats keep their first position. Case variants remain distinct.
+
+Matches normally do not overlap. The recovery, Defender preference and
+PowerShell version rules can consume a separator needed by the next
+command, including a pipe, semicolon or line break. The evidence helper
+rechecks adjacent text with the original separator and keeps quoted
+arguments intact. It collects the distinct matches in order.
+Selection and exclusion checks always use the original text. A single
+detection row can therefore show both commands in their original order.
+
+For example, a Security event 4688 containing
+`nltest RcLoNe rsync RcLoNe rclone` produces two rows.
+
+| Detection.ID | Detection.HitString |
+| --- | --- |
+| `win_domain_trust_discovery_execution` | `["nltest"]` |
+| `win_exfiltration_programs` | `["RcLoNe", "rsync", "rclone"]` |
+
+The log-clear and Defender-disabled rules use `.` to accept any text.
+They return `[]` because the event ID provides the evidence. A rule with
+only zero-length matches also retains its detection row with `[]`.
+Exclusions still apply to the whole formatted event for each rule.
+
+**Compatibility.** Earlier EVTX results stored a single string. For a
+notebook or export that needs the former first-match value from new rows,
+use the following projection.
+
+```vql
+SELECT EventTime, Computer, Detection.ID, Detection.Regex,
+       if(condition=Detection.HitString, then=Detection.HitString[0], else='') AS FirstHit
+FROM source(artifact="DetectRaptor.Windows.Detection.Evtx")
+```
+
+## PowerShell history and autosave
+
+Both artifacts accept `DetectionRegex` before scanning. It matches stable
+rule IDs, case-insensitively by default. A blank value or `.*` selects all
+16 compatible rules. `^win_powershell_` selects 15, excluding
+`win_proxy_hunter`. Use `^win_powershell_web$` for just the web request rule.
+If no ID qualifies, the artifact skips the source entirely.
+
+All three artifacts return `Detection.ID`, `Detection.Name`, `Detection.Regex`,
+`Detection.IgnoreRegex` and `Detection.HitString`. The `IgnoreRegex` field
+contains the original `ignore` expression from the CSV, or an empty string
+when the rule has no exclusion.
+
+| Artifact | One row per matching rule per | Source context |
+| --- | --- | --- |
+| EVTX | Event | `Detection.EventId` is the rule's filter. `EventID` is the observed value. |
+| PSReadLine | History line | `Username`, `LineNum`, `Line`, `FileInfo` |
+| ISEAutoSave | Autosave file | `Content`, `FileInfo` |
+
+For example, `Invoke-WebRequest Net.WebClient Invoke-WebRequest` produces
+one web request row with `["Invoke-WebRequest", "Net.WebClient"]`.
+Identical history lines at two line numbers produce two rows. In an autosave
+file, repeated text across lines appears once per matching rule. Distinct case
+and delimiters consumed by a rule are preserved.
+
+Both PowerShell artifacts return an array even for a single match. Consumers
+of earlier ISEAutoSave scalar values can select an element or join the values.
+The entire history line or returned autosave `Content` is eligible for each
+rule's exclusion. The existing ISE file read uses the engine default, which
+read the first 4 MiB of a larger file on 0.76.1 and 0.77.3.
+
+## Editing the shared rules
+
+The generators embed [the same VQL match functions](../templates/unique_hits.vql)
+in each standalone artifact. Change the helper once and regenerate all three.
+
+To change a rule, edit its CSV row, keep its ID stable, then run the
+following from the repository root with a local Velociraptor binary.
+
+```sh
+(cd scripts && python evtx.py && python psreadline.py && python iseautosave.py)
+python -m unittest discover -s tests -p 'test_ev*.py' -v
+python -m unittest discover -s tests -p 'test_powershell_*.py' -v
+```
+
+Add a positive case for each new ID in
+[the differential replay](../tests/test_evtx_differential.py). Cover nearby
+negative cases and exclusions too. For PowerShell rules also add a case to
+[the PowerShell replay](../tests/test_powershell_coverage.py).
+A malformed expression can affect the
+whole group's temporary filter, so check the native replay before release.
+The [scan test](../tests/test_eventlogs.py) checks that a rule added to an
+existing glob reuses the scan and a new glob gets its own scan.
+
+## Filter migration
+
+Use `Detection.ID` in all three artifacts for stable filters.
+
+New EVTX results use `Detection.IgnoreRegex`. Older collections retain
+`Detection.Ignore`. To read either layout and preserve empty strings, use
+this projection in notebooks and exports.
+
+```vql
+SELECT EventTime, Computer, Detection.ID,
+       get(item=Detection, field='IgnoreRegex', default=Detection.Ignore) AS IgnoreRegex
+FROM source(artifact="DetectRaptor.Windows.Detection.Evtx")
+```
+
+For new PSReadLine collections, update queries and exports using this mapping.
+
+| Previous PSReadLine field | Current field |
+| --- | --- |
+| `RuleID` | `Detection.ID` |
+| `RuleName` | `Detection.Name` |
+| `RuleRegex` | `Detection.Regex` |
+| `HitString` | `Detection.HitString` |
+
+The **Legacy PSReadLine columns** notebook suggestion projects new rows into
+the previous layout. Existing collections keep their original fields. The
+MFT **Cross-artifact correlation pivots** notebook reads both layouts and
+orders the combined rows by event time.
+
+Replace exact name filters for the three updated labels.
+
+| Rule ID | Previous label | Current label |
+|---|---|---|
+| `win_vssadmin_execution` | T1490-Delete Volume Shadow Copies | T1490-Shadow copy or boot recovery change requested |
+| `win_powershell_tamper_with_windows_defender` | T1562.001-Win Defender Disable using Powershell | T1562.001-PowerShell Defender disable or path exclusion request |
+| `win_powershell_downgrade` | Powershell potential downgrade attack | PowerShell version 2 requested |
+
+All three rules accept an opening parenthesis immediately before the executable
+or cmdlet. Grouped commands still require the same action and argument values.
+For example, `$(powershell.exe -Version 2.0)` matches the version rule and
+`$(powershell.exe -Version 5.1)` does not. The [regression fixtures](../tests/test_eventlogs.py)
+check grouped commands, quoted recovery settings, parenthesized Defender values
+and version requests after host options. They use inert text in synthetic event
+fields, history lines and autosave files.
 
 ## Implementation status
 
@@ -31,6 +225,7 @@
 8. **Completed:** Corrected `win_proxy_hunter` from ICS technique T0884 to Enterprise technique T1090.
 9. **Completed:** Removed five broad alternatives from `win_powershell_suspicious_cmdlet` without merging the offensive-cmdlet rules.
 10. **Completed:** Rebuilt `win_powershell_memoryloader` to require a primitive plus an execution/loading sink.
+11. Recovery changes, Defender changes and PowerShell version requests now require specific arguments. Command text alone cannot establish that a change succeeded.
 
 ## Remaining structural findings
 
@@ -51,7 +246,7 @@
 | 6 | `win_sus_service` | `system.evtx` | `^(7045)$` | High | Refine | None |
 | 7 | `win_disable_defender` | `defender` | `^(5001\|5010\|5012)$` | Low | Retain/rename | None |
 | 8 | `win_sus_bitsjobs` | `bits` | `^(59\|60\|61)$` | Medium | Refine | Present |
-| 9 | `win_vssadmin_execution` | `security` | `^(4688)$` | High | Refine | None |
+| 9 | `win_vssadmin_execution` | `security` | `^(4688)$` | Completed | Implemented | None |
 | 10 | `win_ntdsutil_execution` | `security` | `^(4688)$` | Medium | Refine | None |
 | 11 | `virtual_disk_mounted` | `VHDMP` | `^(1\|2\|12\|22\|23)$` | Completed | Retired | None |
 | 12 | `win_powershell_web` | `powershell` | `^(4104)$` | Medium | Split by confidence | Present |
@@ -61,11 +256,11 @@
 | 16 | `win_powershell_memoryloader` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Completed | Implemented | Present |
 | 17 | `win_powershell_cobaltstrike_loader` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Strengthen | None |
 | 18 | `win_powershell_malicious_cmdlets` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Retain/refine | Present |
-| 19 | `win_powershell_tamper_with_windows_defender` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | High | Correct syntax/expand | None |
+| 19 | `win_powershell_tamper_with_windows_defender` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Completed | Implemented | None |
 | 20 | `win_proxy_hunter` | `{Powershell,Security,Sysmon}` | `.` | Critical | Rebuild | None |
 | 21 | `win_powershell_tcpsocket` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
 | 22 | `win_powershell_dns` | `powershell` | `^(4103\|4104)$` | High | Split behaviours | Present |
-| 23 | `win_powershell_downgrade` | `powershell` | `^(4103\|4104)$` | High | Tighten | Present |
+| 23 | `win_powershell_downgrade` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
 | 24 | `win_powershell_suspicious_cmdlet` | `powershell` | `^(4103\|4104)$` | High | Broad terms removed | Present |
 | 25 | `win_powershell_suspicious_keywords2` | `powershell` | `^(4103\|4104)$` | Critical | Split/reduce | Present |
 | 26 | `win_powershell_encoded_command` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | None |
@@ -311,33 +506,21 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 
 ### 9. `win_vssadmin_execution`
 
-- **Name:** T1490-Delete Volume Shadow Copies
-- **Source selector:** `security`
-- **Event IDs:** `^(4688)$`
-- **Review priority:** High
-- **Disposition:** Refine
+**T1490-Shadow copy or boot recovery change requested**
 
-**Current detection regex**
+Source `security` · Event IDs `^(4688)$` · Implemented
 
 ```regex
-vssadmin|bcdedit
+(?:^|[(\s\\/"'=:;&|{]|(?:^|[^\\])(?:\\[tnr]|(?:\\\\)*\\u0026)+)(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}>]|\\(?:["tnr]|u0026|u003e))
 ```
 
-**Current whitelist / ignore regex**
+Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable or contain indentation and line breaks serialized by EVTX. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
 
-```regex
-<none>
-```
-
-**Assessment:** Any `vssadmin` or `bcdedit` execution is not equivalent to deleting shadow copies. Require destructive arguments and include alternate tooling.
-
-**Proposed detection candidate**
-
-```regex
-\b(?:vssadmin(?:\.exe)?\s+(?:delete\s+shadows|resize\s+shadowstorage)|wmic(?:\.exe)?.*shadowcopy\s+delete|wbadmin(?:\.exe)?\s+delete\s+catalog|bcdedit(?:\.exe)?\s+/set\s+\{default\}\s+recoveryenabled\s+no)\b
-```
-
-**Whitelist and implementation recommendation:** Allowlist exact backup/restore workflows only after command-line review; do not suppress the executable globally.
+EvtxHunter can return structured command data without a rendered message.
+The rule recognizes both literal and serialized command separators, including
+ampersands and output redirection. A doubled path backslash stays literal.
+For a rendered message containing escape-like filenames, the final check
+quotes that field to distinguish a path component from a separator.
 
 ### 10. `win_ntdsutil_execution`
 
@@ -611,33 +794,41 @@ Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keyst
 
 ### 19. `win_powershell_tamper_with_windows_defender`
 
-- **Name:** T1562.001-Win Defender Disable using Powershell
-- **Source selector:** `powershell`
-- **Event IDs:** `^(200|400|800|4100|4103|4104)$`
-- **Review priority:** High
-- **Disposition:** Correct syntax/expand
+**T1562.001-PowerShell Defender disable or path exclusion request**
 
-**Current detection regex**
+Source `powershell` · Event IDs `^(200|400|800|4100|4103|4104)$` · Implemented
 
 ```regex
-Set-MpPreference -DisableRealtimeMonitoring|Set-MpPreference DisableBehaviorMonitoring|Set-MpPreference -DisableScriptScanning|Set-MpPreference -DisableBlockAtFirstSeen|MpPreference -ExclusionPath
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?"Set-MpPreference\\?"|'Set-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\"'\x60]+|(?:-\w+:)?(?:@\([ \t]*)?(?:\\?"[^"\r\n]*\\?"|'[^'\r\n]*')(?:[ \t]*,[ \t]*(?:\\?"[^"\r\n]*\\?"|'[^'\r\n]*'))*\)?|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&"'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:(?:\$?true|\$\{true\}|1)|\((?:\s|\\[trn])*(?:\[(?:bool|System\.Boolean)\](?:\s|\\[trn])*)?(?:\$?true|\$\{true\}|1)(?:\s|\\[trn])*\))(?:$|[\s;"'&|)}]|\\["tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?"(?:Set|Add)-MpPreference\\?"|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\"'\x60]+|(?:-\w+:)?(?:@\([ \t]*)?(?:\\?"[^"\r\n]*\\?"|'[^'\r\n]*')(?:[ \t]*,[ \t]*(?:\\?"[^"\r\n]*\\?"|'[^'\r\n]*'))*\)?|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&"'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-ExclusionPath(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:@?\((?:\s|\\[trn])*(?:(?:\$(?:null|\{null\})|\\?"[ \t]*\\?"|'[ \t]*')(?:\s|\\[trn])*,(?:\s|\\[trn])*)*)?(?:\\?"[ \t]*(?:[^\s"$\\]|\\[^\s"tnr]|\\[tnr][^\s"\\]|\$(?:(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\})|\((?:[^\s)$]|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}))[^)\r\n]*\)))[^"\r\n]*"|'[ \t]*(?:[^\s'\\]|\\[^\s'tnr]|\\[tnr][^\s'\\])[^'\r\n]*'|\$(?:(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\})|\((?:[^\s)$]|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}))[^)\r\n]*\))|[^\s;|&#"'(){}$@\\\x60>0-6*-]|[0-6*](?:$|[^>\\]|\\(?:[^\s"';|&#tnru]|[tnr]\w|u[a-z_]))|\\(?:[^\s"';|&#tnru]|[tnr]\w|u[a-z_])|@[^\s(;|&#])[^\s;|&#"')}]*)|ParameterBinding\(Set-MpPreference\):\s*name=\\?"Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?";\s*value=\\?"(?:\$?true|1)\\?"
 ```
 
-**Current whitelist / ignore regex**
+A disable request requires an affirmative parameter value. The rule accepts command text and explicit Set-MpPreference parameter bindings. Check the policy source and account before assigning intent.
 
-```regex
-<none>
-```
+| Part of the expression | What it checks |
+| --- | --- |
+| Invocation | A bare cmdlet or a quoted cmdlet after the call operator. EVTX can serialize the ampersand as `\u0026`. Earlier arguments can include drive, UNC, root-relative, relative and environment-variable paths. A quoted list or array before the monitored option stays in the same command. |
+| Disable value | The accepted affirmative forms include `$true`, `${true}`, `true` and `1`. Parentheses allow whitespace and line breaks around a literal and after a `[bool]` or `[System.Boolean]` cast. Outside parentheses a new statement cannot supply the missing value. |
+| Path exclusion | A set or add operation must supply a path. A quoted path can include spaces. Parentheses and arrays allow a line break before the path. A closing event field quote, empty string, null or empty array, redirection, next switch or later statement cannot supply that path. |
+| Variable name | The alternatives for lengths 1–3, 5 or more, and four-character names exclude the automatic null variable without a lookahead. A variable name alone cannot establish its runtime value. |
 
-**Assessment:** One pattern omits the parameter hyphen and the rule does not consistently require a disabling value. Exclusion changes should remain visible.
+For arrays the matcher can skip leading empty strings and nulls followed by
+commas. This retains a later real path while excluding lists containing only
+empty values. The redirection check distinguishes a stream number followed
+by `>` from a filename beginning with a digit. EVTX can render `>` as
+`\u003e`.
 
-**Proposed detection candidate**
+A backtick immediately before LF or CRLF continues the same statement.
+The rule accepts the continuation before a parameter or value. The raw
+history and autosave rules see only text in the current history record
+or file. PSReadLine does not join separate history rows.
 
-```regex
-\bSet-MpPreference\b.*(?:-DisableRealtimeMonitoring\s+(?:\$true|1)|-DisableBehaviorMonitoring\s+(?:\$true|1)|-DisableScriptScanning\s+(?:\$true|1)|-DisableBlockAtFirstSeen\s+(?:\$true|1)|-ExclusionPath\b)
-```
-
-**Whitelist and implementation recommendation:** No broad whitelist. Correlate approved management parent, signed script, account and policy source while retaining the event.
+For possible path arguments the final EVTX check decodes statement breaks
+and ampersands in structured fields while keeping literal backslash pairs.
+The rendered message is already text. This distinguishes a root-relative
+folder such as `\notes` from a newline followed by another statement.
+The outer event filter still searches the original formatted fields.
+An empty interpolated null value is excluded. Single-quoted text remains
+literal. The original event fields are preserved for review.
 
 ### 20. `win_proxy_hunter`
 
@@ -729,33 +920,21 @@ Microsoft\.PowerShell\.Cmdletization\.MethodParameter
 
 ### 23. `win_powershell_downgrade`
 
-- **Name:** Powershell potential downgrade attack
-- **Source selector:** `powershell`
-- **Event IDs:** `^(4103|4104)$`
-- **Review priority:** High
-- **Disposition:** Tighten
+**PowerShell version 2 requested**
 
-**Current detection regex**
+Source `powershell` · Event IDs `^(4103|4104)$` · Implemented
 
 ```regex
--ve*r*s*i*o*n*\s+2|powershell -version
+(?:^|[(\s\\/"'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?["'])?(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[a-z]+|\\?"[a-z]+\\?"|'[a-z]+')|(?:Inp(?:u|ut|utF|utFo|utFor|utForm|utForma)?|IF|O(?:u|ut|utp|utpu|utput|utputF|utputFo|utputFor|utputForm|utputForma)?|OF)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:(?:Text|XML)|\\?"(?:Text|XML)\\?"|'(?:Text|XML)')))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:\\?["'])?2(?:\.0)?(?:$|[\s;"'&|)}]|\\["tnr])
 ```
 
-**Current whitelist / ignore regex**
+Require the PowerShell executable and a version switch requesting exactly 2 or 2.0.
+A backtick immediately before LF or CRLF can continue the command before
+the version switch or its value. An ordinary line break ends the command.
 
-```regex
-Microsoft Azure AD Sync
-```
+The rule allows common host options with quoted or unquoted values before the switch. It accepts prefixes of NoProfile, NoLogo and NonInteractive starting at NoP, NoL and NonI respectively. The NoExit, WindowStyle and ExecutionPolicy options also accept prefixes starting at NoE, W and Ex. The last two require a value. For input and output formats, the rule also accepts prefixes starting at `-Inp` and `-O` and the aliases `-IF` and `-OF`. Abbreviated options require a [Text or XML format value](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1).
 
-**Assessment:** The obfuscation regex is malformed for the intended purpose and `powershell -version` matches versions other than 2.
-
-**Proposed detection candidate**
-
-```regex
-(?:powershell(?:\.exe)?\s+)?-(?:version|v)\s+2(?:\.0)?\b
-```
-
-**Whitelist and implementation recommendation:** Remove blanket Azure AD Sync suppression. If needed, whitelist an exact signed script/path and retain EngineVersion 2 telemetry as high confidence.
+The [PowerShell host parser](https://github.com/PowerShell/PowerShell/blob/master/src/Microsoft.PowerShell.ConsoleHost/host/msh/CommandLineParameterParser.cs) provides a reference for these spellings. The replay tests text recognition only. It stops at `-Command` and `-File` to avoid interpreting arguments to another program or script as engine options. Confirm the engine version independently. The existing Azure AD Sync exception still suppresses matches anywhere in the event. A scoped local exception would narrow that blind spot.
 
 ### 24. `win_powershell_suspicious_cmdlet`
 
@@ -794,7 +973,7 @@ Add-Exfiltration|Add-Persistence|Add-RegBackdoor|Add-ScrnSaveBackdoor|Check-VM|D
 **Current detection regex**
 
 ```regex
-bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|DisableRealtimeMonitoring|beacon
+bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|injection|cnvert|shell\.application|Rc4ByteStream|lsass\.exe|localadmin|LastLoggedOn|hijack|BackupPrivilege|ngrok|comsvcs|backdoor|brute.?force|Port.?Scan|Exfiltration|exploit|beacon
 ```
 
 **Current whitelist / ignore regex**
@@ -803,11 +982,13 @@ bitstransfer|mimik|metasp|AssemblyBuilderAccess|Reflection\.Assembly|shellcode|i
 \\\\windows\\\\sentinel\\\\|Microsoft Azure AD Sync|# Remote Desktop Management Localization File|Microsoft System Center 2025|New-remoteConnectorCertificate.ps1
 ```
 
+The targeted Defender rule handles real-time monitoring changes. The generic keyword list no longer alerts on a bare parameter name.
+
 **Assessment:** Generic words such as `injection`, `localadmin`, `hijack`, `exploit`, `beacon` and `backdoor` frequently occur in documentation, modules and security products.
 
 **Proposed detection candidate:** No direct one-line replacement.
 
-**Whitelist and implementation recommendation:** Split strong operational indicators (`comsvcs`, `lsass.exe`, `ngrok`, `DisableRealtimeMonitoring`) from weak vocabulary. Narrow Defender generated-module suppression to the `MSFT_MpPreference` class definition; never globally suppress operational `Set-MpPreference` commands.
+**Whitelist and implementation recommendation:** Split strong operational indicators (`comsvcs`, `lsass.exe`, `ngrok`) from weak vocabulary. Narrow Defender generated-module suppression to the `MSFT_MpPreference` class definition; never globally suppress operational `Set-MpPreference` commands.
 
 ### 26. `win_powershell_encoded_command`
 
@@ -901,6 +1082,17 @@ The generated artifact currently embeds the following 16 rows:
 2. Split generic PowerShell keyword rules into strong operational indicators and low-confidence vocabulary.
 3. Reclassify the Hyper-V rule; the broad SysWOW64 and VHDMP/MOTW rules are retired.
 4. Replace product-name whitelists with scoped local overlays and add suppression metrics.
+
+## Regression checks
+
+Run the following commands from the repository root. Set VELOCIRAPTOR_BIN to a local executable for native replay.
+
+```sh
+(cd scripts && python evtx.py && python iseautosave.py && python psreadline.py)
+python -m unittest discover -s tests -p test_eventlogs.py -v
+```
+
+The tests compare each generated table with the CSV. Native replay uses synthetic raw text and EVTX-style formatted event fields. It checks the matched rule IDs across applicable rules. Windows log acquisition and field coverage require separate validation.
 
 ## Validation requirements
 

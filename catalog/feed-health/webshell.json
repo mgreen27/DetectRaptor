@@ -1,0 +1,20 @@
+{
+  "added": null,
+  "consecutive_failures": 0,
+  "coverage": {
+    "yara/webshells.yar": {
+      "public rules": 903
+    }
+  },
+  "current": 903,
+  "feed": "webshell",
+  "last_success_at": null,
+  "output_sha256": {
+    "vql/YaraWebshell.yaml": "bbd8d7024a9eb98cb1d81f2337e10d7052e111c4200e1f73d41a41e5bc0322aa",
+    "yara/webshells.yar": "cf2c3d1e6f900671d84d32bfcd48016d6f824e7dfcc71ac593324723c084a91f"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}
