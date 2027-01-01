@@ -1,76 +1,54 @@
-# AGENTS.md
+# DetectRaptor agent instructions
 
-## Repo Purpose
-- `DetectRaptor` publishes Velociraptor detection artifacts and supporting IOC/YARA data.
-- The main deliverables are generated YAML artifacts in `vql/` and a release zip containing those artifacts.
-- Most of the repo is generator input (`templates/`, `csv/`, external feeds) plus Python scripts that rebuild the generated outputs.
+DetectRaptor ships Velociraptor YAML definitions in `vql/` and supporting
+IOC and YARA data. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
+source ownership, build order and pull request guidance.
 
-## Repository Layout
-- `scripts/`: Python generators. Most scripts read a template plus CSV/YARA input and write one or more files into `vql/`, `csv/`, or `yara/`.
-- `templates/`: VQL templates with insertion markers. Treat these as source files.
-- `csv/`: Mixed source and generated IOC data. Static lists like `MFT.csv` are maintained here; other files such as `bootloaders.csv`, `drivers_*.csv`, `hijacklibs.csv`, and `lolrmm.csv` are regenerated from external feeds.
-- `yara/`: Generated or imported YARA bundles used by YARA artifacts.
-- `vql/`: Generated Velociraptor artifacts. Do not hand-edit unless you are deliberately breaking the generator flow.
-- `.github/workflows/`: Scheduled and push-triggered regeneration jobs.
+## Before editing
 
-## Source Of Truth
-- Prefer editing `templates/`, `scripts/`, and intentionally curated CSV inputs.
-- Treat `vql/*.yaml` as generated output.
-- Treat these as generated unless there is a clear reason not to:
-  - `csv/bootloaders.csv`
-  - `csv/drivers_malicious.csv`
-  - `csv/drivers_vulnerable.csv`
-  - `csv/hijacklibs.csv`
-  - `csv/lolrmm.csv`
-  - `yara/webshells.yar`
-  - `yara/full_*`
-  - `vql/*.yaml`
+- Check `git status --short --branch` and the target revision. Preserve
+  unrelated changes, especially generated files in other worktrees.
+- Follow the [source map](CONTRIBUTING.md#find-the-source). Edit templates,
+  generators and curated inputs for generated definitions. Only the
+  hand-authored definitions listed there are edited directly in `vql/`.
+- Trace shared inputs to every consumer. In particular, check all three
+  event log and PowerShell artifacts, both MFT and Amcache, and all three
+  Webhistory artifacts plus ZoneIdentifier when their shared inputs change.
+- Check [weekly_feeds.py](scripts/weekly_feeds.py) before changing a feed
+  output. The LolRMM sync replaces every `Remote Access Software` row in
+  `csv/MFT.csv`. Edit curated RMM rules in `csv/MFT_RMM_Overrides.csv`.
 
-## Local Workflow
-- Run generator scripts from `scripts/`, not from the repo root. Most scripts use relative paths like `../templates/...` and `../vql/...`.
-- Typical pattern:
-  - `cd scripts`
-  - `python amcache.py`
-  - `python applications.py`
-- If you need to rebuild multiple artifacts, follow the same grouping used by the GitHub Actions workflows instead of inventing a new sequence.
-- `scripts/starthunts.py` depends on the current contents of `vql/`; run it after the other artifact generators so it can verify the reviewed names in `catalog/artifacts.csv` against the generated definitions.
+## Build and test
 
-## Python Dependencies
-- Core dependencies used across workflows: `PyYAML`, `requests`, `pandas`, `regex`, `plyara`, and for file-YARA generation `yara-python`.
-- `YaraFile.yaml` workflow also installs Ubuntu build packages before `yara-python`.
-- There is no pinned local project environment in the repo. If you need repeatable local execution, mirror the versions used in `.github/workflows/`.
+1. Run generators from `scripts/`. Use the [offline build](CONTRIBUTING.md#rebuild-offline)
+   for changes to shared helpers. Keep [the catalog](catalog/artifacts.csv)
+   aligned with every YAML filename, artifact name and cost class.
+   Run `starthunts.py` last.
+2. Add focused positive and negative tests for detection changes. Preserve
+   stable rule IDs, per-rule output and exclusions. Keep the
+   [frozen v1 fixtures](tests/fixtures/regression-v1/README.md) and their
+   pinned hashes unchanged.
+3. Run checks from the repository root. For Python changes run
+   `python -m py_compile scripts/*.py`. With `VELOCIRAPTOR_BIN` set to a
+   host-compatible executable, run `bash scripts/test_detections.sh` for
+   unit discovery, native tests and MFT replay. Run
+   `bash scripts/validate_yara_with_velociraptor.sh` for YARA changes.
+4. Review `git status --short`, `git diff --stat` and `git diff --check`.
+   Confirm generated names and outputs. Report checks run, skips, failures
+   and any unverified coverage. For documentation changes check links and
+   examples against the current workflows.
 
-## GitHub Actions
-- `.github/workflows/ZipVQL.yaml` is the shared release gate for pull requests, pushes to master and weekly refreshes. Regenerate and commit changed artifacts locally. The release job rejects drift.
-- The release builder reads `catalog/artifacts.csv`, includes a manifest in the ZIP and pins repository-hosted tool downloads. Use the pinned Exchange importer for native verification. Only the current master revision can publish.
-- `OtherProjects.yaml`, `YaraProcess.yaml`, `Webshell.yaml` and `YaraFile.yaml` keep their existing schedules. See [weekly feed updates](docs/weekly-feeds.md) for independent fallback, validation and release checks.
+## Feeds and releases
 
-## External Data Feeds
-- `bootloaders.py`: `bootloaders.io` API
-- `hijacklibs.py`: `hijacklibs.net` CSV API
-- `loldrivers.py`: `loldrivers.io` API
-- `loldrivers_yara.py`: LOLDrivers YARA files from GitHub
-- `lolrmm.py`: `lolrmm.io` API
-- `get_memory_yara.py`, `get_file_yara.py`, `get_webshell_yara.py`: YARA Forge release zip from GitHub
-
-## Editing Rules
-- Avoid hand-editing generated `vql/` files unless the task is explicitly about a generated artifact snapshot.
-- If an artifact looks wrong, fix the template or generator script and regenerate.
-- Keep output naming aligned with the current generator behavior. Several scripts derive output filenames from the YAML `name` field.
-- Be careful with broad file patterns in the workflows. Scheduled jobs commit whatever matches their `file_pattern`.
-
-## Validation
-- Run `python -m unittest discover -s tests -v`. Set `VELOCIRAPTOR_BIN` to a host-compatible executable for native replay. Use `bash scripts/test_detections.sh` to include the manual MFT replay.
-- Minimum safe checks after changes:
-  - Run the affected generator script(s) from `scripts/`
-  - Confirm expected output files changed
-  - Sanity-check generated YAML headers in `vql/`
-  - If you touched Python, run `python -m py_compile scripts/*.py`
-- After each execution, update the results, review what changed, and iterate on improvements when the output is incomplete or low quality.
-- If generation requires network access and you cannot run it, state that explicitly in your summary.
-
-## Repo-Specific Warnings
-- The workflows assume the default branch is `master`.
-- Some scripts fetch large external archives and may leave extracted directories like `scripts/yara-forge-rules/` or zip files behind.
-- `scripts/get_*_yara.py` rewrite downloaded `.yar` files in place before producing final outputs.
-- The current YARA cleanup step also normalizes some rule syntax for compatibility, including rewriting hex-form XOR ranges like `xor(0x01-0xff)` to decimal form. Treat that as a temporary fix rather than a permanent normalization rule.
+- Normal tests use local fixtures. Only use `--refresh-weekly` for an
+  intended live refresh. It downloads external data and writes tracked
+  files. Check the workflow's `file_pattern` when changing output groups.
+- Keep each feed's data, generated artifacts and validation history
+  consistent. Preserve fallback checks and the last validated files.
+  Follow [feed recovery](docs/weekly-feeds.md#when-a-refresh-fails) for a
+  failed update. Never reset a baseline to make a check pass.
+- [ZipVQL](.github/workflows/ZipVQL.yaml) rejects offline drift. Include
+  regenerated outputs with their sources. For packaging changes, use the
+  [pinned importer and clean build](docs/weekly-feeds.md#local-checks).
+  A successful PR build validates the ZIP. Publication requires the
+  current `master` revision.

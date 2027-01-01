@@ -9,8 +9,9 @@ Reduce broad filename noise while retaining attributable executable, service,
 driver, and product-directory indicators. This document records completed
 changes and remaining structural work.
 
-Generated `vql/*.yaml` files are intentionally unchanged locally. The GitHub
-Actions build regenerates them from the CSV and template sources.
+For current instructions, see [Validation](#validation). Regenerate MFT and
+Amcache locally and commit both changed outputs with the source. The
+[release workflow](../.github/workflows/ZipVQL.yaml) rejects drift.
 
 ## Evidence used
 
@@ -341,8 +342,9 @@ Including `Fqdn` prevents identical paths on different endpoints from being
 merged in hunt notebooks. Within each endpoint, `OSPath` is the file grouping
 key.
 
-Amcache consumes the same metadata fields. Its existing single-match behavior
-has not yet been changed.
+Amcache used the same metadata fields but returned only one match at this
+stage. [Phase 11](#phase-11-performance-and-analyst-workflow) added
+multi-match results to Amcache.
 
 ## Phase 6: LOLRMM alignment
 
@@ -606,24 +608,61 @@ performance.
 - Whitelist changes have positive and negative regression evidence.
 - MFT and Amcache rendered artifacts pass local Velociraptor verification.
 - Production hunt runtime and result-size comparison remains an operational
-  deployment check after GitHub Actions rebuilds the generated artifacts.
+  deployment check after the validated artifacts are installed.
 
 ## Validation
 
-Run:
+Run these commands from the repository root after
+[setting up the local environment](../CONTRIBUTING.md#local-setup).
+
+### Update rules and generated files
+
+Choose the source by category before editing.
+
+- **Remote Access Software** — Put curated rules in
+  [MFT_RMM_Overrides.csv](../csv/MFT_RMM_Overrides.csv) with a unique,
+  stable RuleID. Sync replaces every row in this category in
+  [MFT.csv](../csv/MFT.csv). It rebuilds them from the checked-in
+  [LOLRMM data](../csv/lolrmm.csv), the ID registry and the overrides.
+  An override with a matching `SourceID` replaces that source's generated
+  rules. Record exclusions and their rationale in
+  [MFT_RMM_Exclusions.csv](../csv/MFT_RMM_Exclusions.csv).
+- **Other categories** — For a new curated row in `csv/MFT.csv`, leave
+  `RuleID` blank and run `python scripts/assign_mft_metadata.py`. It assigns
+  a `DR-MFT-<CATEGORY>-NNN` ID and fills missing metadata. Preserve existing
+  IDs and review the category, confidence, source and ATT&CK mapping.
+
+The following commands **write tracked files**. Review the rule, metadata
+and coverage diffs along with both regenerated artifacts.
 
 ```bash
 python scripts/sync_mft_lolrmm.py
 python scripts/normalize_mft_metadata.py
+python scripts/build_mft_replay_coverage.py
+(cd scripts && python mft.py && python amcache.py)
+```
+
+For a template-only change, run just the last line. For a whitelist
+change, also test both the retained and suppressed cases. Disable
+`SuppressWhitelisted` during an audit to inspect matching policy IDs.
+
+### Check the current files
+
+These commands validate the existing inputs and run the sanitized replay.
+The benchmark includes a synthetic case per applicable rule and artifact.
+
+```bash
 python scripts/assign_mft_metadata.py --check
 python scripts/validate_mft.py
 python scripts/validate_mft_whitelist.py
-python scripts/build_mft_replay_coverage.py
 python scripts/replay_mft.py --check
 python scripts/benchmark_mft_replay.py --iterations 3
-python -m unittest discover -s tests -v
 ```
 
-Generate and verify MFT and Amcache artifacts before release. Review result
-counts and retained examples against the same endpoint population after each
-tuning phase.
+Use `replay_mft.py --baseline-rules` with a saved rules CSV to compare
+matches by case and RuleID. The benchmark accepts additional replay CSVs
+with `--input` and only writes JSON when `--output` is supplied.
+
+Run [the native suite](../CONTRIBUTING.md#validate-the-change) against
+both generated YAMLs. Review match counts, distinct files, overlaps and
+retained examples against the same endpoint population after tuning.

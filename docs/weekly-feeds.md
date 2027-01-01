@@ -82,7 +82,8 @@ includes all eight reports in `manifest.json` under `feed_health`.
 - `retained` means the refresh failed and the installed files passed validation.
   When history exists, all output SHA-256 values and recorded coverage counts
   must agree with the last validated set. Only then can the runner carry over
-  the source hashes and previous success date.
+  the source hashes and previous success date. If the first refresh fails
+  and the initial baseline passes, `last_success_at` remains null.
 - `failed` means the updater could not establish a valid installed set. The
   affected job fails. Only its failure record can be committed. The report
   keeps the previous verified snapshot under `last_validated` for recovery.
@@ -221,10 +222,35 @@ All jobs keep their existing schedules. Pull requests run validation only.
 5. Only the shared publish job can update the `DetectRaptor` release. It checks
    the downloaded ZIP checksum and skips superseded master revisions.
 
+## Verify a published ZIP
+
+Open the master workflow run and check that the release action actually
+ran. A superseded build can finish successfully with that step skipped.
+Download [DetectRaptorVQL.zip](https://github.com/mgreen27/DetectRaptor/releases/download/DetectRaptor/DetectRaptorVQL.zip)
+and run these commands in the download directory with `unzip` and `jq`.
+On macOS, `shasum -a 256` can replace `sha256sum`.
+
+```bash
+sha256sum DetectRaptorVQL.zip
+unzip -p DetectRaptorVQL.zip manifest.json | jq '{
+  revision, dirty_worktree,
+  definitions: (.artifacts | length),
+  feeds: (.feed_health | map_values(.status))
+}'
+```
+
+Compare the digest with `CHECKSUM` from **Confirm archive checksum and
+current master**. The Actions artifact named `validated-release` wraps the
+ZIP and has a separate digest. The manifest's `revision` should match
+`REVISION` in that step, `dirty_worktree` should be `false` and the
+definition count should match the [catalog](../catalog/artifacts.csv)
+at that revision. Check each [feed status](#feed-health) separately.
+
 ## Local checks
 
-Run `VELOCIRAPTOR_BIN=/path/to/velociraptor bash scripts/test_detections.sh`
-from the repository root for offline regression tests. The Forge tests use
+Follow the [local setup](../CONTRIBUTING.md#local-setup), then run
+`bash scripts/test_detections.sh` from the repository root for offline
+regression tests. The Forge tests use
 inert fixtures, including simulated access denial and file removal.
 
 To validate an archive locally, use a clean checkout with the host-compatible
@@ -234,12 +260,18 @@ validation. The command runs offline and does not publish.
 
 ```bash
 python scripts/build_release.py --require-clean --output DetectRaptorVQL.zip \
-  --velociraptor /path/to/velociraptor --exchange-importer /path/to/import.yaml
+  --velociraptor "$VELOCIRAPTOR_BIN" --exchange-importer /path/to/import.yaml
 ```
 
-The scheduled commands add `--refresh-weekly` followed by `projects`,
-`webshell`, `process` or `file`. They download feeds and replace validated
-outputs. Use the workflow's dependencies and a clean checkout for a refresh.
+### Live refreshes
+
+The scheduled workflows pass `--refresh-weekly` to
+[`scripts/test_detections.sh`](../scripts/test_detections.sh). The
+`projects` option includes Driver YARA and the full detection suite.
+The `webshell`, `process` and `file` options run their own feed checks.
+Use the selected workflow's dependencies and a clean checkout. These
+commands download feeds and can replace tracked files.
+
 A live refresh writes real signature data that endpoint protection may flag.
 Leave protection enabled. If a file is blocked, check the alert path, time and
 hash against the build log and confirm the retained group passed validation.

@@ -1,71 +1,78 @@
 # DetectRaptor
-A repository to share publicly available bulk Velociraptor detection content in an easy to consume way.
 
-Simply take the release [VQL zip](https://github.com/mgreen27/DetectRaptor/releases/download/DetectRaptor/DetectRaptorVQL.zip)
-and import it into Velociraptor.  
+DetectRaptor packages Velociraptor detections for Windows, Linux and macOS.
+Use individual artifacts for triage or preview a set of hunts before running
+them across clients.
 
-This is made easy via the Velociraptor artifact exchange: [Server.Import.DetectRaptor](https://docs.velociraptor.app/exchange/artifacts/pages/detectraptor/)
-1. Import Velociraptor Artifact Exchange
-   Server Artifacts > + Server.Import.ArtifactExchange
-![image](https://github.com/user-attachments/assets/b826c858-5e55-4896-a382-d58f2c7d8b96)
+[Download the VQL ZIP](https://github.com/mgreen27/DetectRaptor/releases/download/DetectRaptor/DetectRaptorVQL.zip) · [Browse the artifact catalog](catalog/artifacts.csv) · [Contribute a detection](CONTRIBUTING.md)
 
-This should import the "Import DetectRaptor" artifact.
+## Install or update
 
-2. Import DetectRaptor
-   Server Artifacts > + Exchange.Server.Import.DetectRaptor
-![image](https://github.com/user-attachments/assets/d75ade94-455d-40a1-94be-ea45b8e0fa30)
+1. In Velociraptor, open **Server Artifacts** and run
+   `Server.Import.ArtifactExchange` to install the
+   [DetectRaptor importer](https://docs.velociraptor.app/exchange/artifacts/pages/detectraptor/).
+2. Run `Exchange.Server.Import.DetectRaptor` as a server administrator.
+   It fetches the latest release. Run it again to pick up a newer release.
+3. Search the artifact list for `DetectRaptor.` and confirm the expected
+   artifacts are available.
 
+<details>
+<summary>Show the two server collections</summary>
 
-Current artifacts include:
-- DetectRaptor.Windows.Detection.Amcache
-- DetectRaptor.Windows.Detection.Applications
-- DetectRaptor.Windows.Detection.BinaryRename
-- DetectRaptor.Windows.Detection.Bootloaders
-- DetectRaptor.Windows.Detection.Evtx
-- DetectRaptor.Windows.Detection.HijackLibsEnv
-- DetectRaptor.Windows.Detection.HijackLibsMFT
-- DetectRaptor.Windows.Detection.Powershell.ISEAutoSave
-- DetectRaptor.Windows.Detection.LolDrivers
-- DetectRaptor.Windows.Detection.LolDriversMalicious
-- DetectRaptor.Windows.Detection.LolDriversVulnerable
-- DetectRaptor.Windows.Detection.Yara.LolDrivers
-- DetectRaptor.Windows.Detection.LolRMM
-- DetectRaptor.Windows.Detection.MFT
-- DetectRaptor.Windows.Detection.NamedPipes
-- DetectRaptor.Windows.Registry.NetworkProvider
-- DetectRaptor.Windows.Detection.Powershell.PSReadline
-- DetectRaptor.Windows.Detection.Webhistory
-- DetectRaptor.Generic.Detection.YaraFile
-- DetectRaptor.Linux.Detection.YaraProcessLinux
-- DetectRaptor.Macos.Detection.YaraProcessMacos
-- DetectRaptor.Windows.Detection.YaraProcessWin
-- DetectRaptor.Generic.Detection.YaraWebshell
-- DetectRaptor.Windows.Detection.ZoneIdentifier
+![Import the Artifact Exchange](https://github.com/user-attachments/assets/b826c858-5e55-4896-a382-d58f2c7d8b96)
 
-Server artifacts:
-- [DetectRaptor.Server.StartHunts](docs/start-hunts.md) previews standard hunts by default. Choose `TargetCost=all` to include every client artifact.
-- DetectRaptor.Server.ManageContent
+![Run the DetectRaptor importer](https://github.com/user-attachments/assets/d75ade94-455d-40a1-94be-ea45b8e0fa30)
 
-Some contributing repositories:
-- https://github.com/svch0stz/velociraptor-detections
-- https://www.bootloaders.io/
-- https://hijacklibs.net/
-- https://www.loldrivers.io/
-- https://www.lolrmm.io/
-- https://github.com/SigmaHQ/sigma
-- https://yarahq.github.io/
+</details>
 
-## Detection data generation
+For automatic updates, configure
+[DetectRaptor.Server.ManageContent](vql/ManageContent.yaml) as a server
+event artifact. It calls the Exchange importer every four hours by default.
 
-[Weekly feed updates](docs/weekly-feeds.md) lists which files update together,
-how to check [feed health](docs/weekly-feeds.md#feed-health) and when a failed refresh blocks publication.
-See [File YARA](docs/yara-file.md) for bundle reuse and path-dependent rules.
-The [release gate](docs/weekly-feeds.md#release-validation) verifies the
-catalog, all seven Forge bundles and the complete ZIP before publication.
+For manual installation, download the [release ZIP](https://github.com/mgreen27/DetectRaptor/releases/download/DetectRaptor/DetectRaptorVQL.zip)
+and import the YAML definitions under `vql/`. The release tag stays the
+same as the package changes. [Check the ZIP and its manifest](docs/weekly-feeds.md#verify-a-published-zip)
+to identify the Git revision, artifact hashes, tool URLs and feed health.
 
-[Generate and remove lab fixtures for detection testing](detection-data-generation/README.md).
+## Choose what to collect
+
+The [catalog](catalog/artifacts.csv) lists every artifact by filename, full
+name and cost class. For a first hunt, run
+[DetectRaptor.Server.StartHunts](docs/start-hunts.md) with its defaults.
+`TestTargeting=Y` previews the `standard` class without creating hunts.
+Review the targets and resource limits before changing `TestTargeting` to
+`N`. Leave `JustRun` disabled to create paused hunts. To preview every
+client artifact, keep `TestTargeting=Y` and set `TargetCost=all`.
+
+| Task | Where to start |
+| --- | --- |
+| Review commands in event logs, history or autosaves | [EVTX, PSReadLine and ISEAutoSave](docs/eventlogs-detection-review.md#evtx-walkthrough) |
+| Investigate filenames, paths and historical records | [MFT and Amcache](docs/mft-detection-uplift.md) |
+| Check browser activity | Webhistory on Windows, Linux and macOS, [BrowserExtensions](vql/BrowserExtensions.yaml) and [ChromiumExtensionPersistence](vql/ChromiumExtensionPersistence.yaml) |
+| Check driver hashes and files | [LOLDrivers and Driver YARA](docs/loldrivers-yara.md) |
+| Scan files with platform-specific rules | [File YARA](docs/yara-file.md) |
 
 ## Interpreting Windows detections
+
+### EVTX, PSReadLine and ISEAutoSave
+
+Use `DetectionRegex` to select stable rule IDs before scanning. For example,
+`^win_powershell_web$` selects one rule across all three artifacts.
+Each matching rule returns one row per event, history line or autosave file,
+even when the underlying scan is shared.
+
+- `Detection.ID` and `Detection.Name` identify the original rule.
+- `Detection.Regex` and `Detection.IgnoreRegex` preserve its match and
+  exclusion patterns.
+- `Detection.HitString` lists distinct nonempty matches in first-seen order.
+  Repeated matches collapse and case variants stay distinct.
+
+A command requesting a recovery, Defender or PowerShell setting change
+does not establish that it succeeded. Check the resulting state separately.
+See the [worked example](docs/eventlogs-detection-review.md#reading-hitstring)
+and [field mappings for older notebooks](docs/eventlogs-detection-review.md#filter-migration).
+
+### Other Windows artifacts
 
 - **LolRMM** checks installed programs, active processes and cached DNS records
   separately. `Event.ProcessName` is the observed process and `Name` is the
@@ -118,121 +125,29 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   do not trigger that conversion. Each rule checks its own exclusions
   against both the original and normalized hostname. The original URL
   remains available for review.
-- **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
-  Defender settings and PowerShell version requests by their arguments.
-  Confirm the result of a requested change independently. Use
-  [DetectionRegex](docs/eventlogs-detection-review.md#selecting-evtx-rules)
-  to select rule IDs before scanning. Each matching rule produces one row per
-  event, history line or autosave file. All three expose `Detection.ID`,
-  `Detection.Name`, `Detection.Regex`, `Detection.IgnoreRegex` and
-  `Detection.HitString`. See the
-  [EVTX and PSReadLine field mappings](docs/eventlogs-detection-review.md#filter-migration)
-  for older notebooks and exports.
 
 When combining custom expressions, the prefilter closes an open RE2
 literal quote (`\Q`) at the end of its expression. Each detection still
 uses and reports its original rule wherever the regex is exposed.
 
+## Detection data generation
+
+The [weekly feed guide](docs/weekly-feeds.md) lists which files change
+together. A failed refresh can keep the last validated group while other
+feeds update. Check [feed health](docs/weekly-feeds.md#feed-health) in the
+manifest. An initial baseline reports `unknown`. A failed first refresh
+can report `retained` with no `last_success_at` timestamp.
+
 ## Validation
 
-The [frozen regression corpus](tests/fixtures/regression-v1/README.md)
-runs with the native tests. It pins the inputs and expected outcomes
-independently of generated artifacts.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, source files,
+regeneration and regression tests. The [release checks](docs/weekly-feeds.md#release-validation)
+verify the catalog, seven YARA Forge bundles and every packaged definition.
+For controlled lab testing, see [fixture setup and cleanup](detection-data-generation/README.md).
 
-From the repository root, install PyYAML and requests and run the native
-regressions with a local Velociraptor executable. They use temporary files
-and synthetic Windows sources. On Linux x86-64 the script downloads a
-checksum-verified 0.77.3 binary if no executable is provided.
+## Sources and acknowledgements
 
-```bash
-VELOCIRAPTOR_BIN=/path/to/velociraptor bash scripts/test_detections.sh
-```
-
-For Python-only validation, the test runner skips native cases when both
-`VELOCIRAPTOR_BIN` and the repository's `./velociraptor` are absent.
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Validate the MFT detection CSV directly:
-
-```bash
-python scripts/sync_mft_lolrmm.py
-python scripts/normalize_mft_metadata.py
-python scripts/assign_mft_metadata.py --check
-python scripts/validate_mft.py
-python scripts/validate_mft_whitelist.py
-python scripts/build_mft_replay_coverage.py
-python scripts/replay_mft.py --check
-python scripts/benchmark_mft_replay.py --iterations 3
-```
-
-When adding an MFT rule, leave the generated metadata fields empty and run:
-
-```bash
-python scripts/assign_mft_metadata.py
-```
-
-This assigns an immutable `DR-MFT-<CATEGORY>-NNN` RuleID and baseline
-category, confidence, source, and ATT&CK metadata. Existing RuleIDs are
-preserved.
-
-`sync_mft_lolrmm.py` regenerates LOLRMM-backed MFT rules from
-`csv/lolrmm.csv`, preserving IDs through `csv/MFT_RMM_IDs.csv` and applying
-`csv/MFT_RMM_Overrides.csv`. Sources that are inherently unsuitable for
-filename-only MFT detection are documented in `csv/MFT_RMM_Exclusions.csv`.
-`normalize_mft_metadata.py` then applies the reviewed confidence, severity,
-scope, and ATT&CK policy. Generated DLL indicators are retained only when
-their basename contains a product-specific LOLRMM name token; filtered DLLs
-and explicit exclusions are recorded in `csv/MFT_RMM_Coverage.csv`. Known
-ambiguous executable basenames are also filtered from filename-only
-generation. Curated split overrides retain generic filenames only beneath
-stable upstream product paths.
-
-`build_mft_replay_coverage.py` creates a deterministic synthetic positive for
-each applicable rule and artifact pair. It derives the filename from the
-Windows path, exercises both MFT and Amcache for shared rules and records overlaps in
-`csv/MFT_Replay_Coverage.csv`. `replay_mft.py --check` evaluates the sanitized
-positive and negative fixtures under `tests/fixtures/`. It can also compare a
-candidate rules file with a baseline using `--baseline-rules`, and write
-detailed match, comparison, and summary output to explicitly selected paths.
-
-`csv/MFT_Whitelist.csv` contains built-in path-aware suppression policies.
-Policies require an exact RuleID and artifact plus matching filename and path
-regexes. `SuppressWhitelisted` is enabled by default in MFT and Amcache;
-disable it to audit suppressed rows and their WhitelistID metadata. Local or
-customer-specific RMM approvals remain runtime parameters and are not
-committed to the repository.
-
-`benchmark_mft_replay.py` combines the sanitized fixtures with one generated
-positive per applicable rule and artifact pair. It reports raw, retained and suppressed
-matches, unique files and paths, multi-match expansion, estimated rule evaluations and
-runtime. Additional replay-format CSV inputs may be supplied with `--input`.
-Benchmark JSON is written only when `--output` is explicitly provided.
-
-Regenerate the affected artifacts from `scripts/`:
-
-```bash
-cd scripts
-python evtx.py
-python psreadline.py
-python iseautosave.py
-python mft.py
-python amcache.py
-```
-
-Verify the generated artifacts with Velociraptor:
-
-```bash
-./velociraptor artifacts verify \
-  vql/Evtx.yaml \
-  vql/PSReadline.yaml \
-  vql/ISEAutoSave.yaml \
-  vql/MFT.yaml
-```
-
-## Detection uplift notes
-
-- `docs/eventlogs-detection-review.md`
-- `docs/mft-detection-uplift.md`
+Thanks to the maintainers of [velociraptor-detections](https://github.com/svch0stz/velociraptor-detections),
+[Bootloaders](https://www.bootloaders.io/), [HijackLibs](https://hijacklibs.net/),
+[LOLDrivers](https://www.loldrivers.io/), [LOLRMM](https://www.lolrmm.io/),
+[Sigma](https://github.com/SigmaHQ/sigma) and [YARA Forge](https://github.com/YARAHQ/yara-forge).
