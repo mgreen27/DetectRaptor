@@ -49,6 +49,10 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
+      -- Keep large custom tables in memory. Stored results of more than
+      -- 1,000 rows move to disk by default and can't be sliced into groups.
+      LET VQL_MATERIALIZE_ROW_LIMIT <= 100000
+
       -- Apply scope and criticality before building either filename filter.
       LET active_rules <= SELECT * FROM IOCs
         WHERE NOT KeywordRegex = '.'

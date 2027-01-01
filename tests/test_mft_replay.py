@@ -282,6 +282,20 @@ class MFTReplayTests(unittest.TestCase):
         for row in result:
             self.assertEqual(row["Detection"]["KeywordRegex"], patterns[row["RuleID"]])
 
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_mft_custom_table_above_stored_row_limit_still_matches(self):
+        # One rule more than Velociraptor keeps in memory by default.
+        rules = [dict(self.rules[0], RuleID=f"rule-{i}", Scope="MFT", EntryType="File",
+                      KeywordRegex=f"^unused{i}$", PathRegex=".", IgnoreRegex="")
+                 for i in range(1001)]
+        for i in (0, 1000):
+            rules[i]["KeywordRegex"] = r"^alpha\.exe$"
+        artifact, reader, key = self.mft_with_rules(
+            rules, [dict(OSPath=r"C:\Test\alpha.exe", EntryType="File")])
+        result = collect(artifact, reader)
+        self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
+                              [(0, "rule-0"), (0, "rule-1000")])
+
     def check_literal_filename(self, rule_id, positives, negatives, entry_type="File"):
         artifacts = ("MFT", "Amcache") if entry_type == "File" else ("MFT",)
         for name in artifacts:
