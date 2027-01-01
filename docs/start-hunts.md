@@ -14,7 +14,8 @@ client collection or hunt. For example, collect MFT and Amcache together
 for [exact path correlation](mft.md#compare-mft-and-amcache).
 
 See [collection groups](README.md#preview-separate-hunts) for tested
-preview filters covering RMM, file records and Windows commands.
+preview filters covering RMM, file records, [PowerShell](README.md#powershell-collection-example)
+and [running malware](README.md#running-malware-collection-example).
 `ArtifactRegex` selects artifacts by name. Set artifact-specific options
 such as `DetectionRegex` in a direct collection or hunt. The StartHunts
 CSV reader uses the five columns listed below and ignores any others.

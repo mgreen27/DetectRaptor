@@ -58,17 +58,30 @@ Choose the artifact for the endpoint OS. Each uses its platform's embedded
 `YaraRule` by default. Both `ProcessRegex` and `PidRegex` default to `.`.
 They must both match. The collecting Velociraptor process is excluded.
 
-For a Windows process observed as `example.exe` with PID `4120`, set
-`ProcessRegex` to `^example\.exe$` and `PidRegex` to `^4120$`. Confirm the
-process is still running on the selected endpoint. `ExePathWhitelist`
-excludes matching executable paths. Review it before interpreting a
-missing hit.
+Check `ExePathWhitelist` for excluded image paths and review collection logs
+for read errors. On macOS, memory permissions can limit the scan.
 
-Keep `ProcessName`, `Pid` and `CommandLine` with the collection time.
-Windows returns the image path in `ExePath`. Linux and macOS return
-`ProcessPath`. Compare the memory finding with the executable on disk and
-the process ancestry. Check collection logs for inaccessible processes,
-particularly on macOS where memory permissions can restrict the scan.
+### Running malware example
+
+Start with the [running malware collection group](README.md#running-malware-collection-example).
+If a process is still running, collect memory evidence before checking disk.
+
+1. Confirm the current process name and PID on one endpoint. For
+   `example.exe` with PID `4120`, set `ProcessRegex` to `^example\.exe$` and
+   `PidRegex` to `^4120$` in YaraProcessWin. PIDs can be reused and differ
+   across hosts. Leave `UploadHits` off and `ContextBytes` at `0` for triage.
+   A match can still [upload a snippet](#decide-what-to-collect).
+2. For a hit, preserve the client ID, collection time, `ProcessName`, `Pid`,
+   `CommandLine`, `Rule` and `HitOffset`. Check the image path in `ExePath`
+   on Windows or `ProcessPath` on Linux and macOS.
+3. Run YaraFile on the same host. If the image path was
+   `C:\Tools\example.exe`, set `PathGlob` to `C:/Tools/example.exe`.
+   Memory and file rules differ. A quiet file scan leaves the memory
+   finding open.
+4. On Windows, compare the observed path and command line with
+   [EVTX records](evtx.md) around process creation. Review the
+   [MFT and Amcache](mft.md) for related paths. Check process ancestry
+   and the file hash before attributing the match to the executable.
 
 ## Count targets and interpret matches
 

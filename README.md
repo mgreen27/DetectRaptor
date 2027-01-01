@@ -56,7 +56,9 @@ name and cost class. [DetectRaptor.Server.StartHunts](docs/start-hunts.md)
 defaults to `TestTargeting=Y` and previews the `standard` class.
 Each selected artifact gets its own hunt when creation is enabled.
 For a shared notebook, select the artifacts together in one collection
-or hunt. See the [worked RMM example](docs/README.md#rmm-collection-example).
+or hunt. See the collection examples for [RMM](docs/README.md#rmm-collection-example),
+[PowerShell](docs/README.md#powershell-collection-example) and
+[running malware](docs/README.md#running-malware-collection-example).
 
 ## Interpreting Windows detections
 

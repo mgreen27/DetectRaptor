@@ -1,6 +1,6 @@
 # Review Windows event logs and PowerShell history
 
-[Operator guides](README.md) · [Rule selection and implementation](eventlogs-detection-review.md)
+[PowerShell collection group](README.md#powershell-collection-example) · [Operator guides](README.md) · [Rule selection and implementation](eventlogs-detection-review.md)
 
 Use **Evtx** for recorded events. Add **PSReadLine** for saved command
 lines and **ISEAutoSave** for script content. A history line can outlive
@@ -29,7 +29,7 @@ Preserve the source of each match when building a timeline.
 | --- | --- |
 | `.*` or blank | All eligible rules for that source |
 | `^win_powershell_web$` | The web request rule across all three sources |
-| `^win_powershell_` | IDs with that prefix. The multi-log `win_proxy_hunter` ID is outside the prefix. |
+| `^win_powershell_` | The 15 IDs with that prefix. Use the [PowerShell group selector](README.md#powershell-collection-example) to include the multi-log `win_proxy_hunter` rule. |
 | `^win_exfiltration_programs$` | The Security log rule for selected transfer utilities. This rule does not select PowerShell history or autosave files. |
 
 The PowerShell artifacts use the rules whose `eventlog` includes
