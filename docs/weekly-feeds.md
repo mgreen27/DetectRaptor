@@ -64,6 +64,13 @@ Driver YARA has its own download integrity and replay checks.
 
 ## Feed health
 
+The checkout includes a reviewed starting snapshot for each of the eight
+feeds in [catalog/feed-health](../catalog/feed-health). Each initial
+`baseline` records output hashes, totals, per-field coverage and applicable
+driver association counts. The ZIP reports its freshness as `unknown`.
+A baseline has no download timestamp or upstream source hashes. Only a
+successful weekly refresh can establish those.
+
 Each weekly attempt records the time in UTC, validation result, last observed
 success, consecutive failures, measured changes and SHA-256 hashes in
 `catalog/feed-health/<feed>.json`. The job summary shows the result. The ZIP
@@ -109,7 +116,13 @@ The same rule on two platforms counts twice. Replacing one identity with
 another shows one addition and one removal. A change inside a rule with the
 same name changes the file hash without changing those counts.
 
-With no prior report, the first fully validated set starts the history.
+A direct release requires all eight reviewed records. Each scheduled job
+checks each feed before downloading it. Missing or unreadable history skips
+that feed and blocks publication. Other project feeds still run. A matching CSV and YAML cannot establish
+their own minimum simply because a report was deleted. The first weekly
+success replaces its baseline with a `healthy` record. A failed first
+download can retain the reviewed files without claiming a last success.
+
 Older reports without field counts remain usable when their hashes match.
 The next validated refresh or retention adds the counts. If the files have
 drifted and the older report contains only totals, restore the exact verified
@@ -118,6 +131,34 @@ to pass validation. For corrupt history, restore the verified files and
 report together. Do not delete a report to reset a failed comparison.
 If a report cannot be written, the other project refreshes still run and CI
 blocks publication of stale history.
+
+## Maintaining a baseline
+
+Normal refreshes update their own records automatically. Restore damaged
+or deleted records from the same verified revision as their files. Use the
+[proposal tool](../scripts/feed_baseline.py) for initial enrollment or an
+intentional, separately reviewed change to coverage. For example, to review
+Bootloaders, choose a new path outside the checkout and run
+
+```bash
+python scripts/feed_baseline.py bootloaders --velociraptor /path/to/velociraptor \
+  --output /path/outside/checkout/bootloaders-proposal.json
+```
+
+The tool runs the feed's offline validation, checks that the outputs stayed
+unchanged and writes a proposal. It cannot overwrite a record or establish a
+successful refresh. Compare the proposal with the last verified revision,
+including each field count, source association and output hash. Confirm any
+losses against the reviewed input data. Only after that review, include the
+accepted snapshot and corresponding files together in the proposed change.
+Run the full release checks before publishing. A proposal never changes
+the active guard automatically.
+
+Generator changes can alter a YAML hash without changing its indicators.
+The release checks coverage against the saved counts and reports `changed`.
+An exact fallback still needs the reviewed bytes. When those generated files
+should become the new fallback, review their snapshot together with the
+generator change. Never replace a record solely to clear a failed comparison.
 
 ## When a refresh fails
 
@@ -160,8 +201,8 @@ All jobs keep their existing schedules. Pull requests run validation only.
 2. Run the detection suite, manual MFT replay, golden YARA checks and native
    controls for every file, process and webshell bundle.
 3. The [builder](../scripts/build_release.py) checks the [catalog](../catalog/artifacts.csv)
-   against the VQL directory. Direct builds also check recorded coverage before
-   creating a ZIP. An unchanged feed must match its recorded counts. A changed
+   against the VQL directory. Direct builds require a validated snapshot for
+   every feed before creating a ZIP. An unchanged feed must match its recorded counts. A changed
    feed must pass the same per-field thresholds, including when the CSV and
    YAML agree with each other. An unreadable report or a report missing the
    counts needed to assess drift blocks release. A passing manual change remains

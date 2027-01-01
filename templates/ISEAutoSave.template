@@ -38,6 +38,8 @@ sources:
         WHERE eventlog =~ 'powershell' AND rule
           AND (NOT DetectionRegex OR id =~ DetectionRegex)
 
+%regex_prefilter%
+
 %unique_hits%
 
       LET FileRegex <= if(condition=rules, then=CandidateRegex(Patterns=rules.rule))

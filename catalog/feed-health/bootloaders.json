@@ -1,0 +1,22 @@
+{
+  "added": null,
+  "consecutive_failures": 0,
+  "coverage": {
+    "csv/bootloaders.csv": {
+      "distinct AuthentiSHA256": 517,
+      "distinct SHA256": 517,
+      "rows": 520
+    }
+  },
+  "current": 520,
+  "feed": "bootloaders",
+  "last_success_at": null,
+  "output_sha256": {
+    "csv/bootloaders.csv": "db069a190932985e2c447a7bc05ba33adad2762aacaca4c08fffe5f787af23d6",
+    "vql/Bootloaders.yaml": "6ea0db03d7a0f465abb52b6a07fc9873d267d88bc5ade11df65007a0103edc37"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}

@@ -319,9 +319,24 @@ def main():
     if not binary:
         parser.error("Set VELOCIRAPTOR_BIN to a host-compatible executable")
     binary = str(Path(binary).resolve())
+    # A scheduled run must not silently recreate deleted history from the
+    # very files it is meant to guard. Baselines ship with the checkout.
+    def has_history(name):
+        saved = feed_health.read_state(ROOT, name)
+        return bool(feed_health.last_validated(ROOT, name, saved).get("current"))
+
     if args.group == "projects":
+        missing = []
         for name, feed in PROJECTS.items():
-            refresh(ROOT, name, feed, binary)
+            if has_history(name):
+                refresh(ROOT, name, feed, binary)
+            else:
+                missing.append(name)
+                print(f"::error::Skipping {name} without a reviewed baseline", file=sys.stderr)
+        if missing:
+            parser.error(f"Restore reviewed baselines before publishing: {', '.join(missing)}")
+    elif not has_history(args.group):
+        parser.error(f"Restore the reviewed {args.group} baseline before refreshing")
     elif args.group == "driver":
         refresh(ROOT, "Driver YARA (LolDriversYara.yaml)", DRIVER_YARA, binary)
     else:

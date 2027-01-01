@@ -90,10 +90,10 @@ class LolRMMTests(unittest.TestCase):
             old_feed.write_bytes(current.replace(b"wec_launcher_[a-zA-Z0-9]", b"wec_launcher_[a-Z0-9]"))
             self.replay(old_feed)
 
-    def collect_rows(self, feed, installs, paths, domains=(), displays=()):
+    def collect_rows(self, feed, installs, paths, domains=(), displays=(), programs=()):
         artifact = yaml.safe_load((ROOT / "vql" / "LolRMM.yaml").read_text(encoding="utf-8"))
         artifact.pop("tools")  # Avoid eager downloads. Only replace the external data sources.
-        programs = [("Helpdesk Fixture", location) for location in installs]
+        programs = list(programs) + [("Helpdesk Fixture", location) for location in installs]
         programs.extend((name, r"C:\Fixture") for name in displays)
         programs = [
             dict(DisplayName=display, InstallLocation=location,
@@ -136,6 +136,53 @@ class LolRMMTests(unittest.TestCase):
         self.assertCountEqual(
             [(r["Event"].get("InstallLocation") or r["Event"]["Exe"], r["Name"]) for r in rows],
             installs + processes,
+        )
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shared_installer_directories_do_not_assign_unrelated_products(self):
+        # The same vendor may ship unrelated applications. TightVNC's own
+        # directory is also listed under two other products in the feed.
+        cases = [
+            ("Yandex Browser", r"C:\Users\Alice\AppData\Local\Yandex\YandexBrowser\Application", []),
+            ("Yandex Browser", r"C:\Program Files (x86)\Yandex\YandexBrowser", []),
+            ("Yandex Browser", r"C:\Program Files\Yandex\YandexBrowser", []),
+            ("ServiceDesk Plus", r"C:\ManageEngine\ServiceDesk", []),
+            ("ManageEngine ServiceDesk Plus", r"C:\Program Files\ManageEngine\ServiceDesk",
+             ["ManageEngine", "ManageEngine ServiceDesk Plus"]),
+            ("TightVNC", r"C:\Program Files\TightVNC", ["TightVNC"]),
+            ("TightVNC", r"C:\Program Files\TightVNC\bin", ["TightVNC"]),
+        ]
+        rows = self.collect_rows(FEED, [], [], programs=[(n, p) for n, p, _ in cases])
+        self.assertCountEqual(
+            [(r["Event"]["InstallLocation"], r["Name"]) for r in rows],
+            [(path, label) for _, path, labels in cases for label in labels],
+        )
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shared_install_paths_accept_product_name_or_specific_subdirectory(self):
+        matches = [
+            ("Yandex.Disk", r"C:\Program Files (x86)\Yandex"),
+            ("Free Tools Launcher", r"C:\ManageEngine\bin"),
+            ("TigerVNC", r"C:\Program Files\TightVNC"),
+            ("SmartCode Web VNC", r"C:\Legacy\TightVNC\bin"),
+        ]
+        paths = [
+            (r"C:\Users\Alice\AppData\Local\Yandex\YandexDisk2", "Yandex.Disk"),
+            (r"C:\Program Files (x86)\Yandex\Yandex.Disk\bin", "Yandex.Disk"),
+            (r"C:\Program Files\ManageEngine\ManageEngine Free Tools\Launcher", "Free Tools Launcher"),
+            (r"C:\Legacy\TightVNC\TigerVNC", "TigerVNC"),
+            (r"C:\Legacy\TightVNC\SmartCode Web VNC\bin", "SmartCode Web VNC"),
+        ]
+        controls = [
+            r"C:\Legacy\Yandex\YandexDiskBackup", r"C:\Legacy\ManageEngine\Free ToolsBackup",
+            r"C:\Legacy\TightVNC\TigerVNCBackup", r"C:\Legacy\TightVNC\SmartCode Web VNCBackup",
+        ]
+        rows = self.collect_rows(FEED, controls + [path for path, _ in paths], [], programs=matches)
+        self.assertCountEqual(
+            [(r["Event"]["InstallLocation"], r["Name"]) for r in rows],
+            # "VNC" also matches the full token in "SmartCode Web VNC".
+            [(path, label) for label, path in matches] + paths +
+            [(r"C:\Legacy\TightVNC\bin", "VNC")],
         )
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")

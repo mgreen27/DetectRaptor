@@ -1,0 +1,16 @@
+-- An RE2 \Q literal can run through the end of a pattern. Ignore closed
+-- literals and escaped backslash pairs when checking for that open quote.
+-- Add its terminator only to the prefilter, never to the reported rule.
+LET FirstPassRegexTerms(Patterns) = SELECT if(
+        condition=regex_replace(source=_value, re='''(?s-i)\\Q.*?\\E|\\[^Q]''',
+            replace='') =~ '''(?-i)\\Q''',
+        then=_value + '''\E''', else=_value) AS Term
+    FROM foreach(row=Patterns)
+
+-- Group alternatives to scope inline flags, skipping the extra scan
+-- for ordinary patterns without literal quotes.
+LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+    then=Patterns[0], else='(?:' + join(array=if(
+        condition=Patterns =~ '''(?-i)\\Q''',
+        then=FirstPassRegexTerms(Patterns=Patterns).Term, else=Patterns),
+        sep=')|(?:') + ')')

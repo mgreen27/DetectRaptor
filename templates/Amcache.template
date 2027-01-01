@@ -76,15 +76,16 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
-      -- Inline flags such as (?-i) must not affect the next filename rule.
-      LET keyword_patterns <= SELECT '(?:' + KeywordRegex + ')' AS Pattern
+%regex_prefilter%
+
+      LET keyword_patterns <= SELECT KeywordRegex
         FROM all_the_things
         GROUP BY KeywordRegex
       
       LET hits = SELECT *
         FROM Artifact.Windows.Detection.Amcache(
             KeyPathGlob='/Root/{Inventory, File}*/**',
-            NameRegex=join(array=keyword_patterns.Pattern,sep='|'))
+            NameRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex))
         WHERE (after_unset AND before_unset)
            OR (KeyMTime != NULL AND KeyMTime != unset_time
                AND (after_unset OR KeyMTime > DateAfter)

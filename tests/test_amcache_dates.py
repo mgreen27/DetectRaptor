@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import sys
 import unittest
 
 import yaml
@@ -10,6 +11,9 @@ from native_vql import BINARY, collect
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from regex_prefilter import render_prefilter
+
 UNSET = "0001-01-01T00:00:00Z"
 EPOCH = "1970-01-01T00:00:00Z"
 START = "2025-01-02T00:00:00Z"
@@ -23,7 +27,7 @@ class AmcacheDateTests(unittest.TestCase):
     def test_shipped_query_matches_template(self):
         template = (ROOT / "templates" / "Amcache.template").read_text()
         shipped = (ROOT / "vql" / "Amcache.yaml").read_text()
-        source = yaml.safe_load(template.replace("%whitelist%", "").replace("%splitme%", ""))
+        source = yaml.safe_load(render_prefilter(template).replace("%whitelist%", "").replace("%splitme%", ""))
         self.assertEqual(source["sources"], yaml.safe_load(shipped)["sources"])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")

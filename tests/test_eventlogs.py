@@ -302,6 +302,61 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assertIn(json.dumps(text)[1:-1], hit)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_exclusion_arrays_and_parentheses_require_a_real_path(self):
+        cases = []
+        for cmdlet in ("Add-MpPreference", "Set-MpPreference -Force"):
+            prefix = cmdlet + " -ExclusionPath "
+            for gap in ("", "\n  ", "\r\n  "):
+                for wrap in ("(", "@("):
+                    for arg, expected in (
+                        (r'"C:\Users\User Name\test"', DEFENDER),
+                        (r'"\\server\docs"', DEFENDER),
+                        (r'"$env:TEMP\example"', DEFENDER),
+                        ("$null", None), ('""', None), ("''", None), ('" ",""', None),
+                    ):
+                        text = prefix + wrap + gap + arg + gap + ")"
+                        cases.append(("powershell", 4104, text, expected))
+            for arg in ('"$($null)"', '"$( $null )"', '2> $null', '> $null'):
+                cases.append(("powershell", 4104, prefix + arg, None))
+            for arg in (r'@("", "C:\Lab")', r'@($null, "C:\Lab")', r'2Reports', r'2024\test'):
+                cases.append(("powershell", 4104, prefix + arg, DEFENDER))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_quoted_lists_and_boolean_literals(self):
+        cases = []
+        for prior in ("", r'-ExclusionProcess "C:\Lab\One.exe","C:\Lab\Two.exe" ',
+                      r'-ExclusionProcess @("C:\Lab\One.exe", "C:\Lab\Two.exe") ',
+                      "-ExclusionExtension '.abc','.xyz' "):
+            prefix = "Set-MpPreference " + prior + "-DisableRealtimeMonitoring "
+            for value, expected in (
+                ("$true", DEFENDER), ("${true}", DEFENDER), ("(${true})", DEFENDER),
+                ("([bool]${true})", DEFENDER), ("([System.Boolean]1)", DEFENDER),
+                ("([System.Boolean]$true)", DEFENDER), ("$false", None),
+                ("${false}", None), ("(${false})", None), ("([System.Boolean]0)", None),
+                ("([System.Boolean]$false)", None),
+            ):
+                cases.append(("powershell", 4104, prefix + value, expected))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_version_continuations_require_a_backtick(self):
+        cases = []
+        for newline in ("\n", "\r\n"):
+            for join in ("`", "", "` ", "# comment"):
+                gap = " " + join + newline + "  "
+                for value in ("2.0", "5"):
+                    expected = VERSION if join == "`" and value == "2.0" else None
+                    for text in ("powershell.exe" + gap + "-Version " + value,
+                                 "powershell.exe -NoProfile" + gap + "-Version " + value,
+                                 "powershell.exe -Version" + gap + value):
+                        cases.append(("powershell", 4104, text, expected))
+        self.assert_evtx_matches(cases)
+        self.assert_powershell_matches(cases)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_version_after_input_and_output_format_options(self):
         cases = []
         options = ["IF", "OF"]

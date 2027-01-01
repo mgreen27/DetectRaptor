@@ -65,6 +65,34 @@ class WeeklyFeedTests(unittest.TestCase):
         self.assertFalse(list(self.root.glob(".weekly-*")))
         return log.getvalue()
 
+    def test_scheduled_refresh_cannot_recreate_missing_or_corrupt_history(self):
+        name = "webshell"
+        report = self.root / weekly.feed_health.HEALTH / (name + ".json")
+        report.parent.mkdir(parents=True)
+        for content in (None, "{"):
+            if content:
+                report.write_text(content)
+            with self.subTest(content=content), patch.object(weekly, "build") as build:
+                with self.assertRaises(SystemExit):
+                    self.run_group(name)
+                build.assert_not_called()
+                self.assertEqual(report.read_text() if report.exists() else None, content)
+
+    def test_missing_project_history_skips_only_that_feed_and_blocks_publication(self):
+        missing = "bootloaders"
+        for name, feed in weekly.PROJECTS.items():
+            if name != missing:
+                for path in feed.outputs:
+                    (self.root / path).write_bytes(project_csv(name, "ABCD", path))
+                weekly.feed_health.update(self.root, name, feed, None, "healthy", {})
+        with patch.object(weekly, "refresh") as refresh, self.assertRaises(SystemExit):
+            self.run_group("projects")
+        self.assertEqual([call.args[1] for call in refresh.call_args_list],
+                         [name for name in weekly.PROJECTS if name != missing])
+        self.assertFalse((self.root / weekly.feed_health.HEALTH / f"{missing}.json").exists())
+        for path in weekly.PROJECTS[missing].outputs:
+            self.assertEqual((self.root / path).read_bytes(), OLD)
+
     def test_each_project_failure_keeps_entire_group_and_all_others_refresh(self):
         # Run the actual ordered generator subprocesses with inert local writers.
         # The last program fails after writing all outputs, including the MFT seeds.
@@ -226,6 +254,7 @@ class WeeklyFeedTests(unittest.TestCase):
         for project, feed in weekly.PROJECTS.items():
             for path in feed.outputs:
                 (self.root / path).write_bytes(project_csv(project, "ABCD", path))
+            weekly.feed_health.update(self.root, project, feed, None, "healthy", {})
         previous = {path: (self.root / path).read_bytes()
                     for project in ("bootloaders", "lolrmm") for path in weekly.PROJECTS[project].outputs}
 
@@ -278,6 +307,7 @@ class WeeklyFeedTests(unittest.TestCase):
         rules, artifact = feed.outputs
         original = {rules: b"rule Old { condition: false }\n", artifact: OLD}
         (self.root / rules).write_bytes(original[rules])
+        weekly.feed_health.update(self.root, "webshell", feed, None, "healthy", {})
         replace = Path.replace
 
         def build(root, stage, group):
@@ -328,6 +358,12 @@ class WeeklyFeedTests(unittest.TestCase):
             with self.subTest(group=name), patch.object(weekly, "build",
                     side_effect=subprocess.TimeoutExpired("generator", 1)), patch.object(weekly, "validate"):
                 self.output.write_text("")
+                feed = weekly.FORGE[name]
+                for relative in feed.outputs:
+                    if relative.startswith("yara/"):
+                        data = b"rule Example { condition: false }\n"
+                        (self.root / relative).write_bytes(gzip.compress(data) if relative.endswith(".gz") else data)
+                weekly.feed_health.update(self.root, name, feed, None, "healthy", {})
                 self.assertIn("::warning", self.run_group(name))
                 health = f"catalog/feed-health/{name}.json"
                 self.assertEqual(self.output.read_text(), f"health_only={health}\nrefreshed=false\n")

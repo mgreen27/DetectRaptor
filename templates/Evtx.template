@@ -70,6 +70,8 @@ sources:
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
         GROUP BY eventlog
 
+%regex_prefilter%
+
 %unique_hits%
 
       -- Use the group's event IDs and patterns only to shortlist events.

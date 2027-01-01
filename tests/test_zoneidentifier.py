@@ -269,6 +269,37 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         self.assertCountEqual([(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"])
                                for r in rows], expected)
 
+    def test_explicit_filenames_that_resemble_email_addresses(self):
+        # Frozen filename regressions, including encoded disposition parameters.
+        assignments = (
+            "filename*=UTF-8''", "filename%2A%3DUTF-8''", "filename%20%3D%20",
+            "response-content-disposition=attachment%3B%20filename%3D",
+            "response-content-disposition=attachment%3B%20filename%2A%3DUTF-8''",
+            "response-content-disposition=attachment;filename*=UTF-8''",
+        )
+        names = ("report%40site.zip", "brief%40site.com", "user@site.zip",
+                 "user@site.com", "user%40site.ws")
+        positives = [key + name for key in assignments for name in names]
+        negatives = [
+            "from=user@site.com", "otherfilename%3Dbrief%40site.com",
+            "origin=https://site.zip&filename*=UTF-8''readme.txt",
+            "filename*=UTF-8''user@site.zip.txt",
+            "filename*=UTF-8''readme.txt&to=user@site.com",
+            "response-content-disposition=attachment%3B%20filename%3Dreadme.txt"
+            "%3B%20owner%3Duser%40site.com",
+        ]
+        fixtures, expected = [], []
+        for host, referrer, field in (("rclone.org", None, "HostUrl"),
+                                      ("cdn.example.org", "https://rclone.org/", "ReferrerUrl")):
+            for query in positives + negatives:
+                url = f"https://{host}/fetch?{query}"
+                if query in positives:
+                    expected.append((len(fixtures), field, url))
+                fixtures.append(download(len(fixtures), url, referrer))
+        rows = self.replay(fixtures)
+        self.assertCountEqual([(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"])
+                               for r in rows], expected)
+
     def test_custom_host_url_regex_keeps_nested_host_text(self):
         url = "https://rclone.org/readme.txt?origin=https://example.com"
         rows = self.replay([download(1, url)], HostUrlRegex=r"origin=https://example\.com$")

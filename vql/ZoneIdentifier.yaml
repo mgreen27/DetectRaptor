@@ -271,7 +271,24 @@ sources:
 
     query: |
       -- Scope custom flags to their own IOC in the shared prefilter.
-      LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
+      -- An RE2 \Q literal can run through the end of a pattern. Ignore closed
+      -- literals and escaped backslash pairs when checking for that open quote.
+      -- Add its terminator only to the prefilter, never to the reported rule.
+      LET FirstPassRegexTerms(Patterns) = SELECT if(
+              condition=regex_replace(source=_value, re='''(?s-i)\\Q.*?\\E|\\[^Q]''',
+                  replace='') =~ '''(?-i)\\Q''',
+              then=_value + '''\E''', else=_value) AS Term
+          FROM foreach(row=Patterns)
+
+      -- Group alternatives to scope inline flags, skipping the extra scan
+      -- for ordinary patterns without literal quotes.
+      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+          then=Patterns[0], else='(?:' + join(array=if(
+              condition=Patterns =~ '''(?-i)\\Q''',
+              then=FirstPassRegexTerms(Patterns=Patterns).Term, else=Patterns),
+              sep=')|(?:') + ')')
+
+      LET FirstPassRegex <= CandidateRegex(Patterns=IOCs.DomainRegex)
       -- Hide delimiters inside quoted values only for the built-in filter.
       -- An apostrophe opens a quote only at the start of an assigned value.
       -- Keep the original URL for custom filters, hostname parsing and evidence.
@@ -282,7 +299,10 @@ sources:
       -- in .com or .zip. Hide those dots, leaving nested paths, filenames
       -- and following parameters available to the default extension check.
       LET MaskQueryHost(Value) = if(
-          condition=Value =~ '''(?i)^[?&;](?:file(?:name)?|name|download)(?:=|%3d)''',
+          -- An encoded Content-Disposition can contain several assignments.
+          -- Check only the final key before the address-like filename.
+          condition=regex_replace(source=Value, re='''(?i)^.*%3B''', replace=';')
+              =~ '''(?i)^[?&;](?:(?:[ \t+]|%20|%09)*filename(?:\*|%2A)?(?:[ \t+]|%20|%09)*(?:=|%3D)|(?:file|name|download)(?:=|%3d))''',
           then=Value, else=regex_replace(source=Value, re='''\.''', replace='_'))
       LET QueryText(Value) = regex_replace(source=Value,
           re='''(?i)(?::|%3a|=|%3d)(?:/|%2f){2}(?:[\w.@:-]|%2e|%40)+|[?&;][^?&;=#]*(?:=|%3d)(?:mailto:|["']|%22|%27)?[\w+.'%-]+(?:@|%40)(?:[\w-]+\.)+(?:com|zip|ws)\b''',

@@ -17,6 +17,7 @@ from native_vql import ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import feed_health as health
+import feed_baseline
 import weekly_feeds as weekly
 
 
@@ -47,6 +48,85 @@ class HealthTests(unittest.TestCase):
 
     def report(self):
         return health.manifest(self.root, self.feeds)["bootloaders"]
+
+    def test_release_requires_all_eight_reviewed_feeds(self):
+        self.assertEqual(set(weekly.FEEDS), {"bootloaders", "hijacklibs", "loldrivers", "lolrmm",
+                                              "driver", "file", "process", "webshell"})
+        unavailable = health.manifest(self.root / "empty", weekly.FEEDS)
+        self.assertTrue(all(row["status"] == "unavailable" for row in unavailable.values()))
+        reports = health.manifest(ROOT, weekly.FEEDS, require_coverage=True)
+        for name, feed in weekly.FEEDS.items():
+            with self.subTest(name=name):
+                state = health.read_state(ROOT, name)
+                self.assertTrue(state)
+                self.assertGreater(reports[name]["current"], 0)
+                if state["status"] == "baseline":
+                    self.assertIsNone(reports[name]["last_success_at"])
+                    self.assertIn(reports[name]["status"], ("unknown", "changed"))
+                with self.assertRaisesRegex(ValueError, name):
+                    health.manifest(self.root, {name: feed}, require_coverage=True)
+
+    def test_baseline_retention_and_first_refresh_preserve_real_history(self):
+        path = self.root / health.HEALTH / "bootloaders.json"
+        path.parent.mkdir(parents=True)
+        baseline = health.baseline(self.root, "bootloaders", self.feed)
+        path.write_text(json.dumps(baseline))
+        self.assertEqual(self.report()["status"], "unknown")
+        with patch.object(weekly, "build", side_effect=OSError("offline")), patch.object(weekly, "validate"):
+            self.assertFalse(self.refresh())
+        self.assertEqual(self.report()["status"], "retained")
+        self.assertIsNone(self.report()["last_success_at"])
+
+        def build(root, stage, feed):
+            (stage / "csv").mkdir()
+            (stage / "vql").mkdir()
+            (stage / feed.outputs[0]).write_text("SHA256,AuthentiSHA256\nA,X\nB,Y\nC,Z\nD,W\n")
+            (stage / feed.outputs[1]).write_text("updated")
+
+        with patch.object(weekly, "build", build), patch.object(weekly, "validate"):
+            self.assertTrue(self.refresh())
+        self.assertEqual(self.report()["current"], 4)
+        self.assertIsNotNone(self.report()["last_success_at"])
+        self.csv.write_text("SHA256,AuthentiSHA256\nA,X\nB,Y\n")
+        with self.assertRaisesRegex(ValueError, "4 last validated"):
+            health.manifest(self.root, self.feeds, require_coverage=True)
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "bootloaders"):
+            health.manifest(self.root, self.feeds, require_coverage=True)
+
+    def test_baseline_requires_coverage_and_cannot_assert_freshness(self):
+        path = self.root / health.HEALTH / "bootloaders.json"
+        path.parent.mkdir(parents=True)
+        record = health.baseline(self.root, "bootloaders", self.feed)
+        for broken in (dict(record, last_success_at="2025-01-01"), dict(record, coverage={}),
+                       dict(record, output_sha256={}), dict(record, current=1)):
+            path.write_text(json.dumps(broken))
+            with self.subTest(record=broken), self.assertRaisesRegex(ValueError, "bootloaders"):
+                health.manifest(self.root, self.feeds, require_coverage=True)
+
+    def test_baseline_proposal_cannot_replace_history_or_bless_drift(self):
+        path = self.root / health.update(self.root, "bootloaders", self.feed, None, "healthy", {})
+        before = path.read_bytes()
+        proposal = self.root.parent / (self.root.name + "-proposal.json")
+        self.addCleanup(proposal.unlink, missing_ok=True)
+        cmd = ["feed_baseline", "bootloaders", "--velociraptor", "unused", "--output"]
+        with patch.object(feed_baseline, "ROOT", self.root), patch.object(feed_baseline, "validate") as validate:
+            for target in (path, self.root / "new.json"):
+                with patch.object(sys, "argv", cmd + [str(target)]), self.assertRaises(SystemExit):
+                    feed_baseline.main()
+            validate.assert_not_called()
+            with patch.object(sys, "argv", cmd + [str(proposal)]):
+                original = self.csv.read_bytes()
+                validate.side_effect = lambda *args: self.csv.write_bytes(original + b"C,Z\n")
+                with self.assertRaisesRegex(ValueError, "changed during validation"):
+                    feed_baseline.main()
+                self.assertFalse(proposal.exists())
+                validate.side_effect = None
+                feed_baseline.main()
+                self.assertEqual(json.loads(proposal.read_text()), health.baseline(self.root, "bootloaders", self.feed))
+                with self.assertRaises(SystemExit):
+                    feed_baseline.main()
+        self.assertEqual(path.read_bytes(), before)
 
     def test_source_hash_equal_count_replacement_and_unchanged_success(self):
         shutil.copyfile(ROOT / "scripts/base_functions.py", self.root / "scripts/base_functions.py")

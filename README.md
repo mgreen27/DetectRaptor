@@ -71,7 +71,9 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   separately. `Event.ProcessName` is the observed process and `Name` is the
   matched product. Product names use literal terms. DNS matches start at a
   label boundary and accept a final dot. The query handles the older cached
-  Controlio range.
+  Controlio range. A shared Yandex, ManageEngine or TightVNC folder alone
+  cannot identify a specific installed product. These matches need a
+  product-specific child path or a matching display name.
 - **HijackLibsMFT** checks the expected DLL directories, including per-user
   paths. Elsewhere, suppression requires a trusted signature for the expected
   vendor. Version metadata alone cannot suppress a result.
@@ -96,6 +98,7 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   download may return a row for each of HostUrl and ReferrerUrl. HostUrl
   must pass the configured download filter. The default filter distinguishes
   filenames from domain endings in nested links and email addresses.
+  Explicit `filename` and `filename*` fields can contain `@` or `%40`.
 - **Webhistory** uses the visited hostname on Windows, Linux and macOS.
   Built-in literal domains match the domain and its subdomains. Custom
   DomainRegex and AllowRegex values remain regular expressions. Webhistory
@@ -113,7 +116,15 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   [EVTX and PSReadLine field mappings](docs/eventlogs-detection-review.md#filter-migration)
   for older notebooks and exports.
 
+When combining custom expressions, the prefilter closes an open RE2
+literal quote (`\Q`) at the end of its expression. Each detection still
+uses and reports its original rule wherever the regex is exposed.
+
 ## Validation
+
+The [frozen regression corpus](tests/fixtures/regression-v1/README.md)
+runs with the native tests. It pins the inputs and expected outcomes
+independently of generated artifacts.
 
 From the repository root, install PyYAML and requests and run the native
 regressions with a local Velociraptor executable. They use temporary files

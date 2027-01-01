@@ -138,7 +138,9 @@ sources:
       -- Parse the authority only. A nested URL in the path or query is not
       -- the visited host. Preserve the original URL in ArtifactData.
       -- Scope custom flags to their own IOC in the shared prefilter.
-      LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
+%regex_prefilter%
+
+      LET FirstPassRegex <= CandidateRegex(Patterns=IOCs.DomainRegex)
       LET Authority(Value) = parse_string_with_regex(string=Value,
           regex='''(?i)^(?:(?:blob|filesystem|view-source):)*((?:[a-z][a-z0-9+.-]*:)?//[^/?#]+)''').g1
 %host_helpers%

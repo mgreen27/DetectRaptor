@@ -1,0 +1,28 @@
+{
+  "added": null,
+  "associations": {
+    "added": null,
+    "current": 2343,
+    "previous": null,
+    "removed": null
+  },
+  "consecutive_failures": 0,
+  "coverage": {
+    "malicious": {
+      "distinct digests": 327
+    },
+    "vulnerable driver": {
+      "distinct digests": 1931
+    }
+  },
+  "current": 2258,
+  "feed": "driver",
+  "last_success_at": null,
+  "output_sha256": {
+    "vql/LolDriversYara.yaml": "aa15ff4f11557fcf9663b10efc7e3fb0843632cdb8e7c4da58abea3bc05fa20a"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}

@@ -36,6 +36,8 @@ sources:
         WHERE eventlog =~ 'powershell'
           AND (NOT DetectionRegex OR id =~ DetectionRegex)
 
+%regex_prefilter%
+
 %unique_hits%
 
       LET hits = SELECT * FROM Artifact.Windows.System.Powershell.PSReadline(

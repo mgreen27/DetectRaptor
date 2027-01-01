@@ -1,7 +1,3 @@
--- Scope inline flags to their own alternative in each shared prefilter.
-LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
-    then=Patterns[0], else='(?:' + join(array=Patterns, sep=')|(?:') + ')')
-
 -- Insert each nonempty match once. Replacing a key would reorder it.
 LET Remember(Hit, Seen) = if(
     condition=Hit != '' AND NOT get(item=Seen, field=Hit)

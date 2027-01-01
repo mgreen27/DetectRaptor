@@ -372,7 +372,24 @@ sources:
       -- Parse the authority only. A nested URL in the path or query is not
       -- the visited host. Preserve the original URL in ArtifactData.
       -- Scope custom flags to their own IOC in the shared prefilter.
-      LET FirstPassRegex <= '(?:' + join(array=IOCs.DomainRegex, sep=')|(?:') + ')'
+      -- An RE2 \Q literal can run through the end of a pattern. Ignore closed
+      -- literals and escaped backslash pairs when checking for that open quote.
+      -- Add its terminator only to the prefilter, never to the reported rule.
+      LET FirstPassRegexTerms(Patterns) = SELECT if(
+              condition=regex_replace(source=_value, re='''(?s-i)\\Q.*?\\E|\\[^Q]''',
+                  replace='') =~ '''(?-i)\\Q''',
+              then=_value + '''\E''', else=_value) AS Term
+          FROM foreach(row=Patterns)
+
+      -- Group alternatives to scope inline flags, skipping the extra scan
+      -- for ordinary patterns without literal quotes.
+      LET CandidateRegex(Patterns) = if(condition=len(list=Patterns) = 1,
+          then=Patterns[0], else='(?:' + join(array=if(
+              condition=Patterns =~ '''(?-i)\\Q''',
+              then=FirstPassRegexTerms(Patterns=Patterns).Term, else=Patterns),
+              sep=')|(?:') + ')')
+
+      LET FirstPassRegex <= CandidateRegex(Patterns=IOCs.DomainRegex)
       LET Authority(Value) = parse_string_with_regex(string=Value,
           regex='''(?i)^(?:(?:blob|filesystem|view-source):)*((?:[a-z][a-z0-9+.-]*:)?//[^/?#]+)''').g1
       -- Normalize DNS dots and percent-encoded ASCII label characters once.

@@ -10,6 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from regex_prefilter import render_prefilter
 import validate_mft
 import validate_mft_whitelist
 import assign_mft_metadata
@@ -39,7 +40,7 @@ class MFTDetectionTests(unittest.TestCase):
         for name in ("MFT", "Amcache"):
             with self.subTest(artifact=name):
                 source = (REPO_ROOT / f"templates/{name}.template").read_text(encoding="utf-8")
-                expected = source.replace("%whitelist%", policies).replace("%splitme%", rules)
+                expected = render_prefilter(source).replace("%whitelist%", policies).replace("%splitme%", rules)
                 self.assertEqual((REPO_ROOT / f"vql/{name}.yaml").read_text(encoding="utf-8"), expected)
 
     def test_mft_whitelist_is_valid(self):
@@ -783,7 +784,7 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertNotIn("LIMIT 1", template)
         self.assertIn("GROUP BY KeywordRegex", template)
         self.assertIn(
-            "FileRegex=join(array=keyword_patterns.Pattern", template)
+            "FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex)", template)
         self.assertIn("name: File match summary", template)
         self.assertIn(
             "enumerate(items=Detection.RuleID) as RuleIDs", template)

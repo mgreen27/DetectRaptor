@@ -100,6 +100,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
         (self.root / "old").write_bytes(self.old)
         (self.root / "new").write_bytes(self.new)
         self.artifact.write_bytes(self.old)
+        weekly.feed_health.update(self.root, "driver", weekly.DRIVER_YARA, None, "healthy", {})
         self.summary = self.root / "summary"
 
     def run_release(self, mode, *args):
@@ -168,6 +169,7 @@ class WeeklyDriverRefreshTests(unittest.TestCase):
     def test_shared_digest_source_loss_rejects_refresh_and_keeps_verified_file(self):
         self.old = drivers.render(coverage_feed(4, 4, copies=2)).encode()
         self.artifact.write_bytes(self.old)
+        weekly.feed_health.update(self.root, "driver", weekly.DRIVER_YARA, None, "healthy", {})
         (self.root / "old").write_bytes(self.old)
         (self.root / "new").write_text(drivers.render(coverage_feed(4, 4)))
         result = self.run_release("success", WEEKLY)

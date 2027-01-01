@@ -1,0 +1,28 @@
+{
+  "added": null,
+  "consecutive_failures": 0,
+  "coverage": {
+    "yara/full_linux_file.yar.gz": {
+      "public rules": 271
+    },
+    "yara/full_macos_file.yar.gz": {
+      "public rules": 95
+    },
+    "yara/full_windows_file.yar.gz": {
+      "public rules": 9812
+    }
+  },
+  "current": 10178,
+  "feed": "file",
+  "last_success_at": null,
+  "output_sha256": {
+    "yara/full_linux_file.yar.gz": "8d8baab147049e1b8d4e29a8d15963ead79566613144acb634969f1e6885492d",
+    "yara/full_macos_file.yar.gz": "c4d07b3b5c7da906298c7be2782e3f13adbe1be3cf8f3e4526d9fe688f16f005",
+    "yara/full_windows_file.yar.gz": "6c91c028307147c57ed634e6090bba9627b08c4316296a977c59bd33ee21755c",
+    "yara/yara-rules-full.yar": "37100cf9e4e3be4dc34bed604e32df8006ad938eeb17c118209a720b96195aa9"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}

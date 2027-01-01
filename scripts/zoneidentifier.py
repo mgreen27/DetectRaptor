@@ -23,9 +23,10 @@ DOWNLOAD = (
 # Apostrophes can occur in a name or in the charset and language prefix.
 # Stop at the next parameter or quote, including encoded %3B and %22.
 ENCODED_BYTE = r"%(?:[014-9a-f][0-9a-f]|2[013-9a-f]|3[0-9ac-f])"
+FILENAME_KEY = rf"filename(?:\*|%2A)?{WHITESPACE}*(?:=|%3D)"
 FILENAME = (
     rf"(?:/[^?#]*)?\?(?:[^#]*(?:[&;]|%3B){WHITESPACE}*)?"
-    rf"filename(?:\*|%2A)?{WHITESPACE}*(?:=|%3D)"
+    rf"{FILENAME_KEY}"
     rf"""(?:[^#;&%"]|{ENCODED_BYTE})*"""
     rf"{EXTENSION}{WHITESPACE}+(?:;|%3B)"
 )
@@ -45,7 +46,8 @@ def render_template(template):
     single = quoted_value(r"(?:'|%27)")
     assigned = rf"(?i)(?:=|%3D){WHITESPACE}*(?:{double}|{single})"
     return (template.replace('%host_url_regex%', HOST_URL_REGEX)
-            .replace('%quoted_assignment%', assigned))
+            .replace('%quoted_assignment%', assigned)
+            .replace('%filename_key%', rf"{WHITESPACE}*{FILENAME_KEY}"))
 
 
 if __name__ == '__main__':

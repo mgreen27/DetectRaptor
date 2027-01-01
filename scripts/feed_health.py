@@ -97,7 +97,11 @@ def read_state(root, name):
         print(f"::warning::Cannot read {path}: {error}", file=sys.stderr)
         return {}
     if (not isinstance(state, dict) or state.get("feed") != name
-            or state.get("status") not in ("healthy", "retained", "failed")
+            or state.get("status") not in ("baseline", "healthy", "retained", "failed")
+            or (state["status"] == "baseline"
+                and (not state.get("coverage") or state.get("last_success_at") is not None
+                     or state.get("source_sha256")
+                     or (name in ("driver", "loldrivers") and not state.get("associations"))))
             or not _valid_snapshot(state)
             or ("last_validated" in state and not _valid_snapshot(state["last_validated"]))
             or not isinstance(state.get("consecutive_failures"), int)
@@ -153,9 +157,23 @@ def metrics(name, before, after):
     return {**changes(digests(before), digests(after)), "associations": associations}
 
 
+def baseline(root, name, feed):
+    """Propose a reviewed starting point without claiming a successful download."""
+    current = metrics(name, None, inventory(root, name, feed))
+    coverage = feed.coverage(root)
+    check_fields({}, coverage)
+    if not current["current"] or not coverage:
+        raise ValueError(f"Cannot establish an empty {name} baseline")
+    return {
+        "feed": name, "status": "baseline", "consecutive_failures": 0,
+        "last_success_at": None, "source_sha256": {},
+        "output_sha256": output_hashes(root, feed), "coverage": coverage, **current,
+    }
+
+
 def last_validated(root, name, state):
     """Keep the last validated fingerprint through failed attempts, including legacy reports."""
-    if state.get("status") in ("healthy", "retained"):
+    if state.get("status") in ("baseline", "healthy", "retained"):
         return {key: state[key] for key in ("output_sha256", "source_sha256", "last_success_at",
                                             "current", "associations", "coverage") if key in state}
     if state.get("last_validated"):
@@ -327,18 +345,20 @@ def manifest(root, feeds, *, require_coverage=False):
     for name, feed in feeds.items():
         saved = read_state(root, name)
         trusted = last_validated(root, name, saved)
-        if require_coverage and saved and not trusted:
-            raise ValueError(f"No validated {name} snapshot for release")
+        # Missing history must never make the candidate its own release baseline.
+        if require_coverage and not trusted:
+            raise ValueError(f"No validated {name} snapshot for release. Restore its reviewed baseline.")
         if not all((root / p).is_file() for p in feed.outputs):
-            if require_coverage and trusted:
+            if require_coverage:
                 raise ValueError(f"Missing {name} release files")
             report[name] = {"status": "unavailable"}
             continue
         outputs = output_hashes(root, feed)
-        if require_coverage and trusted:
+        if require_coverage:
             _check_snapshot(root, name, feed, trusted, exact=trusted["output_sha256"] == outputs)
         if saved and (not trusted or trusted["output_sha256"] == outputs):
-            report[name] = saved
+            # The baseline protects coverage. Only a real refresh can establish freshness.
+            report[name] = dict(saved, status="unknown") if saved["status"] == "baseline" else saved
         else:
             report[name] = {
                 "status": "changed" if saved else "unknown",

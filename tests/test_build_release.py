@@ -139,21 +139,36 @@ class ReleaseTests(unittest.TestCase):
                 bootloaders.main(self.root)
 
         generate([i % 517 for i in range(520)])
-        release.feed_health.update(self.root, "bootloaders", feed, None, "healthy", {})
+        health = release.feed_health
+        path = self.root / health.HEALTH / "bootloaders.json"
+        path.parent.mkdir()
+        baseline = json.dumps(health.baseline(self.root, "bootloaders", feed))
+        path.write_text(baseline)
         command = ["build_release", "--require-clean", "--output", str(self.archive),
                    "--exchange-importer", str(self.importer), "--velociraptor", "unused"]
         with patch.object(sys, "argv", command), patch.object(release, "ROOT", self.root), \
                 patch.object(release, "git", side_effect=lambda op, *args: b"" if op == "status" else b"a" * 40), \
+                patch.object(release, "FEEDS", {"bootloaders": feed}), \
                 patch.object(release.validate_weekly_yara, "validate"), \
                 patch.object(release.subprocess, "check_output", return_value=b"version: test\ncommit: local"), \
                 patch.object(release, "validate_archive"):
             release.main()
             previous = self.archive.read_bytes()
-            for ids in ([1], [1] * 520):
-                generate(ids)
-                with self.subTest(rows=len(ids)), self.assertRaisesRegex(ValueError, "bootloaders"):
-                    release.main()
-                self.assertEqual(self.archive.read_bytes(), previous)
+            with zipfile.ZipFile(self.archive) as package:
+                row = json.loads(package.read("manifest.json"))["feed_health"]["bootloaders"]
+                self.assertEqual((row["status"], row["current"], row["last_success_at"]), ("unknown", 520, None))
+            health.update(self.root, "bootloaders", feed, None, "healthy", {})
+            refreshed = path.read_text()
+            for report in (None, "{", baseline, refreshed):
+                if report is None:
+                    path.unlink()
+                else:
+                    path.write_text(report)
+                for ids in ([1], [1] * 520):
+                    generate(ids)
+                    with self.subTest(report=report, rows=len(ids)), self.assertRaisesRegex(ValueError, "bootloaders"):
+                        release.main()
+                    self.assertEqual(self.archive.read_bytes(), previous)
             # A legitimate replacement at the 25% boundary is still releasable.
             generate(range(390))
             release.main()
@@ -168,6 +183,7 @@ class ReleaseTests(unittest.TestCase):
                    "--exchange-importer", str(self.importer), "--velociraptor", str(BINARY)]
         with patch.object(sys, "argv", command), patch.object(release, "ROOT", self.root), \
                 patch.object(release, "IMPORTER_SHA256", release.digest(self.importer.read_bytes())), \
+                patch.object(release, "FEEDS", {}), \
                 patch.object(release, "git", side_effect=lambda op, *args: b"" if op == "status" else b"a" * 40), \
                 patch.object(release.validate_weekly_yara, "validate") as replay:
             release.main()
@@ -175,9 +191,7 @@ class ReleaseTests(unittest.TestCase):
             previous = self.archive.read_bytes()
             with zipfile.ZipFile(self.archive) as package:
                 health = json.loads(package.read("manifest.json"))["feed_health"]
-                self.assertEqual(set(health), {"bootloaders", "hijacklibs", "loldrivers", "lolrmm",
-                                                "driver", "file", "process", "webshell"})
-                self.assertTrue(all(record["status"] == "unavailable" for record in health.values()))
+                self.assertEqual(health, {})
             replay.side_effect = ValueError("broken bundle")
             with self.assertRaisesRegex(ValueError, "broken bundle"):
                 release.main()

@@ -78,6 +78,23 @@ sources:
       LET AllNameRegex <= join(array=filter(list=lolrmm_csv.NameRegex, regex="^[^$]"),sep='|')
       LET AllPathRegex <= join(array=filter(list=lolrmm_csv.PathRegex, regex="^[^$]"),sep='|')
                 
+      -- Some feed directories identify a vendor or a different VNC product.
+      -- Narrow only alternatives ending in a shared directory wildcard.
+      -- A matching display name still stands alone. Keep process rules intact.
+      LET Subdirectory(Pattern, Parent, Child) = regex_replace(source=Pattern,
+          re='''\Q\\''' + Parent + '''\\.*\E([|)])''',
+          replace='''\\''' + Parent + '''\\''' + Child + '$1')
+      LET InstallPattern(Product, Pattern) = if(
+          condition=Product = 'Yandex.Disk',
+          then=Subdirectory(Pattern=Pattern, Parent='Yandex', Child='''(?:Yandex[. ]?)?Disk\d*(?:\.exe)?'''),
+          else=if(condition=Product = 'Free Tools Launcher',
+              then=Subdirectory(Pattern=Pattern, Parent='ManageEngine', Child='''(?:ManageEngine )?Free Tools(?: Launcher)?'''),
+              else=if(condition=Product IN ('TigerVNC', 'SmartCode Web VNC'),
+                  then=Subdirectory(Pattern=Pattern, Parent='TightVNC', Child=Literal(Label=Product)),
+                  else=Pattern)))
+      LET installed_csv <= SELECT *, InstallPattern(Product=Name, Pattern=PathRegex) AS InstallRegex
+        FROM lolrmm_csv
+
       -- InstallLocation may omit its terminal separator. Never append one
       -- to process paths, where a directory glob must exclude a bare file.
       LET InstallMatch(Location, Pattern) = Location =~ Pattern
@@ -91,7 +108,7 @@ sources:
                     SELECT _Source as Source,
                         Name,Description,LolRMMLink, 
                         dict( 
-                            PathRegex = PathRegex,
+                            PathRegex = InstallRegex,
                             DomainRegex=DomainRegex
                                 ) as HitRegex,
                         dict(
@@ -103,10 +120,10 @@ sources:
                             UninstallString=UninstallString,
                             InstallDate=InstallDate
                                 ) as Event
-                    FROM lolrmm_csv
+                    FROM installed_csv
                     WHERE 
                         ( NameRegex AND DisplayName =~ NameRegex )
-                        OR ( PathRegex AND InstallMatch(Location=InstallLocation, Pattern=PathRegex) )
+                        OR ( InstallRegex AND InstallMatch(Location=InstallLocation, Pattern=InstallRegex) )
                 },workers=20)
       WHERE NOT ( Name = 'ToDesk' AND Event.DisplayName =~ '^Autodesk' )
                 

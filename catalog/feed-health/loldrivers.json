@@ -1,0 +1,48 @@
+{
+  "added": null,
+  "associations": {
+    "added": null,
+    "categories": {
+      "Malicious": {
+        "digests": 327,
+        "digests_sha256": "5801e842e492e94d9944837cf074fef22e6d4bd3e5952fe6e2bc3c0952aad00c",
+        "sources": 344,
+        "sources_sha256": "9d2a6ceee571904cce0ebe086701d7fe4df1919fe7c6020f3499ef27e9f9d5d0"
+      },
+      "Vulnerable": {
+        "digests": 1920,
+        "digests_sha256": "2cefee6f2fca42bc4086fd8cb60a92172e6f4a41eb9e107ad639570231dd4a52",
+        "sources": 1988,
+        "sources_sha256": "1a88b0227c2e3edbc66f7ad02932e107756ff1acc2257a00cff90fd36139e54d"
+      }
+    },
+    "current": 2332,
+    "previous": null,
+    "removed": null
+  },
+  "consecutive_failures": 0,
+  "coverage": {
+    "csv/drivers_malicious.csv": {
+      "distinct SHA1": 327,
+      "rows": 327
+    },
+    "csv/drivers_vulnerable.csv": {
+      "distinct SHA1": 1920,
+      "rows": 1920
+    }
+  },
+  "current": 2247,
+  "feed": "loldrivers",
+  "last_success_at": null,
+  "output_sha256": {
+    "csv/drivers_malicious.csv": "300e787ba5dd0ab762e1b79ffba9f76efac5244d105b62da4435826e46b5ee80",
+    "csv/drivers_vulnerable.csv": "c3b814c9fc33b7aac78db51b917aa5329576233b8178c7c7ac389d7b14348d61",
+    "vql/LolDrivers.yaml": "81b4a130bb967eab6a5fc09d0d9a8554c64f9feff1a1bee9a3e9b5a0eded2d83",
+    "vql/LolDriversMalicious.yaml": "ec7ccef1667b851dafc748213ee892d705fd29b47d2689bc48f11653430a1eeb",
+    "vql/LolDriversVulnerable.yaml": "e588d7f0a4065a196a8af1b931231a23359bbc12b4f880d230762ba3a2b85dee"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}

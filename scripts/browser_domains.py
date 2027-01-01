@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from textwrap import indent
 
+from regex_prefilter import render_prefilter
+
 
 # Accept DNS names, alternative names and simple alternative labels such as
 # (raw|objects).githubusercontent.com. Pass other expressions through as regex.
@@ -24,6 +26,7 @@ def domain_pattern(value):
 
 def render_hosts(template):
     """Embed the same hostname handling in all browser and Zone artifacts."""
+    template = render_prefilter(template)
     marker = "%host_helpers%"
     if template.count(marker) != 1:
         raise ValueError(f"Expected one {marker} marker in browser template")

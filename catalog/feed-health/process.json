@@ -1,0 +1,30 @@
+{
+  "added": null,
+  "consecutive_failures": 0,
+  "coverage": {
+    "yara/full_linux_process.yar": {
+      "public rules": 40
+    },
+    "yara/full_macos_process.yar": {
+      "public rules": 25
+    },
+    "yara/full_windows_process.yar": {
+      "public rules": 115
+    }
+  },
+  "current": 180,
+  "feed": "process",
+  "last_success_at": null,
+  "output_sha256": {
+    "vql/YaraProcessLinux.yaml": "5d63820f4cc8ce4279e03104fca7239f5811c8fbf2efcd78b5f77d8cf2f2490d",
+    "vql/YaraProcessMacos.yaml": "bfdc3003493f213eb1fc6089c22a60578f30277bc7cc58ff3e17934029cb82b4",
+    "vql/YaraProcessWin.yaml": "bbf82fa5655922cede42f34dd4d4d5c85c2f0f0dee7efcb712a8b8d8ff729bf6",
+    "yara/full_linux_process.yar": "02c0e812c790ca775c2111951d6a45dc643c33cd3cdec1d0c7b6de5ae198bd85",
+    "yara/full_macos_process.yar": "404363046ac56d2b9edbccb97693568280dbde05221df7e5ef4acb344b9a57e0",
+    "yara/full_windows_process.yar": "85ee250127f7df2f1fbb19d031ac521ec5e890f05924704067104d91efa47bc1"
+  },
+  "previous": null,
+  "removed": null,
+  "source_sha256": {},
+  "status": "baseline"
+}
