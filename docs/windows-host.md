@@ -80,6 +80,8 @@ as `C:\Windows\WinSxS` and `C:\Windows\SoftwareDistribution`.
   Compare the executable named by `HijackLibInfo.ExecutablePath` with any
   loader observed on the endpoint. Confirm the actual module path using
   load telemetry before attributing a DLL hijack.
+- Use `SITimestamps` and `FNTimestamps` to place the DLL in a timeline. A
+  copied file can keep the old modification time of its source.
 
 Results require folder, PE and signature enrichment. An unreadable or
 removed DLL can leave no row. The **Data and field reduction** notebook

@@ -218,6 +218,31 @@ class HijackLibsTests(unittest.TestCase):
         return [(r["OSPath"], r["Name"]) for r in collect(artifact, mft)]
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_results_carry_every_timestamp_the_notebook_reads(self):
+        artifact = yaml.safe_load((ROOT / "vql/HijackLibsMFT.yaml").read_text())
+        source, = artifact["sources"]
+        source.pop("precondition")
+        # Replace the two Windows checks. Both files are empty, so no DLL is needed.
+        for call, value in (("parse_pe(file=OSPath)", "dict(Empty=TRUE)"),
+                            ("authenticode(filename=OSPath)", "dict(Trusted='untrusted')")):
+            self.assertEqual(source["query"].count(call), 1)
+            source["query"] = source["query"].replace(call, value)
+        times = {name + suffix: f"{name}{suffix}" for suffix in ("0x10", "0x30")
+                 for name in ("LastModified", "LastAccess", "LastRecordChange", "Created")}
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("version.dll", "host.exe"):
+                (Path(directory) / name).touch()
+            mft = stub("Windows.NTFS.MFT", ["FileRegex"], [
+                dict(EntryNumber=1, InUse=True, ParentEntryNumber=1, ReferenceCount=1, FileSize=1,
+                     FileName="version.dll", OSPath=f"{directory}/version.dll", SI_Lt_FN=False, **times)])
+            row, = collect(artifact, mft)
+        fields = set(re.findall(r"\b(SITimestamps|FNTimestamps)\.(\w+)",
+                                "".join(cell["template"] for cell in source["notebook"])))
+        self.assertEqual(len(fields), 4)
+        for column, name in fields:
+            self.assertEqual(row[column][name], name)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_dlls_match_only_their_own_indicator(self):
         with (ROOT / "csv/hijacklibs.csv").open(newline="", encoding="utf-8") as stream:
             names = [r["DllName"] for r in csv.DictReader(stream)]
