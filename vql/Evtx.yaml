@@ -8,7 +8,8 @@ description: |
    - Edit one rule per row in csv/Eventlogs.csv and regenerate this artifact.
    - A decimal eventid matches that exact event ID. Regexes are also supported.
    - Use DetectionRegex to select rule IDs before scanning logs.
-   - Rules with the same log glob share one scan. Each hit keeps its own ID.
+   - Each log is read once with every rule that applies to it. Each hit keeps
+     its own rule ID.
    - Detection.IgnoreRegex contains the rule's exclusion expression, or an
      empty string when the rule has no exclusion.
    - Detection.HitString lists distinct matches in first-seen order, preserving
@@ -66,7 +67,7 @@ parameters:
         powershell,win_powershell_cobaltstrike_loader,T1059.001-Cobalt Strike Powershell Loader,^(200|400|800|4100|4103|4104)$,\$Doit|-bxor 35,
         powershell,win_powershell_malicious_cmdlets,T1059.001-Malicious Powershell Commandlets,^(200|400|800|4100|4103|4104)$,Invoke-DllInjection|Invoke-Shellcode|Invoke-WmiCommand|Get-GPPPassword|Get-Keystrokes|Get-TimedScreenshot|Get-VaultCredential|Invoke-CredentialInjection|Invoke-Mimikatz|Invoke-NinjaCopy|Invoke-TokenManipulation|Out-Minidump|VolumeShadowCopyTools|Invoke-ReflectivePEInjection|Invoke-UserHunter|Invoke-ACLScanner|Invoke-DowngradeAccount|Get-ServiceUnquoted|Get-ServiceFilePermission|Get-ServicePermission|Invoke-ServiceAbuse|Install-ServiceBinary|Get-RegAutoLogon|Get-VulnAutoRun|Get-VulnSchTask|Get-UnattendedInstallFile|Get-ApplicationHost|Get-RegAlwaysInstallElevated|Get-Unconstrained|Add-RegBackdoor|Add-ScrnSaveBackdoor|Gupt-Backdoor|Invoke-ADSBackdoor|Enabled-DuplicateToken|Invoke-PsUaCme|Remove-Update|Check-VM|Get-LSASecret|Get-PassHashes|Show-TargetScreen|Port-Scan|Invoke-PoshRatHttp|Invoke-PowerShellTCP|Invoke-PowerShellWMI|Add-Exfiltration|Add-Persistence|Do-Exfiltration|Start-CaptureServer|Get-ChromeDump|Get-ClipboardContents|Get-FoxDump|Get-IndexedItem|Get-Screenshot|Invoke-Inveigh|Invoke-NetRipper|Invoke-EgressCheck|Invoke-PostExfil|Invoke-PSInject|Invoke-RunAs|MailRaider|New-HoneyHash|Set-MacAttribute|Invoke-DCSync|Invoke-PowerDump|Exploit-Jboss|Invoke-ThunderStruck|Invoke-VoiceTroll|Set-Wallpaper|Invoke-InveighRelay|Invoke-PsExec|Invoke-SSHCommand|Get-SecurityPackages|Install-SSP|Invoke-BackdoorLNK|PowerBreach|Get-SiteListPassword|Get-System|Invoke-BypassUAC|Invoke-Tater|Invoke-WScriptBypassUAC|PowerUp|PowerView|Get-RickAstley|Find-Fruit|HTTP-Login|Find-TrustedDocuments|Invoke-Paranoia|Invoke-WinEnum|Invoke-ARPScan|Invoke-PortScan|Invoke-ReverseDNSLookup|Invoke-SMBScanner|Invoke-Mimikittenz|Invoke-SessionGopher|Invoke-AllChecks|Start-Dnscat|Invoke-KrbRelayUp|Invoke-Rubeus|Invoke-Pandemonium|Invoke-Mongoose|Invoke-NETMongoose|Invoke-SecretsDump|Invoke-NTDS|Invoke-SharpRDP|Invoke-Kirby|Invoke-SessionHunter|Invoke-PrintNightmare|Invoke-Monkey365|Invoke-AzureHound|Kerberoast|Bloodhound|Sharphound,\\\\windows\\\\sentinel\\\\|Get-SystemDriveInfo|Posh-SSH\.(ps1|psm1)|Microsoft System Center
         powershell,win_powershell_tamper_with_windows_defender,T1562.001-PowerShell Defender disable or path exclusion request,^(200|400|800|4100|4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])(?:(?:Set-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?""Set-MpPreference\\?""|'Set-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\""'\x60]+|(?:-\w+:)?(?:@\([ \t]*)?(?:\\?""[^""\r\n]*\\?""|'[^'\r\n]*')(?:[ \t]*,[ \t]*(?:\\?""[^""\r\n]*\\?""|'[^'\r\n]*'))*\)?|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&""'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:(?:\$?true|\$\{true\}|1)|\((?:\s|\\[trn])*(?:\[(?:bool|System\.Boolean)\](?:\s|\\[trn])*)?(?:\$?true|\$\{true\}|1)(?:\s|\\[trn])*\))(?:$|[\s;""'&|)}]|\\[""tnr])|(?:(?:Set|Add)-MpPreference|(?:&|\\u0026)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*(?:\\?""(?:Set|Add)-MpPreference\\?""|'(?:Set|Add)-MpPreference'))(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[^\s#;|&\\""'\x60]+|(?:-\w+:)?(?:@\([ \t]*)?(?:\\?""[^""\r\n]*\\?""|'[^'\r\n]*')(?:[ \t]*,[ \t]*(?:\\?""[^""\r\n]*\\?""|'[^'\r\n]*'))*\)?|(?:[a-z]:|\.{1,2}|\$(?:\{env:\w+\}|env:\w+))?\\[^\s#;|&""'\x60]*))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-ExclusionPath(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+|:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))*)(?:@?\((?:\s|\\[trn])*(?:(?:\$(?:null|\{null\})|\\?""[ \t]*\\?""|'[ \t]*')(?:\s|\\[trn])*,(?:\s|\\[trn])*)*)?(?:\\?""[ \t]*(?:[^\s""$\\]|\\[^\s""tnr]|\\[tnr][^\s""\\]|\$(?:(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\})|\((?:[^\s)$]|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}))[^)\r\n]*\)))[^""\r\n]*""|'[ \t]*(?:[^\s'\\]|\\[^\s'tnr]|\\[tnr][^\s'\\])[^'\r\n]*'|\$(?:(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\})|\((?:[^\s)$]|\$(?:(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b|\{(?:\w{1,3}|\w{5,}|[^\Wn]\w{3}|n[^\Wu]\w\w|nu[^\Wl]\w|nul[^\Wl])\b(?::[\w:]+)?\}))[^)\r\n]*\))|[^\s;|&#""'(){}$@\\\x60>0-6*-]|[0-6*](?:$|[^>\\]|\\(?:[^\s""';|&#tnru]|[tnr]\w|u[a-z_]))|\\(?:[^\s""';|&#tnru]|[tnr]\w|u[a-z_])|@[^\s(;|&#])[^\s;|&#""')}]*)|ParameterBinding\(Set-MpPreference\):\s*name=\\?""Disable(?:RealtimeMonitoring|BehaviorMonitoring|ScriptScanning|BlockAtFirstSeen)\\?"";\s*value=\\?""(?:\$?true|1)\\?""",
-        "{Powershell,Security,Sysmon}",win_proxy_hunter,T1090-Proxy,.,"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{1,5}:\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5} :\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5}:socks",
+        "{Powershell,Security,Sysmon}",win_proxy_hunter,T1090-Proxy,^(1|200|400|403|600|800|4100|4103|4104|4688|4697|4698|4702)$,"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d{1,5}:\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5} :\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:\d{1,5}:socks",
         powershell,win_powershell_tcpsocket,C2-Powershell Socket Connection,^(4103|4104)$,Net\.Sockets\.TCPClient,\\ProgramData\\Microsoft\\Windows Defender Advanced Threat Protection\\Downloads\\PSScript_.+\.ps1
         powershell,win_powershell_dns,Powershell potential DNS disruption,^(4103|4104)$,Add-DnsClientNrptRule|New-NetRoute|drivers\\etc\\hosts,Microsoft\.PowerShell\.Cmdletization\.MethodParameter
         powershell,win_powershell_downgrade,PowerShell version 2 requested,^(4103|4104)$,"(?:^|[(\s\\/""'=:;&|{]|\\[tnr])powershell(?:\.exe)?(?:\\?[""'])?(?:(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-(?:NoP(?:r|ro|rof|rofi|rofil|rofile)?|NoL(?:o|og|ogo)?|NonI(?:n|nt|nte|nter|ntera|nterac|nteract|nteracti|nteractiv|nteractive)?|NoE(?:x|xi|xit)?|Sta|Mta|(?:Ex(?:e|ec|ecu|ecut|ecuti|ecutio|ecution|ecutionP|ecutionPo|ecutionPol|ecutionPoli|ecutionPolic|ecutionPolicy)?|EP|W(?:i|in|ind|indo|indow|indowS|indowSt|indowSty|indowStyl|indowStyle)?|InputFormat|OutputFormat)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:[a-z]+|\\?""[a-z]+\\?""|'[a-z]+')|(?:Inp(?:u|ut|utF|utFo|utFor|utForm|utForma)?|IF|O(?:u|ut|utp|utpu|utput|utputF|utputFo|utputFor|utputForm|utputForma)?|OF)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:(?:Text|XML)|\\?""(?:Text|XML)\\?""|'(?:Text|XML)')))*(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+-(?:v|ve|ver|vers|versi|versio|version)(?:[ \t]|\\t|`(?:\r?\n|(?:\\r)?\\n))+(?:\\?[""'])?2(?:\.0)?(?:$|[\s;""'&|)}]|\\[""tnr])",Microsoft Azure AD Sync
@@ -80,20 +81,22 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
+      -- Keep large custom tables in memory. Stored results of more than
+      -- 1,000 rows move to disk by default and can't be used as a list.
+      LET VQL_MATERIALIZE_ROW_LIMIT <= 100000
+
       -- parse_csv returns decimal IDs as integers. Anchor them once for both
       -- filters and keep the decimal ID in the detection.
       LET EventIdPattern(Value) = if(condition=typeof(value=Value) = 'int',
           then='^' + str(str=Value) + '$', else=Value)
 
       -- Filter by stable ID before building any scan or combined expression.
-      LET Scans <= SELECT eventlog AS LogPattern,
-          enumerate(items=dict(
-              EventIdRegex=EventIdPattern(Value=eventid),
-              Rule=dict(Name=name, EventId=str(str=eventid), Regex=rule,
-                  IgnoreRegex=ignore, ID=id))) AS Rules
+      LET Selected <= SELECT eventlog AS LogPattern,
+          EventIdPattern(Value=eventid) AS EventIdRegex,
+          dict(Name=name, EventId=str(str=eventid), Regex=rule,
+              IgnoreRegex=ignore, ID=id) AS Rule
         FROM parse_csv(accessor='data', filename=IOCs)
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
-        GROUP BY eventlog
 
       -- An RE2 \Q literal can run through the end of a pattern. Ignore closed
       -- literals and escaped backslash pairs when checking for that open quote.
@@ -178,15 +181,50 @@ sources:
               source=Text, re=Pattern, replace_lambda='hit=>Remember(Hit=hit, Seen=Seen)') AND Seen,
               then=items(item=Seen)._key, else=[]))
 
-      -- Use the group's event IDs and patterns only to shortlist events.
-      -- EvtxHunter searches these three fields in this order.
+      -- Several patterns can match one log. Find the patterns of each log
+      -- first, so that every log is read once with all of its rules. Shadow
+      -- copies of a log have the same name. Listing them needs the accessor
+      -- and the age limit that EvtxHunter uses.
+      LET VSS_MAX_AGE_DAYS <= VSSAnalysisAge
+      LET LogGlob = 'C:\\Windows\\System32\\Winevt\\Logs\\*'
+      LET LogMatches = SELECT * FROM foreach(
+          row={ SELECT LogPattern FROM Selected GROUP BY LogPattern },
+          query={
+              SELECT lowcase(string=Name) AS LogName, LogPattern
+              FROM glob(globs=LogGlob + LogPattern + '*',
+                  accessor=if(condition=VSSAnalysisAge > 0, then='ntfs_vss', else='auto'))
+              GROUP BY LogName
+          })
+      LET Logs = SELECT LogName, enumerate(items=LogPattern) AS Patterns
+        FROM LogMatches
+        GROUP BY LogName
+
+      -- Logs with the same patterns have the same rules and share one scan.
+      LET LogSets = SELECT enumerate(items=LogName) AS LogNames,
+          filter(list=Selected, condition='r=>r.LogPattern IN Patterns') AS Rules
+        FROM Logs
+        GROUP BY join(array=Patterns, sep='|')
+
+      -- Group the text patterns by event ID. One expression for all rules is
+      -- slow on large script blocks, and most events only need a few of them.
+      LET TextFilters(Rules) = SELECT EventIdRegex,
+          CandidateRegex(Patterns=enumerate(items=Rule.Regex)) AS TextRegex
+        FROM foreach(row=Rules)
+        GROUP BY EventIdRegex
+      LET Scans <= SELECT LogNames, Rules, TextFilters(Rules=Rules) AS Filters
+        FROM LogSets
+
+      -- Shortlist the events whose text matches a pattern for their event ID.
+      -- EvtxHunter returns these three text fields.
       LET Candidates = SELECT *,
           format(format='%v %v %v', args=[EventData, get(field='UserData'), Message]) AS SearchText
         FROM Artifact.Windows.EventLogs.EvtxHunter(
-            EvtxGlob='C:\\Windows\\System32\\Winevt\\Logs\\*' + LogPattern + '*',
-            IdRegex=CandidateRegex(Patterns=Rules.EventIdRegex),
-            IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
+            EvtxGlob=LogGlob,
+            PathRegex='''[\\/](?:\Q''' + join(array=LogNames, sep='''\E|\Q''') + '''\E)$''',
+            IdRegex=CandidateRegex(Patterns=Filters.EventIdRegex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
+        WHERE filter(list=Filters, condition='f=>str(str=EventID) =~ f.EventIdRegex
+            AND SearchText =~ f.TextRegex')
 
       -- A literal backslash in a JSON field is doubled. Keep those pairs
       -- intact and decode only statement boundaries in the structured fields.

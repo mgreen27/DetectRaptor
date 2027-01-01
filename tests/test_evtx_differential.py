@@ -6,7 +6,7 @@ import unittest
 
 import yaml
 
-from native_vql import BINARY, ROOT, collect, stub
+from native_vql import BINARY, LOG_FILES, ROOT, collect_evtx as collect, evtx_hunter
 
 
 # Reference query from d340bcb. Keep it independent of the production grouping.
@@ -25,15 +25,8 @@ REFERENCE = r"""
 
 
 def event(log, code, message=None, *, data=None, user=None):
-    # Exact EvtxGlob values that can select this file, including brace globs.
-    globs = [] if log == "sysmon" else [log]
-    if log in ("security", "system.evtx"):
-        globs.append("{Security.evtx,System.evtx}")
-    if log in ("powershell", "security", "sysmon"):
-        globs.append("{Powershell,Security,Sysmon}")
     return dict(EventID=code, Channel=log, Message=message, EventData=data, UserData=user,
-                Computer="fixture", UserSID="fixture", Username="fixture",
-                Globs=[r"C:\Windows\System32\Winevt\Logs\*" + glob + "*" for glob in globs])
+                Computer="fixture", UserSID="fixture", Username="fixture", Log=LOG_FILES[log])
 
 
 def hunter():
@@ -43,8 +36,8 @@ def hunter():
         "security-subset": event("security", 4648, "nltest rclone"),
         "recovery": event("security", 4688, data={"CommandLine": "vssadmin delete shadows"}),
         "security-clear": event("security", 1102, "cleared"),
-        "system-clear": event("system.evtx", 104, user={"Action": "cleared"}),
-        "service": event("system.evtx", 7045, "COMSPEC"),
+        "system-clear": event("system", 104, user={"Action": "cleared"}),
+        "service": event("system", 7045, "COMSPEC"),
         "defender": event("defender", 5010, "setting changed"),
         "bits": event("bits", 59, "fixture.zip"),
         "bits-ignored": event("bits", 59, "edgedl.me.gvt1.com/fixture.zip"),
@@ -65,18 +58,11 @@ def hunter():
 
 
 def event_source(events):
-    source = stub("Windows.EventLogs.EvtxHunter",
-                  ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
-                   "DateAfter", "DateBefore", "VSSAnalysisAge"],
-                  [dict(row, EventTime=1, OSPath=label) for label, row in events.items()])
+    source = evtx_hunter([dict(row, EventTime=1, OSPath=label) for label, row in events.items()])
     source["sources"][0]["query"] += """
-        WHERE EvtxGlob IN Globs AND int(int=VSSAnalysisAge) = 7
+          AND int(int=VSSAnalysisAge) = 7
           AND timestamp(epoch=DateAfter) = timestamp(epoch='2025-01-01')
           AND timestamp(epoch=DateBefore) = timestamp(epoch='2025-01-02')
-          AND str(str=EventID) =~ IdRegex
-          AND format(format='%v %v %v', args=[EventData, UserData, Message]) =~ IocRegex
-          AND NOT (WhitelistRegex AND
-              format(format='%v %v %v', args=[EventData, UserData, Message]) =~ WhitelistRegex)
     """
     return source
 
@@ -295,7 +281,7 @@ class EvtxDifferentialTests(unittest.TestCase):
             "new-event": event("security", 4688, "megacmd", data={"CommandLine": "rsync"}),
             "nested": event("bits", 59, "first.ZiP second.exe third.ZiP"),
             "user": event("powershell", 4104, user={"Text": "Invoke-WebRequest"}),
-            "id-only": event("system.evtx", 104, "cleared"),
+            "id-only": event("system", 104, "cleared"),
         })
         rows = collect(self.artifact, source, args=self.args)
         self.assertCountEqual(

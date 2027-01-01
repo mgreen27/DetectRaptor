@@ -5,7 +5,7 @@ import unittest
 
 import yaml
 
-from native_vql import BINARY, ROOT, collect
+from native_vql import BINARY, ROOT, collect_evtx as collect
 from test_eventlogs import DEFENDER
 from test_evtx_differential import event, event_source
 

@@ -8,13 +8,13 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `b470dde96be7d8202f0c18c15b5f6371a922843c4fa8d36cd0a1219a92121b09`
+- CSV SHA-256 `4829e24262ca6a84f52be2965935295117c17daa647c2ce443dca6867873aaf0`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
 ## How matching currently works
 
-- EVTX shares one `Windows.EventLogs.EvtxHunter` call per exact `eventlog` value. Every result still points to one CSV row. See the [walkthrough](#evtx-walkthrough).
+- EVTX reads each log once through `Windows.EventLogs.EvtxHunter`, with every rule whose `eventlog` pattern matches the log. Every result still points to one CSV row. See the [walkthrough](#evtx-walkthrough).
 - [PSReadLine and ISEAutoSave](#powershell-history-and-autosave) use the 16 PowerShell-compatible rows. They ignore `eventid` and apply each rule's exclusions to the history line or the autosave content.
 - The `ignore` field is a suppression regex, not a contextual exception object. A broad match can hide malicious content anywhere in the event or command line.
 - Event logs, command history and autosave files share the PowerShell rules. Review each source separately for false positives.
@@ -39,23 +39,28 @@ Two existing Security rules overlap on event 4688.
 | `win_domain_trust_discovery_execution` | 4688 or 4648 | `nltest` |
 | `win_exfiltration_programs` | 4688 | `rclone` |
 
-The [EVTX template](../templates/Evtx.template) runs three steps.
+The [EVTX template](../templates/Evtx.template) runs four steps.
 
-1. **Select and group rows.** `Scans` applies `DetectionRegex` to the CSV
-   `id` column, then groups the remaining rows by the exact `eventlog` string.
-   With the default selection all 25 rules participate.
-   Five Security rules share one call and 15 PowerShell rules share another.
-   Five other globs each have a single rule. This gives seven calls for 25
-   rules. Brace globs such as `{Powershell,Security,Sysmon}` stay intact.
-   Overlapping globs can still read the same physical file.
-2. **Find candidates.** For each shared scan, `CandidateRegex` wraps each
-   event ID expression and each positive pattern in its own noncapturing
-   group before joining alternatives. For example, `(?-i)Alpha` and `beta`
-   become `(?:(?-i)Alpha)|(?:beta)`. Only the first rule is case-sensitive.
-   A single rule uses its event ID filter and match pattern directly.
-   These filters exist only during collection. EvtxHunter handles date bounds,
-   VSS and log resolution. An event can pass the two filters via different rules.
-3. **Attribute hits.** Recheck the event ID and the formatted `EventData`,
+1. **Select rows.** `Selected` applies `DetectionRegex` to the CSV `id`
+   column. With the default selection all 25 rules participate.
+2. **Assign rules to logs.** The artifact lists the log folder once for each
+   `eventlog` pattern and collects the patterns that match each file name.
+   `Security.evtx` matches `security`, `{Security.evtx,System.evtx}` and
+   `{Powershell,Security,Sysmon}`, so it gets the rules of all three.
+   Logs with the same patterns share one EvtxHunter call, which selects them
+   by name through `PathRegex`. Every log is read once. With
+   `VSSAnalysisAge` set, the listing includes logs that only exist in a
+   shadow copy.
+3. **Find candidates.** EvtxHunter reads the events that match an event ID
+   expression of the scan. It also handles date bounds and VSS. The artifact
+   then keeps the events whose text matches a pattern for their event ID.
+   `CandidateRegex` joins these patterns for each event ID expression. It
+   wraps each one in its own noncapturing group, so `(?-i)Alpha` and `beta`
+   become `(?:(?-i)Alpha)|(?:beta)` and only the first is case-sensitive.
+   A single pattern is used directly. These filters exist only during
+   collection. One expression for all rules is slower: it compares a large
+   script block with the patterns of rules that don't read its event ID.
+4. **Attribute hits.** Recheck the event ID and the formatted `EventData`,
    `UserData` and `Message` against each original row. Apply only that row's
    `ignore`. An event containing both example strings returns two rows for
    4688 and only the discovery row for 4648. Each result preserves the
@@ -257,7 +262,7 @@ fields, history lines and autosave files.
 | 17 | `win_powershell_cobaltstrike_loader` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Strengthen | None |
 | 18 | `win_powershell_malicious_cmdlets` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Medium | Retain/refine | Present |
 | 19 | `win_powershell_tamper_with_windows_defender` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | Completed | Implemented | None |
-| 20 | `win_proxy_hunter` | `{Powershell,Security,Sysmon}` | `.` | Critical | Rebuild | None |
+| 20 | `win_proxy_hunter` | `{Powershell,Security,Sysmon}` | `^(1\|200\|400\|403\|600\|800\|4100\|4103\|4104\|4688\|4697\|4698\|4702)$` | Critical | Rebuild | None |
 | 21 | `win_powershell_tcpsocket` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
 | 22 | `win_powershell_dns` | `powershell` | `^(4103\|4104)$` | High | Split behaviours | Present |
 | 23 | `win_powershell_downgrade` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | Present |
@@ -834,7 +839,7 @@ literal. The original event fields are preserved for review.
 
 - **Name:** T1090-Proxy
 - **Source selector:** `{Powershell,Security,Sysmon}`
-- **Event IDs:** `.`
+- **Event IDs:** `^(1|200|400|403|600|800|4100|4103|4104|4688|4697|4698|4702)$`
 - **Review priority:** Critical
 - **Disposition:** Rebuild
 
@@ -859,6 +864,8 @@ literal. The original event fields are preserved for review.
 ```
 
 **Implemented mapping:** Changed the detection name and EVTX notebook filter to `T1090-Proxy`.
+
+**Implemented event IDs:** The rule now reads only events that record a command: process creation (Sysmon 1, Security 4688), PowerShell (200, 400, 403, 600, 800, 4100, 4103, 4104), service installation (4697) and scheduled tasks (4698, 4702). Checking every event of the three logs, as before, took 38% of the run time on a set of sample logs.
 
 **Remaining implementation recommendation:** Split PowerShell, Security and Sysmon source rows so event IDs and context can be tuned independently, then expand detection to explicit proxy syntax and known tunnelling tools.
 

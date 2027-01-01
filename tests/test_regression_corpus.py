@@ -10,7 +10,7 @@ import unittest
 
 import yaml
 
-from native_vql import BINARY, ROOT, collect, stub
+from native_vql import BINARY, ROOT, collect, collect_evtx, stub
 from test_evtx_differential import event, event_source
 from test_zoneidentifier import download
 
@@ -48,7 +48,7 @@ def replay_commands(name, cases):
     definition = artifact(name)
     if name == "Evtx":
         logs = event_source({str(i): command_event(c) for i, c in cases.items()})
-        for row in collect(definition, logs, args=HUNT_ARGS):
+        for row in collect_evtx(definition, logs, args=HUNT_ARGS):
             yield int(row["OSPath"]), row["Detection"]
     elif name == "PSReadline":
         history = stub("Windows.System.Powershell.PSReadline", ["SearchStrings"], [
@@ -113,7 +113,7 @@ class FrozenRegressionTests(unittest.TestCase):
         for mode, keys in [("grouped", list(patterns))] + [("alone", [k]) for k in patterns]:
             table["default"] = "eventlog,id,name,eventid,rule,ignore\n" + "".join(
                 f"security,{k},{k},{patterns[k]},alpha,skip\n" for k in keys)
-            results = collect(definition, logs, args=HUNT_ARGS)
+            results = collect_evtx(definition, logs, args=HUNT_ARGS)
             expected = Counter((x["Sample"], x["Rule"]) for x in rows
                                if x["Mode"] == mode and x["Rule"] in keys and x["Expected"] == "1")
             self.assertEqual(Counter((r["OSPath"], r["Detection"]["ID"]) for r in results), expected)

@@ -8,7 +8,7 @@ import unittest
 
 import yaml
 
-from native_vql import BINARY, ROOT, collect, query, stub
+from native_vql import BINARY, ROOT, collect, collect_evtx, query, stub
 import test_evtx_differential as evtx
 import test_mft_replay as mft
 import test_webhistory as web
@@ -70,10 +70,11 @@ class RegexCompositionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             for i, text in enumerate(WORDS):
                 (Path(folder) / f"{i}.txt").write_text(text, encoding="utf-8")
-            for name, stubs, args in (
-                ("Evtx", [source], dict(DateAfter="2025-01-01", DateBefore="2025-01-02", VSSAnalysisAge="7")),
-                ("PSReadline", [history], {}),
-                ("ISEAutoSave", [], dict(AutoSaveFiles=Path(folder) / "*.txt")),
+            for name, replay, stubs, args in (
+                ("Evtx", collect_evtx, [source],
+                 dict(DateAfter="2025-01-01", DateBefore="2025-01-02", VSSAnalysisAge="7")),
+                ("PSReadline", collect, [history], {}),
+                ("ISEAutoSave", collect, [], dict(AutoSaveFiles=Path(folder) / "*.txt")),
             ):
                 definition = yaml.safe_load((ROOT / f"vql/{name}.yaml").read_text())
                 definition["sources"][0].pop("precondition")
@@ -82,7 +83,7 @@ class RegexCompositionTests(unittest.TestCase):
                     with self.subTest(artifact=name, first=entries[0][0]):
                         table["default"] = "eventlog,id,name,eventid,rule,ignore\n" + "".join(
                             f"powershell,{key},{key},^4104$,{expr},\n" for key, expr in entries)
-                        detections = [r["Detection"] for r in collect(definition, *stubs, args=args)]
+                        detections = [r["Detection"] for r in replay(definition, *stubs, args=args)]
                         self.assertCountEqual([(d["ID"], d["Regex"], d["HitString"]) for d in detections],
                                               [(key, expr, [WORDS[i]]) for i, (key, expr) in enumerate(PATTERNS)])
 

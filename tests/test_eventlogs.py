@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from native_vql import BINARY, collect, query, stub
+from native_vql import BINARY, LOG_FILES, collect, collect_evtx, evtx_hunter, query, stub
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -630,21 +630,12 @@ class EventlogsDetectionTests(unittest.TestCase):
     def assert_evtx_matches(self, cases):
         # Supply synthetic Windows rows. Match against EvtxHunter's formatted fields.
         events = [
-            dict(Log=log, EventID=code, EventTime=1, Computer="fixture", Channel=log,
-                 EventData={"CommandLine" if code == 4688 else "ScriptBlockText": text},
+            dict(Log=LOG_FILES[log], EventID=code, EventTime=1, Computer="fixture", Channel=log,
+                 EventData={"CommandLine" if code == 4688 else "ScriptBlockText": text}, UserData=None,
                  Message=None, Username="fixture", UserSID="fixture", OSPath=str(i))
             for i, (log, code, text, _) in enumerate(cases)
         ]
-        source = stub("Windows.EventLogs.EvtxHunter",
-                      ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
-                       "DateBefore", "DateAfter", "VSSAnalysisAge"], events)
-        source["sources"][0]["query"] += """
-            WHERE EvtxGlob =~ Log AND str(str=EventID) =~ IdRegex
-                AND format(format='%v %v %v', args=[EventData, Null, Message]) =~ IocRegex
-                AND NOT (WhitelistRegex AND
-                    format(format='%v %v %v', args=[EventData, Null, Message]) =~ WhitelistRegex)
-        """
-        rows = collect(self.shipped("Evtx"), source)
+        rows = collect_evtx(self.shipped("Evtx"), evtx_hunter(events))
         self.assertCountEqual(
             [(int(r["OSPath"]), r["Detection"]["ID"]) for r in rows],
             self.expected_hits((i, expected) for i, (_, _, _, expected) in enumerate(cases)))
@@ -658,43 +649,91 @@ class EventlogsDetectionTests(unittest.TestCase):
             self.assertNotIn("Ignore", detection)
         return rows
 
+    @staticmethod
+    def set_rules(artifact, rules):
+        data = io.StringIO()
+        writer = csv.DictWriter(data, fieldnames=["eventlog", "id", "name", "eventid", "rule", "ignore"])
+        writer.writeheader()
+        writer.writerows(rules)
+        next(p for p in artifact["parameters"] if p["name"] == "IOCs")["default"] = data.getvalue()
+
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
-    def test_one_hunter_call_per_glob_with_editable_rules(self):
-        # Give every rule the same inert positive. Each invocation of the
-        # source supplies a distinct path so repeated scans cannot pass.
-        artifact = self.shipped("Evtx")
-        table = next(p for p in artifact["parameters"] if p["name"] == "IOCs")
-        source = stub("Windows.EventLogs.EvtxHunter",
-                      ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
-                       "DateBefore", "DateAfter", "VSSAnalysisAge"], [])
+    def test_each_log_is_read_once_with_every_rule_that_applies(self):
+        clear, proxy = "{Security.evtx,System.evtx}", "{Powershell,Security,Sysmon}"
+        logs = {
+            "Security.evtx": {"security", clear, proxy},
+            "Archive-Security-2026-01-01-00-00-00-000.evtx": {"security", proxy},
+            "Microsoft-Windows-Security-Mitigations%4KernelMode.evtx": {"security", proxy},
+            "SYSTEM.EVTX": {"system.evtx", clear},
+            "Windows PowerShell.evtx": {"powershell", proxy},
+            LOG_FILES["powershell"]: {"powershell", proxy},
+            LOG_FILES["sysmon"]: {proxy},
+            LOG_FILES["defender"]: {"defender"},
+            LOG_FILES["bits"]: {"bits"},
+            # Characters with a meaning in globs, regexes or variable names.
+            "Vendor [x64] (1)+$1%4Custom%.evtx": {"custom"},
+            "Application.evtx": set(),
+        }
+        # Give every rule the same inert positive. Every read of a file gets
+        # its own path and every call its own computer name.
+        source = evtx_hunter([])
         source["sources"][0]["query"] = """
-            SELECT uuid() AS OSPath, EvtxGlob AS Channel, 42 AS EventID,
-                   1 AS EventTime, 'test' AS Computer, 'test' AS UserSID,
-                   'test' AS Username, Null AS EventData, Null AS UserData,
-                   'test marker' AS Message
-            FROM scope()
-            WHERE '42' =~ IdRegex AND 'test marker' =~ IocRegex
+            LET Call <= uuid()
+            LET Files = SELECT Name FROM glob(globs=expand(path=EvtxGlob), accessor='auto')
+                WHERE OSPath =~ PathRegex
+            SELECT uuid() AS OSPath, Name AS Channel, 42 AS EventID, 1 AS EventTime,
+                   Call AS Computer, 'test' AS UserSID, 'test' AS Username,
+                   Null AS EventData, Null AS UserData, 'test marker' AS Message
+            FROM Files
+            WHERE '42' =~ IdRegex
         """
+        artifact = self.shipped("Evtx")
         rules = [dict(row, eventid="^42$", rule="marker", ignore="") for row in self.rows]
-        for log in (None, "security", "custom.evtx"):
-            with self.subTest(added_log=log):
-                if log:
-                    rules.append(dict(rules[0], eventlog=log, id="example_" + log, name="Example, edited"))
-                data = io.StringIO()
-                writer = csv.DictWriter(data, fieldnames=list(rules[0]))
-                writer.writeheader()
-                writer.writerows(rules)
-                table["default"] = data.getvalue()
-                rows = collect(artifact, source)
-                self.assertCountEqual([item["Detection"]["ID"] for item in rows],
-                                      [row["id"] for row in rules])
-                self.assertEqual(len({item["OSPath"] for item in rows}),
-                                 len({row["eventlog"] for row in rules}))
-                by_id = {row["id"]: row for row in rules}
-                for item in rows:
-                    row = by_id[item["Detection"]["ID"]]
-                    self.assertEqual(item["Detection"]["Name"], row["name"])
-                    self.assertTrue(item["Channel"].endswith("*" + row["eventlog"] + "*"))
+        rules.append(dict(rules[0], eventlog="custom", id="example", name="Example, edited"))
+        self.set_rules(artifact, rules)
+        rows = collect_evtx(artifact, source, live=logs)
+        self.assertCountEqual(
+            [(r["Channel"], r["Detection"]["ID"], r["Detection"]["Name"]) for r in rows],
+            [(name, rule["id"], rule["name"]) for name, patterns in logs.items()
+             for rule in rules if rule["eventlog"] in patterns])
+        reads = {(r["Channel"], r["OSPath"]) for r in rows}
+        self.assertEqual(len(reads), sum(1 for patterns in logs.values() if patterns))
+        # Logs with the same patterns share a call.
+        self.assertEqual(len({r["Computer"] for r in rows}),
+                         len({frozenset(patterns) for patterns in logs.values() if patterns}))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_a_log_that_only_exists_in_a_shadow_copy_is_found(self):
+        artifact = self.shipped("Evtx")
+        query_text = artifact["sources"][0]["query"]
+        # The first use of the accessor fixes the age limit for the whole query.
+        self.assertLess(query_text.index("LET VSS_MAX_AGE_DAYS <= VSSAnalysisAge"),
+                        query_text.index("FROM glob("))
+        cases = [("security", 4688, "nltest"), ("powershell", 4104, "Invoke-WebRequest")]
+        source = evtx_hunter([
+            dict(Log=LOG_FILES[log], EventID=code, EventTime=1, Computer="fixture", Channel=log,
+                 EventData=None, UserData=None, Message=text, Username="fixture",
+                 UserSID="fixture", OSPath=log) for log, code, text in cases])
+        for age, expected in (("0", ["security"]), ("7", ["security", "powershell"])):
+            with self.subTest(age=age):
+                rows = collect_evtx(artifact, source, args={"VSSAnalysisAge": age},
+                                    live=[LOG_FILES["security"]],
+                                    shadow=[LOG_FILES["security"], LOG_FILES["powershell"]])
+                self.assertCountEqual([r["OSPath"] for r in rows], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_custom_table_above_stored_row_limit_still_matches(self):
+        artifact = self.shipped("Evtx")
+        rules = [dict(eventlog="security", id=f"win_{i}", name=f"Rule {i}", eventid="^4688$",
+                      rule=f"^unused{i}$", ignore="") for i in range(1100)]
+        rules[-1]["rule"] = "nltest"
+        self.set_rules(artifact, rules)
+        source = evtx_hunter([dict(
+            Log=LOG_FILES["security"], EventID=4688, EventTime=1, Computer="fixture",
+            Channel="Security", EventData=None, UserData=None, Message="nltest",
+            Username="fixture", UserSID="fixture", OSPath="hit")])
+        rows = collect_evtx(artifact, source)
+        self.assertEqual([(r["OSPath"], r["Detection"]["ID"]) for r in rows], [("hit", "win_1099")])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_detection_regex_filters_edited_rule_ids_before_scanning(self):
@@ -714,21 +753,19 @@ class EventlogsDetectionTests(unittest.TestCase):
         ):
             with self.subTest(pattern=pattern):
                 # Fail on a disallowed scan even if downstream filtering would
-                # discard every row. Echo both prefilters for inspection.
-                source = stub("Windows.EventLogs.EvtxHunter",
-                              ["EvtxGlob", "IdRegex", "IocRegex", "WhitelistRegex",
-                               "DateBefore", "DateAfter", "VSSAnalysisAge"], [])
+                # discard every row. Echo the event ID filter for inspection.
+                source = evtx_hunter([])
                 source["sources"][0]["query"] = f"""
-                    SELECT EvtxGlob AS Channel, IdRegex AS Computer, IocRegex AS OSPath,
+                    SELECT PathRegex AS Channel, IdRegex AS Computer, 'test' AS OSPath,
                            1 AS EventTime, 42 AS EventID, 'test' AS UserSID, 'test' AS Username,
                            Null AS EventData, Null AS UserData, 'alpha beta gamma' AS Message
                     FROM scope()
-                    WHERE EvtxGlob =~ '{allowed}' OR log(level='ERROR', message='Unexpected EVTX scan')
+                    WHERE PathRegex =~ '{allowed}' OR log(level='ERROR', message='Unexpected EVTX scan')
                 """
-                rows = collect(artifact, source, args={"DetectionRegex": pattern})
+                rows = collect_evtx(artifact, source, args={"DetectionRegex": pattern})
                 self.assertCountEqual([row["Detection"]["ID"] for row in rows], ids)
                 if ids == ["win_test"]:
-                    self.assertEqual((rows[0]["Computer"], rows[0]["OSPath"]), ("^42$", "alpha"))
+                    self.assertEqual(rows[0]["Computer"], "^42$")
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_shipped_powershell_history_and_autosave(self):
@@ -786,6 +823,18 @@ class EventlogsDetectionTests(unittest.TestCase):
             ("security", 4688, "mass_scan.exe", None),
             ("security", 4688, "masscanXexe", None),
         ])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_proxy_chain_in_events_that_record_a_command(self):
+        rule_id = "win_proxy_hunter"
+        text = "ssh.exe -L 192.0.2.1:8080:192.0.2.2:443 user@host.example"
+        commands = {"security": (4688, 4697, 4698, 4702), "sysmon": (1,),
+                    "powershell": (200, 400, 403, 600, 800, 4100, 4103, 4104)}
+        # Logons, connections, registry values and DNS queries hold no command.
+        others = {"security": (4624, 5156, 46880), "sysmon": (3, 13, 22), "powershell": (4105,)}
+        self.assert_evtx_matches(
+            [(log, code, text, rule_id) for log, codes in commands.items() for code in codes]
+            + [(log, code, text, None) for log, codes in others.items() for code in codes])
 
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]
