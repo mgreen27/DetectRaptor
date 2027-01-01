@@ -120,6 +120,12 @@ sources:
                 else=lowcase(string=Original)) AS Original
         FROM VersionInfoTable
 
+      -- Look up the usual names of the tool that the embedded names point to.
+      -- The name of another listed tool is still a rename.
+      LET UsualNames(OriginalName, InternalName) = SELECT Filename
+        FROM bins
+        WHERE Original = OriginalName OR Internal = InternalName
+
       SELECT
         OSPath,Name,Size,
         parse_pe(file=OSPath).VersionInformation as VersionInformation,
@@ -131,7 +137,9 @@ sources:
         AND (
             (( lowcase(string=VersionInformation.OriginalFilename) in bins.Original
                 OR lowcase(string=VersionInformation.InternalName) in bins.Internal )
-                AND NOT lowcase(string=Name) in bins.Filename )
-        OR OSPath =~ 'C:\\\\Windows\\\\System32\\\\(osk|Magnify|Narrator|DisplaySwitch).exe$'
-            AND NOT VersionInformation.OriginalFilename =~ '^(osk|SR|Narrator|ScreenMagnifier|DisplaySwitch)\.exe$'
+                AND NOT lowcase(string=Name) in UsualNames(
+                    OriginalName=lowcase(string=VersionInformation.OriginalFilename),
+                    InternalName=lowcase(string=VersionInformation.InternalName)).Filename )
+        OR (OSPath =~ 'C:\\\\Windows\\\\System32\\\\(osk|Magnify|Narrator|DisplaySwitch).exe$'
+            AND NOT VersionInformation.OriginalFilename =~ '^(osk|SR|Narrator|ScreenMagnifier|DisplaySwitch)\.exe$')
         )

@@ -43,10 +43,10 @@ directories and links.
 
 Compare `Name` and `OSPath` with `VersionInformation.OriginalFilename` and
 `VersionInformation.InternalName`. The query compares the embedded names
-against `VersionInfoTable` and checks the observed basename against the
-**whole** filename list. A basename listed for another tool can therefore
-prevent a match. A separate check covers selected System32 accessibility
-and display utilities.
+against `VersionInfoTable` and reports a file whose basename is not a usual
+name of that tool. `7z.exe` renamed to `net.exe` is reported even though
+`net.exe` is another listed name. A separate check covers selected System32
+accessibility and display utilities.
 
 For a file called `helper.exe` with original filename `7z.exe`, compare
 `Hash`, `Size` and the parent directory with the expected software package.
