@@ -70,9 +70,10 @@ sources:
         template:  |
             /*
             ### Detection Filter
-            Use this notebook to modify filter and target specific Detections.
+            Show RMM and Remote Access categories, including the legacy
+            "RMM _ " and "RMM. - " label formats.
             */
 
             SELECT Category, KeyName, KeyLastWriteTimestamp, InstallDate, Fqdn FROM source()
-            WHERE Category =~ "Remote"
+            WHERE Category =~ "^(RMM[.]?|Remote Access)($| [-_] )"
             ORDER BY KeyLastWriteTimestamp DESC

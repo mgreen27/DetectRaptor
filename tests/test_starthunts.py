@@ -69,6 +69,28 @@ class StartHuntsTests(unittest.TestCase):
             self.assertEqual([r["Artifact"] for r in rows], expected)
             self.assertTrue(all(r["RunHunt"] == "Only testing" for r in rows))
 
+    def test_documented_collection_group_previews(self):
+        guide = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+        groups = [
+            ("all", r"^DetectRaptor\.Windows\.Detection\.(Evtx|Powershell\.(PSReadline|ISEAutoSave))$",
+             [("DetectRaptor.Windows.Detection.Evtx", "expensive"),
+              ("DetectRaptor.Windows.Detection.Powershell.PSReadline", "extended"),
+              ("DetectRaptor.Windows.Detection.Powershell.ISEAutoSave", "standard")]),
+            ("expensive", r"^DetectRaptor\.(Windows\.Detection\.YaraProcessWin|"
+             r"Linux\.Detection\.YaraProcessLinux|Macos\.Detection\.YaraProcessMacos)$",
+             [("DetectRaptor.Windows.Detection.YaraProcessWin", "expensive"),
+              ("DetectRaptor.Linux.Detection.YaraProcessLinux", "expensive"),
+              ("DetectRaptor.Macos.Detection.YaraProcessMacos", "expensive")]),
+        ]
+        for target, selector, expected in groups:
+            with self.subTest(selector=selector):
+                self.assertIn(f"TestTargeting=Y\nTargetCost={target}\nArtifactRegex={selector}", guide)
+                rows = self.replay(TestTargeting="Y", TargetCost=target, ArtifactRegex=selector)
+                self.assertCountEqual([(r["Artifact"], r["CostClass"]) for r in rows], expected)
+                self.assertTrue(all(r["RunHunt"] == "Only testing" for r in rows))
+                self.assertEqual([r["Artifact"] for r in self.replay(ArtifactRegex=selector)],
+                                 [name for name, cost in expected if cost == "standard"])
+
     def test_unrecognized_preview_values_cannot_create_hunts(self):
         # The CLI can supply values outside the UI choices. Only a deliberate
         # negative preview selection may reach the inert creation branch.
