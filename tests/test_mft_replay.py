@@ -327,6 +327,38 @@ class MFTReplayTests(unittest.TestCase):
         self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
                               [(0, "rule-0"), (0, "rule-1000")])
 
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_amcache_group_filter_keeps_every_rule_and_both_names(self):
+        # Two full groups and a final single rule. The entry name and the
+        # original name of one record can match rules in different groups.
+        rules = [dict(self.rules[0], RuleID=f"rule-{i}", Scope="Amcache", EntryType="File",
+                      KeywordRegex=f"^unused{i}$", PathRegex=".", IgnoreRegex="")
+                 for i in range(49)]
+        for i in (0, 22, 24, 48):
+            rules[i]["KeywordRegex"] = r"^alpha\.exe$"
+        rules[22]["IgnoreRegex"] = r"\\Approved\\"
+        rules[23]["KeywordRegex"] = r"\QBeta.exe"
+        rules[24]["PathRegex"] = r"\\Approved\\"
+        rules[25]["KeywordRegex"] = r"(?-i)^Gamma\.exe$"
+        cases = [
+            dict(OSPath=r"C:\Test\alpha.exe", EntryType="File"),
+            dict(OSPath=r"C:\Approved\renamed.exe", OriginalFileName="ALPHA.EXE", EntryType="File"),
+            dict(OSPath=r"C:\Test\Beta.exe", OriginalFileName="alpha.exe", EntryType="File"),
+            dict(OSPath=r"C:\Test\BetaXexe", OriginalFileName="GAMMA.EXE", EntryType="File"),
+            dict(OSPath=r"C:\Test\other.exe", OriginalFileName="Gamma.exe", EntryType="File"),
+            dict(OSPath=r"C:\Test\Gamma.exe", OriginalFileName=None, EntryType="File"),
+        ]
+        artifact, reader, key = self.with_rules("Amcache", rules, cases)
+        result = collect(artifact, reader)
+        self.assertCountEqual(
+            [(r[key], r["RuleID"]) for r in result],
+            [(0, "rule-0"), (0, "rule-22"), (0, "rule-48"), (1, "rule-0"), (1, "rule-24"),
+             (1, "rule-48"), (2, "rule-0"), (2, "rule-22"), (2, "rule-23"), (2, "rule-48"),
+             (4, "rule-25"), (5, "rule-25")])
+        patterns = {rule["RuleID"]: rule["KeywordRegex"] for rule in rules}
+        for row in result:
+            self.assertEqual(row["Detection"]["KeywordRegex"], patterns[row["RuleID"]])
+
     def check_filenames(self, expected, entry_type="File"):
         """Replay a {file name: matching rule IDs} table in Python and VQL."""
         names = list(expected)
