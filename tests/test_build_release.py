@@ -1,5 +1,6 @@
 """Exercise the release gate offline with inert inputs."""
 
+import io
 import json
 import os
 from pathlib import Path
@@ -166,9 +167,16 @@ class ReleaseTests(unittest.TestCase):
                     path.write_text(report)
                 for ids in ([1], [1] * 520):
                     generate(ids)
-                    with self.subTest(report=report, rows=len(ids)), self.assertRaisesRegex(ValueError, "bootloaders"):
-                        release.main()
-                    self.assertEqual(self.archive.read_bytes(), previous)
+                    with self.subTest(report=report, rows=len(ids)):
+                        with patch("sys.stderr", new_callable=io.StringIO) as stderr, \
+                                self.assertRaisesRegex(ValueError, "bootloaders"):
+                            release.main()
+                        if report == "{":
+                            warning, = stderr.getvalue().splitlines()
+                            self.assertTrue(warning.startswith(f"::warning::Cannot read {path}:"), warning)
+                        else:
+                            self.assertEqual(stderr.getvalue(), "")
+                        self.assertEqual(self.archive.read_bytes(), previous)
             # A legitimate replacement at the 25% boundary is still releasable.
             generate(range(390))
             release.main()
@@ -286,11 +294,12 @@ class WorkflowTests(unittest.TestCase):
         runs = "\n".join(step.get("run", "") for step in steps)
         self.assertLess(runs.index("git diff --exit-code"), runs.index("bash scripts/test_detections.sh"))
         self.assertLess(runs.index("bash scripts/test_detections.sh"), runs.index("scripts/build_release.py --require-clean"))
-        self.assertIn("upload-artifact", steps[-1]["uses"])
+        self.assertEqual(steps[-1]["uses"], "actions/upload-artifact@v7")
         publish = jobs["publish"]
         self.assertEqual(publish["needs"], "build")
         self.assertIn("refs/heads/master", publish["if"])
         self.assertIn("!= 'pull_request'", publish["if"])
+        self.assertEqual(publish["steps"][0]["uses"], "actions/download-artifact@v8")
         self.assertEqual(publish["steps"][0]["with"]["name"], steps[-1]["with"]["name"])
         self.assertEqual(publish["steps"][-1]["if"], "steps.confirm.outputs.current == 'true'")
 

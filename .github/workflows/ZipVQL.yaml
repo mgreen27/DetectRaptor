@@ -88,7 +88,7 @@ jobs:
           python scripts/build_release.py --require-clean --repository "$GITHUB_REPOSITORY" \
             --output "$archive" --velociraptor ./velociraptor --exchange-importer "$RUNNER_TEMP/import.yaml"
           echo "checksum=$(sha256sum "$archive" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: validated-release
           path: ${{ runner.temp }}/DetectRaptorVQL.zip
@@ -104,7 +104,7 @@ jobs:
       group: detectraptor-release-promotion
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: validated-release
       - name: Confirm archive checksum and current master
