@@ -315,12 +315,14 @@ class MFTReplayTests(unittest.TestCase):
                     self.assertCountEqual(
                         [(row[key], row["RuleID"]) for row in rows], expected)
 
-    def test_gosecretsdump_version_requires_literal_dots(self):
+    def test_gosecretsdump_matches_any_version(self):
+        # Release builds carry a version. Building from source gives the bare name.
         self.check_literal_filename(
-            "DR-MFT-CRED-006", ["gosecretsdump_win_v0.3.1.exe"],
-            ["gosecretsdump_win_v0A3A1.exe", "gosecretsdump_win_v0x3x1.exe",
-             "gosecretsdump_win_v0x3.1.exe",
-             "gosecretsdump_win_v0.3x1.exe"])
+            "DR-MFT-CRED-006",
+            ["gosecretsdump_win_v0.3.1.exe", "gosecretsdump_win_v0.2.0.exe",
+             "GoSecretsDump.exe", "gosecretsdump (1).exe"],
+            ["gosecretsdumpXexe", "gosecretsdump.go", "gosecretsdump.exe.config",
+             "secretsdump.exe"])
 
     def test_jwrapper_config_and_ip_require_literal_dots(self):
         # Keep the existing port digits directly after the last octet.
