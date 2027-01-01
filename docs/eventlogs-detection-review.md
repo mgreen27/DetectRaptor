@@ -309,7 +309,7 @@ adfind|adget|dsquery|nltest
 **Current detection regex**
 
 ```regex
-fscan.exe|netscan|nmap.exe|massscan.exe|SharpShares|PingCastle
+fscan.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpShares|PingCastle
 ```
 
 **Current whitelist / ignore regex**
@@ -318,7 +318,7 @@ fscan.exe|netscan|nmap.exe|massscan.exe|SharpShares|PingCastle
 <none>
 ```
 
-**Assessment:** `massscan.exe` appears to be a typo for `masscan.exe`; `netscan` may be authorized inventory software. Substrings lack process boundaries.
+**Assessment:** The `masscan.exe` spelling is fixed and `Massscan_GUI.exe` is covered. `netscan` may be authorized inventory software. Substrings lack process boundaries.
 
 **Proposed detection candidate**
 
@@ -425,7 +425,7 @@ syswow64
 **Current detection regex**
 
 ```regex
-echo|COMSPEC|powershell|ADMIN\\$|C\\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
+echo|COMSPEC|powershell|\\(?:ADMIN|[A-Z])\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
 ```
 
 **Current whitelist / ignore regex**
@@ -434,7 +434,7 @@ echo|COMSPEC|powershell|ADMIN\\$|C\\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
 <none>
 ```
 
-**Assessment:** Event ID 7045 is useful, but `echo` is extremely broad and the rule does not constrain matches to the service image path.
+**Assessment:** Service images on administrative shares (`ADMIN$`, `C$` and other drive letters) match. Event ID 7045 is useful, but `echo` is extremely broad and the rule does not constrain matches to the service image path.
 
 **Proposed detection candidate**
 

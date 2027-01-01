@@ -1,9 +1,9 @@
 eventlog,id,name,eventid,rule,ignore
 security,win_domain_trust_discovery_execution,T1482-Execution of Domain Trust Discovery Tools,^(4688|4648)$,adfind|adget|dsquery|nltest,
-security,win_enumeration_execution,T1046-Network and discovery tools,^(4688|4648)$,fscan.exe|netscan|nmap.exe|massscan.exe|SharpShares|PingCastle,
+security,win_enumeration_execution,T1046-Network and discovery tools,^(4688|4648)$,fscan.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpShares|PingCastle,
 security,win_exfiltration_programs,T1567.002-Execution of Exfiltration Programs,^(4688)$,meg\.exe|rclone|rsync|megacmd|megasync|megaclient,
 "{Security.evtx,System.evtx}",win_eventlog_clear,T1070.001-Windows Event Log Cleared,^(104|1102)$,.,
-system.evtx,win_sus_service,T1543.003-Suspicious Windows Service Creation,^(7045)$,echo|COMSPEC|powershell|ADMIN\\$|C\\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver,
+system.evtx,win_sus_service,T1543.003-Suspicious Windows Service Creation,^(7045)$,echo|COMSPEC|powershell|\\(?:ADMIN|[A-Z])\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver,
 defender,win_disable_defender,T1562.001-Win Defender Disabled,^(5001|5010|5012)$,.,
 bits,win_sus_bitsjobs,T1197-Suspicious BitsTransfer Activity,^(59|60|61)$,\.(ps1|exe|rar|dll|7z|zip|bat|xyz|tk),edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.windowsupdate\.com|\.microsoft\.com/|\.adobe.com/
 security,win_vssadmin_execution,T1490-Shadow copy or boot recovery change requested,^(4688)$,"(?:^|[(\s\\/""'=:;&|{]|(?:^|[^\\])(?:\\[tnr]|(?:\\\\)*\\u0026)+)(?:vssadmin(?:\.exe)?(?:\\?[""'])?(?:\s|\\t)+(?:(?:delete|\\?""delete\\?"")(?:\s|\\t)+(?:shadows|\\?""shadows\\?"")|(?:resize|\\?""resize\\?"")(?:\s|\\t)+(?:shadowstorage|\\?""shadowstorage\\?""))|bcdedit(?:\.exe)?(?:\\?[""'])?(?:\s|\\t)+(?:[/\-]set|\\?""[/\-]set\\?"")(?:\s|\\t)+(?:(?:\\?[""'])?\{[\w-]+\}(?:\\?[""'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?""recoveryenabled\\?"")(?:\s|\\t)+(?:\\?[""'])?(?:no|off|0)|(?:bootstatuspolicy|\\?""bootstatuspolicy\\?"")(?:\s|\\t)+(?:\\?[""'])?ignoreallfailures))(?:$|[\s;""'&|)}>]|\\(?:[""tnr]|u0026|u003e))",
