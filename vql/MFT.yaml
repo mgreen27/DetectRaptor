@@ -93,7 +93,7 @@ parameters:
         DR-MFT-CRED-003,Credential Theft - fgdump,Credential Access,T1003,High,^fgdump\.exe$,.,,https://www.cyber.gov.au/sites/default/files/2023-05/csa_living_off_the_land.pdf,High,Both,File,DetectRaptor Curated,
         DR-MFT-CRED-004,Credential Theft- Potato,Credential Access,,High,^Potato\.exe$,.,,"Covers all potatoes - Petit, Juicy, Lovely, Local, God, Rotten",High,Both,File,DetectRaptor Curated,
         DR-MFT-CRED-005,Credential Theft - PetitPotam,Credential Access,T1187,High,^PetitPotam\.(exe|py|sln)$,.,,PoC tool to coerce Windows hosts to authenticate to other machines via MS-EFSRPC EfsRpcOpenFileRaw or other functions.,High,Both,File,DetectRaptor Curated,
-        DR-MFT-CRED-006,Credential Theft - gosecretsdump,Credential Access,T1003,High,^gosecretsdump_win_v0.3.1\.exe$,.,,https://github.com/C-Sto/gosecretsdump,High,Both,File,DetectRaptor Curated,
+        DR-MFT-CRED-006,Credential Theft - gosecretsdump,Credential Access,T1003,High,^gosecretsdump_win_v0\.3\.1\.exe$,.,,https://github.com/C-Sto/gosecretsdump,High,Both,File,DetectRaptor Curated,
         DR-MFT-CRYP-001,Crytominers,Cryptomining,,High,^WinRing0\.sys$|^xmrig\.exe$,.,,Internal,Low,Both,File,InfoGuard Internal,
         DR-MFT-XFER-002,Data Transfer - Command-line and Cloud Tools,Data Transfer,,High,^(FreeFileSync|mega|megaclient|megacmd|megasync|megatool|ngrok|rclone|Stealbit)\.exe$,.,,https://jsac.jpcert.or.jp/archive/2023/pdf/JSAC2023_1_1_yamashige-nakatani-tanaka_en.pdf,High,Both,File,DetectRaptor Curated,
         DR-MFT-XFER-003,Data Transfer - FileZilla,Data Transfer,,High,^(filezilla|FileZillaPortable|filezilla-server|filezilla-server-gui|filezilla-server-impersonator|filezilla-server-config-converter|filezilla-server-crypt|fzputtygen|fzsftp)\.exe$,.,,FileZilla client and server executable filenames,Low,Both,File,DetectRaptor Curated,
@@ -414,13 +414,13 @@ parameters:
         DR-MFT-RMM-049,RMM - Encapto,Remote Access Software,T1219,High,^Encapto$,.,,Encapto - encapto.com,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-058,RMM - Fortra,Remote Access Software,T1219,High,^Fortra$,.,,Fortra - fortra.com,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-065,RMM - GoToMeeting,Remote Access Software,T1219,High,^GoToAssist(Service|Unattended)\.exe$,.,,GoToMeeting -goto.com/meeting,Medium,Both,File,DetectRaptor Curated,
-        DR-MFT-RMM-083,RMM - JWrapper Remote,Remote Access Software,T1219,High,"^(https?([0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}[0-9]{1,5})|serviceconfig.xml)$",.,,JWrapper Remote - Infield - actor use,Medium,Both,File,DetectRaptor Curated,
+        DR-MFT-RMM-083,RMM - JWrapper Remote,Remote Access Software,T1219,High,"^(https?([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}[0-9]{1,5})|serviceconfig\.xml)$",.,,JWrapper Remote - Infield - actor use,Medium,Both,File,DetectRaptor Curated,
         DR-MFT-RMM-099,RMM - Microsoft Quick Assist Unusual Path,Remote Access Software,T1219.002,High,^quickassist\.exe$,.,,Microsoft Quick Assist outside trusted Windows component paths,Medium,MFT,File,DetectRaptor Curated,
         DR-MFT-RMM-141,RMM - RealONE,Remote Access Software,T1219,High,^RealONE$,.,,RealONE - https://www.realvnc.com/en/discover/realone/,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-143,RMM - RealVNC Product Directory,Remote Access Software,T1219,High,^RealVNC$,.,,RealVNC - https://www.realvnc.com/en/,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-160,RMM - Rsocx,Remote Access Software,T1219,High,^rsocx\.exe$,.,,Rsocx - https://github.com/b23r0/rsocx,Medium,Both,File,DetectRaptor Curated,
         DR-MFT-RMM-162,RMM - RunSmart,Remote Access Software,T1219,High,^RunSmart$,.,,RunSmart - runsmart.io,Medium,MFT,Directory,DetectRaptor Curated,
-        DR-MFT-RMM-193,RMM - TechInline,Remote Access Software,T1219,High,^TechInline$|^fixme.it$,.,,TechInline - techinline.com/,Medium,MFT,Directory,DetectRaptor Curated,
+        DR-MFT-RMM-193,RMM - TechInline,Remote Access Software,T1219,High,^TechInline$|^fixme\.it$,.,,TechInline - techinline.com/,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-207,RMM - XMReality,Remote Access Software,T1219,High,^XMReality$,.,,XMReality - xmreality.com/,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-216,RMM - VNC Product Directory,Remote Access Software,T1219,High,^(TigerVNC|JollyFastVNC|realvnc|tightvnc|ultravnc|VNC connect)$,.,,VNC,Medium,MFT,Directory,DetectRaptor Curated,
         DR-MFT-RMM-217,RMM - Product Directory,Remote Access Software,T1219,High,^(Meraki Systems Manager Agent|TrendMicro BaseCamp|AB Tutor|Datto|SolarWinds RMM|Naverisk)$,.,,General RMM product directory basenames,Medium,MFT,Directory,DetectRaptor Curated,
@@ -448,8 +448,8 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
-      -- firstly split IOCs by path or filename focus
-      LET all_the_things <= SELECT * FROM IOCs
+      -- Apply scope and criticality before building either filename filter.
+      LET active_rules <= SELECT * FROM IOCs
         WHERE NOT KeywordRegex = '.'
             AND Criticality =~ CriticalityLevel
             AND Scope =~ '^(MFT|Both)$'
@@ -481,19 +481,45 @@ sources:
               sep=')|(?:') + ')')
 
       LET keyword_patterns <= SELECT KeywordRegex
-        FROM all_the_things
+        FROM active_rules
         GROUP BY KeywordRegex
+
+      -- A broad filename rule can cover narrower rules even when its path
+      -- does not match. Only simplify the reader filter, never the rule list.
+      LET Extensions <= 'exe|dll|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|scr|cpl|msi|iso|lnk'
+      LET ExtensionPattern <= '''\.(''' + Extensions + ')$'
+      LET covering_rules <= SELECT KeywordRegex FROM keyword_patterns
+        WHERE KeywordRegex = ExtensionPattern
+
+      -- Match the text of simple ^name\.ext$ choices, allowing escaped
+      -- dots and .* in the name. Every alternative must end in a covered
+      -- extension. Keep mixed alternatives, flags and unfamiliar syntax.
+      LET SimpleChoice <= '''\^(?:[a-zA-Z0-9_ -]|\\\.|\.\*)+\\\.(?:''' + Extensions + ''')\$'''
+      LET CoveredPattern <= '''\A''' + SimpleChoice + '''(?:\|''' + SimpleChoice + ''')*\z'''
+      LET candidate_patterns <= SELECT KeywordRegex FROM keyword_patterns
+        WHERE NOT covering_rules OR NOT KeywordRegex =~ CoveredPattern
 
       LET hits = SELECT EntryNumber,InUse,OSPath,FileName,FileSize,IsDir,
             Created0x10,LastModified0x10,LastRecordChange0x10,LastAccess0x10,
             Created0x30,LastModified0x30,LastRecordChange0x30,LastAccess0x30
         FROM Artifact.Windows.NTFS.MFT(
-                                FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex),
+                                FileRegex=CandidateRegex(Patterns=candidate_patterns.KeywordRegex),
                                 DateBefore=DateBefore,
                                 DateAfter=DateAfter,
                                 AllDrives=AllDrives )
 
-      -- output results and enrich with IOC data
+      -- Compile a filename gate for each group once. Keep all groups that
+      -- match, then check each original expression for exact attribution.
+      LET GroupSize <= 24
+      LET rule_chunks <= SELECT active_rules[_value:(_value + GroupSize)] AS Rules
+        FROM range(start=0, end=len(list=active_rules), step=GroupSize)
+      LET rule_groups <= SELECT Rules,
+          CandidateRegex(Patterns=Rules.KeywordRegex) AS Gate
+        FROM rule_chunks
+      LET MatchName(CandidateName) = SELECT * FROM foreach(
+        row=filter(list=rule_groups, condition="g=>CandidateName =~ g.Gate"),
+        query={ SELECT * FROM Rules WHERE CandidateName =~ KeywordRegex })
+
       LET rule_hits = SELECT * FROM foreach(row=hits,query={
             SELECT
                 RuleID,
@@ -542,9 +568,8 @@ sources:
                 EntryNumber,InUse,OSPath,FileSize,IsDir,
                 dict(Created0x10=Created0x10,LastModified0x10=LastModified0x10,LastRecordChange0x10=LastRecordChange0x10,LastAccess0x10=LastAccess0x10) as SITimestamps,
                 dict(Created0x30=Created0x30,LastModified0x30=LastModified0x30,LastRecordChange0x30=LastRecordChange0x30,LastAccess0x30=LastAccess0x30) as FNTimestamps
-            FROM all_the_things
-            WHERE FileName =~ KeywordRegex
-                AND OSPath =~ PathRegex
+            FROM MatchName(CandidateName=FileName)
+            WHERE OSPath =~ PathRegex
                 AND (EntryType = 'Any'
                     OR (EntryType = 'File' AND NOT IsDir)
                     OR (EntryType = 'Directory' AND IsDir))

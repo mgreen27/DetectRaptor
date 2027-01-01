@@ -324,9 +324,25 @@ The MFT artifact no longer uses `LIMIT 1` when enriching a file against the
 rule table. Each file-to-rule match is emitted as a separate flat result row,
 preserving complete metadata for CSV export, VQL analysis, and SIEM ingestion.
 
-Filename regexes are deduplicated only for the initial MFT collection filter.
-The complete rule table is retained for enrichment so rules sharing the same
-`KeywordRegex` are not discarded.
+The [MFT template](../templates/MFT.template) builds two filename filters
+after applying scope and criticality.
+
+1. The NTFS reader gets a deduplicated regex. If an active rule already
+   covers a list of extensions, the reader can omit simple anchored names
+   ending in those extensions. Every alternative must qualify. Mixed
+   alternatives, inline flags and unfamiliar expressions stay in the filter.
+   Changing or excluding the covering expression restores the full filter.
+2. The complete active rule table is split into groups of up to 24 in memory.
+   VQL `filter()` selects every group whose combined regex matches the name.
+   Each selected group checks the original `KeywordRegex` values individually.
+   Path, entry type, exclusions and whitelist checks still run per record.
+
+For example, a broad executable rule limited to AppData can admit
+`AnyDesk.exe` to the reader on any path. Only its own path check can
+produce the AppData finding. The AnyDesk rule keeps its separate RuleID.
+Maintain one row per rule in the CSV. Escape literal dots as `\.` in
+versions, addresses, directory names and extensions. The two artifacts
+share those expressions. The grouped scan applies only to MFT.
 
 The **File match summary** notebook groups results by `Fqdn` and `OSPath` and
 aggregates:

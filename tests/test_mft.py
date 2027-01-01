@@ -784,7 +784,9 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertNotIn("LIMIT 1", template)
         self.assertIn("GROUP BY KeywordRegex", template)
         self.assertIn(
-            "FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex)", template)
+            "FileRegex=CandidateRegex(Patterns=candidate_patterns.KeywordRegex)", template)
+        self.assertIn("filter(list=rule_groups", template)
+        self.assertIn("FROM MatchName(CandidateName=FileName)", template)
         self.assertIn("name: File match summary", template)
         self.assertIn(
             "enumerate(items=Detection.RuleID) as RuleIDs", template)
