@@ -354,8 +354,11 @@ class MFTReplayTests(unittest.TestCase):
                 "restic.exe": ("DR-MFT-XFER-004",),
                 "restic_0.18.0_windows_amd64.exe": ("DR-MFT-XFER-004",),
                 "resticprofile.exe": (), "restic_notes.txt": ()},
-            "Process Hacker": {
+            "Process Hacker, now System Informer": {
                 "processhacker-2.39-setup.exe": ("DR-MFT-EVA-002",),
+                "SystemInformer.exe": ("DR-MFT-EVA-002",),
+                "systeminformer-3.2.25011-release-setup.exe": ("DR-MFT-EVA-002",),
+                "SystemInformation.exe": (), "SystemInformer.sig": (),
                 "processhacker.exe.config": (), "processhacker.sys": ()},
             "EDRSilencer": {
                 "EDRSilencer_x64.exe": ("DR-MFT-EVA-003",), "EDRSilencer.c": ()},
@@ -365,7 +368,9 @@ class MFTReplayTests(unittest.TestCase):
                 "Advanced_IP_Scanner_2.5.4594.1.exe": ("DR-MFT-DISC-002",),
                 "Advanced_Port_Scanner_2.5.3869.exe": ("DR-MFT-DISC-002",),
                 "advanced_ip_scanner_console.exe": ("DR-MFT-DISC-002",),
-                "fscanner.exe": (), "advanced_ip_scanner_de_de.qm": ()},
+                "ipscan-3.12.2-setup.exe": ("DR-MFT-DISC-002",),
+                "ipscan-3.12.2-win.exe": ("DR-MFT-DISC-002",), "ipscan221.exe": ("DR-MFT-DISC-002",),
+                "fscanner.exe": (), "ipscanner.exe": (), "advanced_ip_scanner_de_de.qm": ()},
             "SharpHound": {
                 "SharpHound_v2.7.2_windows_x86.zip": ("DR-MFT-DISC-003",),
                 "SharpHound-v2.0.1.exe": ("DR-MFT-DISC-003",), "SharpHound.pdb": ()},

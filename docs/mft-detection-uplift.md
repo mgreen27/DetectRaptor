@@ -626,8 +626,10 @@ and `Advanced_IP_Scanner_2.5.4594.1.exe`.
   CrackMapExec, DeadPotato, Defender Control, EDRSilencer, ExtraPuTTY,
   gosecretsdump, LaZagne, Mimikatz, PetitPotam, Process Hacker, Rubeus,
   SharpHound and the Advanced IP and Port Scanners.
-- fscan, Nmap and Restic need a separator or a known architecture after the
-  name, so `fscanner.exe` and `resticprofile.exe` don't match.
+- Angry IP Scanner, fscan, Nmap and Restic need a separator or a number after
+  the name, so `ipscanner.exe` and `resticprofile.exe` don't match.
+- The Process Hacker rule also covers System Informer, the current name of the
+  same project.
 - The Mimikatz rule also covers `Invoke-Mimikatz.ps1` and the release archive.
   The Defender Control and SharpHound rules cover release archives too.
 - Short or common names such as `cme`, `hydra`, `john`, `ns` and `everything`
