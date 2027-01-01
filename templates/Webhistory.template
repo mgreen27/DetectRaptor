@@ -111,11 +111,9 @@ sources:
 %regex_prefilter%
 
       LET FirstPassRegex <= CandidateRegex(Patterns=IOCs.DomainRegex)
-      LET Authority(Value) = parse_string_with_regex(string=Value,
-          regex='''(?i)^(?:(?:blob|filesystem|view-source):)*((?:[a-z][a-z0-9+.-]*:)?//[^/?#]+)''').g1
 %host_helpers%
       LET hits = SELECT BrowserArtifact,
-            Host(Value=Authority(Value=VisitedURL)) AS Domain,
+            Hosts(Value=VisitedURL) AS Candidates,
             ArtifactData
         FROM chain(
             chromehistory = {
@@ -230,7 +228,7 @@ sources:
                     ORDER BY Download_Date DESC
                   })
             })
-        WHERE Domain AND Domain =~ FirstPassRegex
+        WHERE Candidates AND Candidates =~ FirstPassRegex
 
       -- output rows with enrichment
       SELECT * FROM foreach(row=hits,
@@ -238,7 +236,7 @@ sources:
             SELECT
                 BrowserArtifact,
                 Category,
-                Domain,
+                MatchedDomain AS Domain,
                 ArtifactData,
                 dict(
                     Category=Category,
@@ -246,10 +244,5 @@ sources:
                     AllowRegex=AllowRegex,
                     Comment=Comment   
                 ) as Detection
-            FROM IOCs
-            WHERE Domain =~ DomainRegex
-                AND NOT if(condition= AllowRegex,
-                            then= Domain =~ AllowRegex,
-                            else= False)
-            LIMIT 1 -- limit 1 hit per domain for performance
+            FROM HostMatch(Names=Candidates)
         }, workers= 20)

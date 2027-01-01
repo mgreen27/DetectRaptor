@@ -44,21 +44,36 @@ sources:
       LET LocationPattern(Value) = regex_replace(source=Value,
             re='''%USERPROFILE%''', replace='''\\Users\\[^\\:]*[^\\:. ][^\\:]*''')
 
-      -- Vendor alternatives are literal terms, including punctuation. For
-      -- certificate subjects, only common names and organizations identify
-      -- the signer. Also accept a plain display name without DN attributes.
-      LET SignerPattern(Value) = '''(?:^(?:[^,=]*\s)?|(?:^|,)\s*(?:CN|O)\s*=\s*"?)(?:''' +
+      -- Keep feed alternatives literal. Match entire signer names and allow
+      -- legal suffixes. Expand aliases only for the corresponding feed entry.
+      LET SignerName(Value) = '''(?:(?:''' +
             regex_replace(source=Value, re='''[\\.^$*+?()\[\]{}]''', replace='''\$0''') +
-            ''')(?:$|[\s,"])'''
+            ''')(?:(?:\\?,|\\2c)?\s+(?:Corp(?:oration)?\.?|Inc(?:orporated)?\.?|LLC|GmbH|AG|PLC|''' +
+            '''(?:Co\.?(?:\\?,|\\2c)?\s+)?(?:Ltd\.?|Limited)))?''' +
+            if(condition=Value =~ '''(^|\|)Qt($|\|)''', then='|The Qt Company Oy', else='') +
+            if(condition=Value =~ '''(^|\|)Asus($|\|)''', then='''|ASUSTeK COMPUTER INC\.?''', else='') +
+            if(condition=Value =~ '''(^|\|)Microsoft($|\|)''',
+                then='|Microsoft Windows(?: (?:Hardware Compatibility )?Publisher)?', else='') +
+            ')'
+
+      -- Consume whole attributes on both sides of CN or O. A comma in
+      -- quotes or following an escape is part of the same attribute.
+      LET DnAttribute = '''[a-z0-9. -]+\s*=\s*(?:"(?:[^"\\]|\\.|"")*"|(?:[^,"\\]|\\.)*)\s*'''
+      LET SignerPattern(Name) = '''^\s*(?:(?:Signed by |Vendor )?''' + Name +
+            '''|(?:''' + DnAttribute + ''',\s*)*(?:CN|O)\s*=\s*(?:''' + Name + '''|"''' + Name +
+            '''")(?:\s*,\s*''' + DnAttribute + ''')*)\s*$'''
       LET IocCsv <= SELECT *, '''\Q''' + DllName + '''\E''' AS LiteralName,
             lowcase(string=DllName) AS DllKey,
-            SignerPattern(Value=Vendor) AS VendorPattern,
+            SignerPattern(Name=SignerName(Value=Vendor)) AS VendorPattern,
             '''^(?:[a-z]:)?(?:''' + LocationPattern(Value=ExpectedLocation) + ')$' AS ExpectedParent
         FROM parse_csv(filename=AllCsv,accessor='data')
         WHERE DllName AND NOT DllName =~ '''[\\/]'''
     
       -- Normalize the comparison path only. Preserve OSPath for evidence and PE reads.
-      LET LocalPath(Path) = regex_replace(source=Path,
+      -- Numeric NT volume roots can stand in for a drive on relative
+      -- feed paths. Do not infer a particular letter for drive-specific rules.
+      LET LocalPath(Path) = regex_replace(source=regex_replace(source=Path,
+            re='''^\\Device\\HarddiskVolume[0-9]+\\''', replace='\\'),
             re='''^(?:\\\\[?.]\\|\\\?\?\\)(?:Volume\{[0-9a-f-]+\})?''', replace='')
       LET Parent(Path) = regex_replace(
             source=regex_replace(source=LocalPath(Path=Path), re='''[\\/]+(?:\.[\\/]+)*''', replace='\\'),

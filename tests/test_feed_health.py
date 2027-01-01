@@ -453,6 +453,100 @@ class HealthTests(unittest.TestCase):
             weekly.check_counts(self.root, self.root, feed)
         weekly.check_counts(self.root, baseline, feed)
 
+    def test_driver_source_or_rule_swap_fails_release_and_retry_even_with_growth(self):
+        from test_loldrivers_yara import drivers, coverage_feed
+        feed = weekly.DRIVER_YARA
+        path = self.root / feed.outputs[0]
+        path.write_text(drivers.render(coverage_feed(4, 4, copies=2)))
+        health.update(self.root, "driver", feed, None, "healthy", {})
+        for field in ("yaml/test_0_1_1.yaml", "LOLDrivers_test_0_1_1"):
+            for count in (4, 5):
+                candidate = coverage_feed(count, 4, copies=2)
+                text = candidate["malicious"]
+                self.assertIn(field, text)
+                candidate["malicious"] = text.replace(field, field.replace("_1_1", "_1_9"))
+                path.write_text(drivers.render(candidate))
+                with self.subTest(field=field, count=count):
+                    with self.assertRaisesRegex(ValueError, "rule/source"):
+                        health.manifest(self.root, {"driver": feed}, require_coverage=True)
+                    health.update(self.root, "driver", feed, None, "failed", {})
+                    with self.assertRaisesRegex(ValueError, "rule/source"):
+                        weekly.check_counts(self.root, self.root, feed)
+        # Removing an entire digest in one category does not remove it from the other.
+        path.write_text(drivers.render(coverage_feed(3, 4, copies=3)))
+        weekly.check_counts(self.root, self.root, feed)
+        result = health.manifest(self.root, {"driver": feed}, require_coverage=True)
+        self.assertEqual(result["driver"]["status"], "changed")
+
+    def test_driver_source_fingerprints_survive_failure_and_allow_repair(self):
+        from test_loldrivers_yara import drivers, coverage_feed
+        feed = weekly.DRIVER_YARA
+        path = self.root / feed.outputs[0]
+        path.write_text(drivers.render(coverage_feed(4, 4)))
+        record = self.root / health.update(self.root, "driver", feed, None, "healthy", {})
+        saved = json.loads(record.read_text())
+        self.assertNotIn("LOLDrivers_", record.read_text())
+        self.assertNotIn("yaml/test", record.read_text())
+        self.assertNotIn(hashlib.sha256(b"fixture1").hexdigest(), record.read_text())
+        self.assertIn("source_index", saved)
+        self.assertNotIn("source_index", health.manifest(self.root, {"driver": feed})["driver"])
+        health.update(self.root, "driver", feed, None, "failed", {})
+        failed = json.loads(record.read_text())
+        self.assertEqual(failed["last_validated"]["source_index"], saved["source_index"])
+        self.assertNotIn("source_index", json.dumps(health.manifest(self.root, {"driver": feed})))
+        stage = self.root / "candidate"
+        (stage / "vql").mkdir(parents=True)
+        (stage / feed.outputs[0]).write_text(drivers.render(coverage_feed(5, 4)))
+        path.write_text("unreadable")
+        weekly.check_counts(self.root, stage, feed)
+        for index in (None, {}, dict(saved["source_index"], sha256="0" * 64)):
+            with self.subTest(index=index):
+                damaged = dict(saved)
+                if index is None:
+                    del damaged["source_index"]
+                else:
+                    damaged["source_index"] = index
+                record.write_text(json.dumps(damaged))
+                with self.assertRaisesRegex(ValueError, "source"):
+                    weekly.check_counts(self.root, stage, feed)
+
+    def test_amcache_trusted_csvs_still_compared_if_only_generated_yaml_changed(self):
+        feed = weekly.PROJECTS["loldrivers"]
+        groups = [{1: ["a", "b"], 2: ["c"]}, {3: ["d"]}]
+        self.amcache_files(self.root, groups)
+        record = self.root / health.update(self.root, "loldrivers", feed, None, "healthy", {})
+        # An older snapshot can still compare the exact, trusted CSVs directly.
+        saved = json.loads(record.read_text())
+        saved.pop("source_index", None)
+        record.write_text(json.dumps(saved))
+        stage = self.root / "candidate"
+        yaml = self.root / "vql/LolDrivers.yaml"
+        yaml.write_bytes(yaml.read_bytes() + b"\n")
+        for changed in ({1: ["a"], 2: ["c", "x", "y"]}, {1: ["a"], 2: ["c"], 4: ["z"]}):
+            self.amcache_files(stage, (changed, groups[1]))
+            with self.assertRaisesRegex(ValueError, "Lost 1 LOLDrivers source"):
+                weekly.check_counts(self.root, stage, feed)
+        self.amcache_files(stage, ({**groups[0], 4: ["z"]}, groups[1]))
+        weekly.check_counts(self.root, stage, feed)
+        with self.assertRaisesRegex(ValueError, "last validated"):
+            health.check_fallback(self.root, "loldrivers", feed)
+
+    def test_amcache_replacements_cannot_hide_behind_added_sources_or_hashes(self):
+        feed = weekly.PROJECTS["loldrivers"]
+        groups = [{1: ["a", "b"], 2: ["c"], 3: ["d"], 4: ["e"]}, {5: ["f"]}]
+        self.amcache_files(self.root, groups)
+        health.update(self.root, "loldrivers", feed, None, "healthy", {})
+        for replacement in ({2: ["c", "x", "y"]}, {6: ["z"]}):
+            self.amcache_files(self.root, ({**groups[0], 1: ["a"], **replacement}, groups[1]))
+            with self.assertRaisesRegex(ValueError, "source"):
+                health.manifest(self.root, {"loldrivers": feed}, require_coverage=True)
+            with self.assertRaisesRegex(ValueError, "source"):
+                weekly.check_counts(self.root, self.root, feed)
+        # Both sources retire with SHA-1 #1. Adding #6 must still be allowed.
+        self.amcache_files(self.root, ({2: ["c"], 3: ["d"], 4: ["e"], 6: ["z"]}, groups[1]))
+        weekly.check_counts(self.root, self.root, feed)
+        health.manifest(self.root, {"loldrivers": feed}, require_coverage=True)
+
     def test_invalid_fallback_fails_job_and_only_names_its_health_record(self):
         with patch.object(weekly, "build", side_effect=OSError("blocked")), \
                 patch.object(weekly, "validate", side_effect=ValueError("broken fallback")):

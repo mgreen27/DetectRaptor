@@ -87,6 +87,50 @@ class LolDriversTests(unittest.TestCase):
         self.assertEqual(other["Name"], "shared")
         self.assertEqual(other["LolDriversUrl"], "https://www.loldrivers.io/drivers/shared/")
 
+    def test_context_tags_supply_display_names_only_after_existing_names(self):
+        data = fixture()
+        data[0]["ResearchEvidence"] = {"Tags": ["ignored.sys"]}
+        data[1]["ResearchEvidence"] = {"Tags": ["ignored2.sys"]}
+        data[2]["ResearchEvidence"] = {"DetectionScope": "context-only",
+                                       "Tags": ["driver", "kerneld.amd64"]}
+        data[2]["KnownVulnerableSamples"].extend([
+            {"SHA1": "2" * 40, "Filename": "legacy.sys"},
+            {"SHA1": "3" * 40, "ResearchEvidence": {"Filename": "evidence.sys"}},
+            {"SHA1": "4" * 40, "ResearchEvidence": {"OriginalFilename": "original.sys"}},
+        ])
+        with redirect_stdout(io.StringIO()):
+            loldrivers.build(data, self.root)
+        rows = {r["SHA1"]: r for r in embedded_rows(artifact(self.root))}
+        self.assertEqual({digest: row["Name"] for digest, row in rows.items()}, {
+            "a" * 40: "m.sys", "b" * 40: "v.sys", "1" * 40: "kerneld.amd64",
+            "2" * 40: "legacy.sys", "3" * 40: "evidence.sys", "4" * 40: "original.sys",
+        })
+        shared, = json.loads(rows["a" * 40]["AdditionalSources"])
+        self.assertEqual(shared["Name"], "kerneld.amd64")
+        self.assertEqual(shared["LolDriversUrl"], "https://www.loldrivers.io/drivers/shared/")
+        with (self.root / "csv" / "drivers_vulnerable.csv").open(newline="") as stream:
+            category = list(csv.DictReader(stream))
+        self.assertEqual(category, embedded_rows(artifact(self.root, "Vulnerable")))
+        self.assertEqual(next(row for row in category if row["SHA1"] == "a" * 40)["Name"],
+                         "kerneld.amd64")
+
+    def test_context_metadata_never_changes_hash_or_source_matching(self):
+        data = fixture()
+        with redirect_stdout(io.StringIO()):
+            baseline = loldrivers.flatten(data)["Vulnerable"]
+        for evidence, name in [
+            (None, "shared"), (["bogus"], "shared"), ({"Tags": "driver.sys"}, "shared"),
+            ({"Tags": [None, {}, "f" * 40, "f" * 64]}, "shared"),
+            ({"Tags": ["=formula.sys", "@user.sys", "x\nrow.sys", r"C:\driver.sys",
+                       "../other.sys", "unrelated", "x" * 512 + ".sys"]}, "shared"),
+            ({"Tags": ["test2.sys"]}, "test2.sys"),
+        ]:
+            with self.subTest(evidence=evidence), redirect_stdout(io.StringIO()):
+                data[2]["ResearchEvidence"] = evidence
+                updated = loldrivers.flatten(data)["Vulnerable"]
+                self.assertEqual(updated, {key: dict(row, Name=name) if key[1] == "shared" else row
+                                           for key, row in baseline.items()})
+
     def test_failed_refresh_leaves_all_previous_outputs_intact(self):
         def snapshot():
             return {p: p.read_bytes() for p in self.root.glob("*/*") if p.is_file()}
@@ -146,8 +190,10 @@ class LolDriversTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN to replay the Amcache queries")
     def test_native_positive_negative_and_shared_hash(self):
+        data = fixture()
+        data[2]["ResearchEvidence"] = {"Tags": ["context.sys"]}
         with redirect_stdout(io.StringIO()):
-            loldrivers.build(fixture(), self.root)
+            loldrivers.build(data, self.root)
         for root in (self.root, ROOT):
             groups = {}
             for suffix in ("Malicious", "Vulnerable"):
@@ -177,11 +223,12 @@ class LolDriversTests(unittest.TestCase):
                     for hit in hits:
                         self.assertEqual(hit["HivePath"], "test.hve")
                         entry = expected[hit["EntryKey"]]
+                        self.assertEqual(hit["Name"], entry["Name"])
                         self.assertEqual(hit["LolDriversUrl"], entry["LolDriversUrl"])
                         self.assertEqual(hit["AdditionalSources"], json.loads(entry["AdditionalSources"]))
                     if root == self.root and suffix == "":
                         shared = next(hit for hit in hits if hit["EntryKey"] == "a" * 40)
-                        self.assertEqual(shared["AdditionalSources"][0]["Name"], "shared")
+                        self.assertEqual(shared["AdditionalSources"][0]["Name"], "context.sys")
 
     def replay_override(self, suffix, rows, *, legacy):
         fields = [key for key in loldrivers.FIELDS if not legacy or key != "AdditionalSources"]

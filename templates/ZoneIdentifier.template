@@ -46,6 +46,20 @@ sources:
       LET DefaultFilter <= HostUrlRegex = '''%host_url_regex%'''
       LET MaskDelimiters(Value) = regex_replace(source=Value,
           re='''(?i)[;&?]|%3B''', replace='_')
+      -- Mask each quoted value first. The next assignment may itself have
+      -- quoted delimiters. Require a closing quote and a key before treating
+      -- encoded punctuation as a new parameter.
+      LET QuotedParameters(Value) = if(condition=Value =~ '''(?i)%(?:26|3f)''',
+          then=regex_replace(source=Value,
+              re='''(?i)(%quoted_assignment%)%(?:26|3f)([\w.-]+(?:=|%3d))''', replace='$1&$2'),
+          else=Value)
+      -- Only an encoded nested link owns encoded URL separators. Remove
+      -- its fragment within this parameter, keeping the outer query intact.
+      LET NestedURL(Value) = regex_replace(
+          source=regex_replace(
+              source=regex_replace(source=Value, re='''(?i)%23.*$''', replace=''),
+              re='''(?i)%2f|%3f''', replace_lambda='x=>unhex(string=substr(str=x, start=1))'),
+          re='''(?i)%26([\w.-]+(?:=|%3d))''', replace='&$1')
       -- In the query, a nested URL authority or an email domain can end
       -- in .com or .zip. Hide those dots, leaving nested paths, filenames
       -- and following parameters available to the default extension check.
@@ -55,8 +69,11 @@ sources:
           condition=regex_replace(source=Value, re='''(?i)^.*%3B''', replace=';')
               =~ '''(?i)^[?&;](?:%filename_key%|(?:file|name|download)(?:=|%3d))''',
           then=Value, else=regex_replace(source=Value, re='''\.''', replace='_'))
-      LET QueryText(Value) = regex_replace(source=Value,
-          re='''(?i)(?::|%3a|=|%3d)(?:/|%2f){2}(?:[\w.@:-]|%2e|%40)+|[?&;][^?&;=#]*(?:=|%3d)(?:mailto:|["']|%22|%27)?[\w+.'%-]+(?:@|%40)(?:[\w-]+\.)+(?:com|zip|ws)\b''',
+      LET QueryText(Value) = regex_replace(
+          source=regex_replace(source=QuotedParameters(Value=Value),
+              re='''(?i)(?::|%3a|=|%3d)%2f%2f[^#&;"']+''',
+              replace_lambda='x=>NestedURL(Value=x)'),
+          re='''%query_hosts%''',
           replace_lambda='x=>MaskQueryHost(Value=x)')
       LET DownloadText(Value) = if(condition=DefaultFilter AND Value =~ '''\?''',
           then=regex_replace(
@@ -66,17 +83,19 @@ sources:
               re='''\?[^#]*''', replace_lambda='x=>QueryText(Value=x)'),
           else=Value)
 
-      -- A literal percent sign in a filename can prevent URL parsing. Only
-      -- parse the authority for hostname matching. Keep the full URL as evidence.
-      LET Authority(Value) = regex_replace(source=Value,
-          re='''^([^:/?#]+://[^/?#]+)[/?#].*$''', replace='$1')
+      -- A browser treats a backslash after a special-scheme authority
+      -- as a path separator. Preserve evidence and custom URL filters.
+      LET DownloadURL(Value) = if(condition=DefaultFilter AND Value =~ '''\\''',
+          then=regex_replace(source=Value,
+              re='''(?i)^((?:https?|wss?|ftp|file)://[^/?#\\]+)\\''', replace='$1/'),
+          else=Value)
 %host_helpers%
       LET ParseFields(Fields) = dict(
           ZoneId=Fields.ZoneId,
           HostUrl=Fields.HostUrl,
-          UrlDomain=Host(Value=Authority(Value=Fields.HostUrl)),
+          UrlHosts=Hosts(Value=Fields.HostUrl),
           ReferrerUrl=Fields.ReferrerUrl,
-          ReferrerDomain=Host(Value=Authority(Value=Fields.ReferrerUrl)))
+          ReferrerHosts=Hosts(Value=Fields.ReferrerUrl))
 
       LET hits = SELECT *,
           ParseFields(Fields=parse_string_with_regex(string=AdsContent,
@@ -84,26 +103,24 @@ sources:
                   '(?m)^[ \\t]*ZoneId=(?P<ZoneId>[^\\s]+)',
                   '(?m)^[ \\t]*ReferrerUrl=(?P<ReferrerUrl>[^\\r\\n]+)',
                   '(?m)^[ \\t]*HostUrl=(?P<HostUrl>[^\\r\\n]+)']
-          )) AS AdsContent
+          )) AS Parsed
         FROM Artifact.Windows.NTFS.ADSHunter(
             TargetGlob=TargetGlob,
             AdsContentRegex='HostUrl|ReferrerUrl',
             AdsNameGlob='Zone.Identifier')
-        WHERE AdsContent.HostUrl
-          AND DownloadText(Value=AdsContent.HostUrl) =~ HostUrlRegex
-          AND (AdsContent.UrlDomain =~ FirstPassRegex
-            OR AdsContent.ReferrerDomain =~ FirstPassRegex)
+        WHERE Parsed.HostUrl
+          AND DownloadText(Value=DownloadURL(Value=Parsed.HostUrl)) =~ HostUrlRegex
+          AND (Parsed.UrlHosts =~ FirstPassRegex OR Parsed.ReferrerHosts =~ FirstPassRegex)
 
       SELECT * FROM foreach(row=hits, query={
           SELECT * FROM foreach(row=[
-              dict(MatchedField='HostUrl', MatchedDomain=AdsContent.UrlDomain),
-              dict(MatchedField='ReferrerUrl', MatchedDomain=AdsContent.ReferrerDomain)
+              dict(MatchedField='HostUrl', Candidates=Parsed.UrlHosts),
+              dict(MatchedField='ReferrerUrl', Candidates=Parsed.ReferrerHosts)
           ], query={
               SELECT Category, OSPath, AdsName, Inode, Size, HostObject, HostTimestampsSI,
-                  AdsContent, MatchedField, MatchedDomain, DomainRegex, AllowRegex, Comment
-              FROM IOCs
-              WHERE MatchedDomain AND MatchedDomain =~ DomainRegex
-                AND NOT (AllowRegex AND MatchedDomain =~ AllowRegex)
-              LIMIT 1
+                  dict(ZoneId=Parsed.ZoneId, HostUrl=Parsed.HostUrl, UrlDomain=Parsed.UrlHosts[-1],
+                      ReferrerUrl=Parsed.ReferrerUrl, ReferrerDomain=Parsed.ReferrerHosts[-1]) AS AdsContent,
+                  MatchedField, MatchedDomain, DomainRegex, AllowRegex, Comment
+              FROM HostMatch(Names=Candidates)
           })
       }, workers=20)

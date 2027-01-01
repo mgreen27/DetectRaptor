@@ -9,6 +9,11 @@ description: |
   
   NOTE: This artifact may not detect RMMs that are not installed, renamed or 
   using custom DNS.
+
+  ResolvedDomains shows the matching feed product in Name. Shared GitHub
+  services and general Zoho domains have Low DNSSpecificity. Corroborate
+  them with program or process evidence before attributing an installation.
+  The tagging notebook skips those DNS matches.
   
   Special thanks to Herbert Bärschneider for inspiring this artifact on the 
   Artifact Exchange. :)
@@ -52,13 +57,22 @@ sources:
       -- parentheses too, and accept attached versions such as TeamViewer15.
       LET Literal(Label) = regex_replace(source=Label,
           re='''[\\.+*?()|[\]{}^$]''', replace='''\$0''')
-      LET ProductPattern(Label) = if(condition=Label,
+      -- Reviewed executable, path and PE metadata spellings from LolRMM.
+      -- Require a full display name, allowing a separate numeric version.
+      LET DisplayAliases <= dict(
+          TeamViewer='TeamViewerHost', NinjaRMM='NinjaRMMAgent',
+          Atera='AteraAgent', Lavawall='LavawallWin', RdViewer='RdViewerPro',
+          Tanium='TaniumClient', TrustConnect='TrustConnectAgent',
+          VNC='VNCViewer', RemotePC='RemotePCService', SimpleHelp='SimpleHelpCustomer')
+      LET ProductPattern(Label, Alias) = if(condition=Label,
           then='''(?:^|[^\pL\pN])(?:''' + Literal(Label=Label)
               + if(condition=Label =~ ''' \([^)]+\)$''',
                   then='|' + Literal(Label=regex_replace(source=Label, re='[()]', replace='')),
                   else='')
               + ')' + if(condition=Label =~ '''\d$''', then='', else='''(?:v?\d+)?''')
-              + '''(?:$|[^\pL\pN])''',
+              + '''(?:$|[^\pL\pN])'''
+              + if(condition=Alias, then='|^' + Literal(Label=Alias)
+                  + '''(?:\s+v?\d+(?:\.\d+)*)?$''', else=''),
           else='')
 
       -- The feed ends each DNS alternative with $. Apply that anchor once
@@ -69,7 +83,7 @@ sources:
 
       -- Servers may still cache a Controlio launcher pattern with an invalid range.
       LET lolrmm_csv <= SELECT Name, Description, LolRMMLink,
-            ProductPattern(Label=Name) AS NameRegex,
+            ProductPattern(Label=Name, Alias=get(item=DisplayAliases, member=Name, default='')) AS NameRegex,
             PathPattern(Pattern=regex_replace(source=PathRegex,
                 re='''\[a-Z0-9\]''', replace='[a-zA-Z0-9]'), Product=Name) AS PathRegex,
             DomainPattern(Pattern=DomainRegex) AS DomainRegex
@@ -165,6 +179,13 @@ sources:
 
   - name: ResolvedDomains
     query: |
+      -- Score the matching feed entry, not every product on the DNS record.
+      -- A general Zoho wildcard also covers mail and account services.
+      LET SharedService(Host, Product) =
+          Host =~ '''(?:^|\.)(?:github\.com|githubusercontent\.com|ghcr\.io)\.?$'''
+          OR (Product = 'Zoho Assist'
+              AND Host =~ '''\.zoho\.(?:com(?:\.au|\.cn)?|eu|in)\.?$'''
+              AND NOT Host =~ '''(?:^|\.)assist\.zoho\.(?:com(?:\.au|\.cn)?|eu|in)\.?$''')
       LET AllDomainRegex <= join(array=filter(list=lolrmm_csv.DomainRegex, regex="^[^$]"),sep='|')
       LET dns_hits = SELECT Name as DNSName, *, _Source as Source
         FROM Artifact.Windows.System.DNSCache()
@@ -174,6 +195,8 @@ sources:
                 query={
                     SELECT Source, 
                         Name,Description,LolRMMLink, 
+                        if(condition=SharedService(Host=DNSName, Product=Name),
+                           then='Low', else='Standard') AS DNSSpecificity,
                         dict( PathRegex = PathRegex,
                               DomainRegex=DomainRegex
                             ) as HitRegex,
@@ -219,24 +242,25 @@ sources:
             /*
             ## DNS resolver RMM summary
             */
-            LET results <= SELECT *
+            LET results <= SELECT *,
+                get(item=scope(), member='DNSSpecificity', default='Unknown') AS DNSSpecificity
               FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM/ResolvedDomains")
 
-            LET x(name) = SELECT *, Event.DNSName as DNSName FROM results 
-              WHERE Name = name
+            LET x(Product, Level) = SELECT Event.DNSName AS DNSName FROM results
+              WHERE Name = Product AND DNSSpecificity = Level
               GROUP BY DNSName
 
-            LET y(name) = SELECT *, Event.Record as Record FROM results 
-              WHERE Name = name
+            LET y(Product, Level) = SELECT Event.Record AS Record FROM results
+              WHERE Name = Product AND DNSSpecificity = Level
               GROUP BY Record
 
-            SELECT Name,Description,
+            SELECT Name, Description, DNSSpecificity,
                   count() as Total,
-                  x(name=Name).DNSName as DNSNames,
-                  y(name=Name).Record as Records
+                  x(Product=Name, Level=DNSSpecificity).DNSName as DNSNames,
+                  y(Product=Name, Level=DNSSpecificity).Record as Records
               FROM results
-              GROUP BY Name,Description
-              
+              GROUP BY Name, Description, DNSSpecificity
+
       - type: vql_suggestion
         name: Add Tags and stack all results
         template: |
@@ -245,10 +269,13 @@ sources:
             */
             
             LET DoIt = False
-            SELECT *, 
-                if(condition=DoIt, 
-                    then= label(client_id=ClientId,op='set',labels='RMM:' + Name),
-                    else= 'Set DotIt as True to add tag - RMM:' + Name)  as Tag
+            SELECT *,
+                if(condition=Event.DNSName AND NOT get(item=scope(),
+                        member='DNSSpecificity') = 'Standard',
+                    then='Confirm DNS evidence with a program or process before tagging.',
+                    else=if(condition=DoIt,
+                        then=label(client_id=ClientId,op='set',labels='RMM:' + Name),
+                        else='Set DoIt to True to add tag - RMM:' + Name)) as Tag
             FROM chain(
                     a= { SELECT * FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM") },
                     b= { SELECT * FROM source(artifact="DetectRaptor.Windows.Detection.LolRMM/Processes") },

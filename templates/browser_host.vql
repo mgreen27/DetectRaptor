@@ -1,11 +1,25 @@
--- Normalize DNS dots and percent-encoded ASCII label characters once.
--- Never decode a separator that could change the userinfo, port or path.
-LET DecodeAuthority(Value) = if(condition=Value =~ '''[%。．｡]''',
+-- Split userinfo, hostname and port before decoding the hostname.
+-- A port must be decimal and fit in 16 bits.
+LET BrowserScheme <= '''(?i)^(?:https?|wss?|ftp|file):$'''
+LET Authority(Value) = parse_string_with_regex(string=Value,
+    regex='''(?i)^(?:(?:blob|filesystem|view-source):)*(?P<Scheme>[a-z][a-z0-9+.-]*:)?//(?:[^/?#\\]*@)?(?:(?P<Label>[^/?#\\@:\[\]]+)|\[(?P<V6>[0-9a-f.]*:[0-9a-f:.]*)\])(?::0*(?P<Port>[0-9]{0,5}))?(?P<End>[/?#\\]|$)''')
+
+-- Decode one layer of escapes. Reject decoded separators instead of
+-- letting them introduce userinfo, a different host, port or path.
+LET DecodeLabel(Value) = if(condition=Value =~ '%',
+    then=regex_replace(source=Value, re='''(?i)%[0-9a-f]{2}''',
+        replace_lambda='x=>unhex(string=substr(str=x, start=1))'),
+    else=Value)
+
+-- Fold DNS dot variants, fullwidth ASCII labels and commonly ignored
+-- code points. Other Unicode labels are retained for custom indicators.
+LET WidthMap <= parse_json(data='''%width_map%''')
+LET FoldLabel(Value) = if(condition=Value =~ '''[^\x00-\x7f]''',
     then=regex_replace(
         source=regex_replace(source=Value,
-            re='''(?i)[。．｡]|%e3%80%82|%ef%bc%8e|%ef%bd%a1''', replace='.'),
-        re='''(?i)%(?:2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f)''',
-        replace_lambda='x=>unhex(string=substr(str=x, start=1))'),
+            re='''[\x{ad}\x{200b}\x{2060}\x{fe00}-\x{fe0f}\x{feff}]''', replace=''),
+        re='''[。．｡０-９Ａ-Ｚａ-ｚ－＿]''',
+        replace_lambda='x=>get(item=WidthMap, field=x)'),
     else=Value)
 
 -- Browsers accept decimal, octal and hexadecimal IPv4 numbers. The final
@@ -24,15 +38,41 @@ LET PackedIPv4(Value, Parts, N) = if(
     else=Value)
 LET IPv4Host(Value, Parts) = PackedIPv4(Value=Value, Parts=Parts, N=len(list=Parts))
 
--- Keep the existing dotted and padded spellings. Canonicalize additional
--- numeric forms for built-in IP matching unless an IOC already matched
--- the raw spelling. This preserves custom regexes in a mixed table.
-LET BuiltinIP <= 'Direct IP address' IN IOCs.Category OR 'Direct Local IP address' IN IOCs.Category
-LET MatchHost(Value) = if(condition=BuiltinIP AND Value =~ '^[0-9]'
+-- Keep existing dotted and padded spellings. Short numeric authorities
+-- in deep links (for example telephone numbers) are not IPv4 addresses.
+LET Canonical(Value, Scheme) = if(
+    condition=(NOT Scheme OR Scheme =~ BrowserScheme) AND Value =~ '^[0-9]'
         AND NOT Value =~ '''^\d+\.\d+\.\d+\.\d+$'''
-        AND Value =~ '''(?i)^(?:(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)\.){0,3}(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)$'''
-        AND NOT Value =~ FirstPassRegex,
+        AND Value =~ '''(?i)^(?:(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)\.){0,3}(?:0x[0-9a-f]*|0[0-7]*|[1-9][0-9]*)$''',
     then=IPv4Host(Value=Value, Parts=split(string=Value, sep_string='.')),
     else=Value)
-LET Host(Value) = if(condition=Value,
-    then=MatchHost(Value=strip(string=url(parse=DecodeAuthority(Value=Value)).Hostname, suffix='.')))
+
+-- Try the literal host, its decoded form and the normalized address
+-- in that order. A percent-encoded short IP can have three spellings.
+LET Spellings(Raw, Decoded, Normal) = if(condition=Raw = Normal,
+    then=(Normal,), else=if(condition=Raw = Decoded OR Decoded = Normal,
+        then=(Raw, Normal), else=(Raw, Decoded, Normal)))
+LET HostForms(Raw, Decoded, Scheme) = Spellings(Raw=Raw, Decoded=Decoded,
+    Normal=Canonical(Value=Decoded, Scheme=Scheme))
+LET Hostnames(Parts, Label) = if(
+    condition=Label AND Label != '.'
+        AND NOT Label =~ '''(?i)[\x00-\x20\x7f%#/:<>?@\[\\\]^|\x{a0}\x{200c}\x{200d}\x{2066}-\x{2069}\x{fffd}]|(?:^|\.)xn--[0-9]?(?:\.|$)''',
+    then=HostForms(Raw=strip(string=Parts.Label, suffix='.'),
+        Decoded=strip(string=Label, suffix='.'), Scheme=Parts.Scheme))
+LET ParsedHosts(Parts) = if(
+    condition=(Parts.Label OR Parts.V6) AND int(int=Parts.Port) <= 65535
+        AND (Parts.End != '''\''' OR NOT Parts.Scheme OR Parts.Scheme =~ BrowserScheme),
+    then=if(condition=Parts.V6,
+        then=if(condition=ip(parse=Parts.V6), then=(Parts.V6,)),
+        else=Hostnames(Parts=Parts, Label=FoldLabel(Value=DecodeLabel(Value=Parts.Label)))))
+LET Hosts(Value) = if(condition=Value, then=ParsedHosts(Parts=Authority(Value=Value)))
+
+-- Return one match per field. An excluded literal match must not
+-- prevent a subsequent rule from matching the normalized spelling.
+LET HostMatch(Names) = SELECT * FROM foreach(row=Names, query={
+    SELECT Category, DomainRegex, AllowRegex, Comment,
+        if(condition=Names[-1] =~ DomainRegex, then=Names[-1], else=_value) AS MatchedDomain
+    FROM IOCs
+    WHERE _value =~ DomainRegex AND NOT (AllowRegex AND Names =~ AllowRegex)
+    LIMIT 1
+}) LIMIT 1

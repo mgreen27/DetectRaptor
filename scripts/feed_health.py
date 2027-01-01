@@ -125,11 +125,46 @@ def changes(before, after):
     }
 
 
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
+
+
+def source_index(items):
+    """One sorted fingerprint pair per distinct (category, digest, source[, rule])."""
+    entries = sorted(f"{fingerprint(key[:2])}:{fingerprint(key)}" for key in items)
+    return {"entries": entries, "sha256": fingerprint(entries)}
+
+
+def check_driver_sources(trusted, items, *, exact):
+    """An association may disappear only when its category and digest retire together."""
+    if "source_index" not in trusted:
+        if exact:
+            return  # Upgrade older records using the byte-identical installed data.
+        raise ValueError("Restore the last validated driver files to recover source identities")
+
+    old = trusted["source_index"]
+    new = source_index(items)
+    if exact:
+        if old != new:
+            raise ValueError("Driver source identities differ from the last validated snapshot")
+        return
+    entries = old.get("entries") if isinstance(old, dict) else None
+    if (not isinstance(entries, list)
+            or len(entries) != trusted.get("associations", {}).get("current")
+            or not all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}:[0-9a-f]{64}", v)
+                       for v in entries)
+            or len({v.split(":")[0] for v in entries}) != trusted["current"]
+            or entries != sorted(set(entries)) or old.get("sha256") != fingerprint(entries)):
+        raise ValueError("Invalid driver source index in the last validated snapshot")
+
+    retained = {v.split(":")[0] for v in new["entries"]}
+    lost = sum(v.split(":")[0] in retained for v in set(entries).difference(new["entries"]))
+    if lost:
+        raise ValueError(f"Driver rule/source coverage lost {lost} associations on retained digests")
+
+
 def amcache_categories(items):
     """Keep compact comparison keys for a drifted checkout, without recording indicators."""
-    def fingerprint(keys):
-        return hashlib.sha256(json.dumps(sorted(keys), separators=(",", ":")).encode()).hexdigest()
-
     groups = {}
     for category, digest, source in items:
         groups.setdefault(category, set()).add((digest, source))
@@ -138,7 +173,7 @@ def amcache_categories(items):
         digests = {digest for digest, _ in pairs}
         result[category] = {
             "digests": len(digests), "sources": len(pairs),
-            "digests_sha256": fingerprint(digests), "sources_sha256": fingerprint(pairs),
+            "digests_sha256": fingerprint(sorted(digests)), "sources_sha256": fingerprint(sorted(pairs)),
         }
     return result
 
@@ -157,9 +192,17 @@ def metrics(name, before, after):
     return {**changes(digests(before), digests(after)), "associations": associations}
 
 
+def recorded_metrics(name, before, after):
+    """Keep the detailed driver comparison data in the catalog only."""
+    counts = metrics(name, before, after)
+    if name in ("driver", "loldrivers") and after is not None:
+        counts["source_index"] = source_index(after)
+    return counts
+
+
 def baseline(root, name, feed):
     """Propose a reviewed starting point without claiming a successful download."""
-    current = metrics(name, None, inventory(root, name, feed))
+    current = recorded_metrics(name, None, inventory(root, name, feed))
     coverage = feed.coverage(root)
     check_fields({}, coverage)
     if not current["current"] or not coverage:
@@ -175,7 +218,7 @@ def last_validated(root, name, state):
     """Keep the last validated fingerprint through failed attempts, including legacy reports."""
     if state.get("status") in ("baseline", "healthy", "retained"):
         return {key: state[key] for key in ("output_sha256", "source_sha256", "last_success_at",
-                                            "current", "associations", "coverage") if key in state}
+                                            "current", "associations", "coverage", "source_index") if key in state}
     if state.get("last_validated"):
         return state["last_validated"]
     # A corrupt report or an older failed record that lost the last successful
@@ -195,7 +238,7 @@ def check_fields(previous, current):
 
 
 def check_amcache_history(trusted, counts, *, exact):
-    """Compare category totals and same-set replacements when the original CSVs are gone."""
+    """Check compact category summaries independently of per-digest provenance."""
     previous = trusted.get("associations", {}).get("categories")
     current = counts["associations"]["categories"]
     if exact:
@@ -206,19 +249,12 @@ def check_amcache_history(trusted, counts, *, exact):
     if not isinstance(previous, dict) or previous.keys() != current.keys():
         raise ValueError("Restore the last validated LOLDrivers files to recover source coverage")
     for category, old in previous.items():
-        new = current[category]
         if (not isinstance(old, dict)
                 or any(type(old.get(key)) is not int for key in ("digests", "sources"))
                 or not 0 < old["digests"] <= old["sources"]
                 or any(not isinstance(old.get(key), str) or not re.fullmatch("[0-9a-f]{64}", old[key])
                        for key in ("digests_sha256", "sources_sha256"))):
             raise ValueError(f"Invalid {category} driver source coverage in the last validated snapshot")
-        # An aggregate cannot identify which sources retired with a removed digest.
-        lost = new["digests"] >= old["digests"] and new["sources"] < old["sources"]
-        reassigned = (new["digests_sha256"] == old["digests_sha256"]
-                      and new["sources"] == old["sources"] and new["sources_sha256"] != old["sources_sha256"])
-        if lost or reassigned:
-            raise ValueError(f"{category} driver source coverage changed since the last validated snapshot")
     if (sum(row["sources"] for row in previous.values()) != trusted["associations"]["current"]
             or sum(row["digests"] for row in previous.values()) != trusted["current"]):
         raise ValueError("Inconsistent LOLDrivers source coverage in the last validated snapshot")
@@ -228,7 +264,8 @@ def _check_snapshot(root, name, feed, trusted, *, exact):
     """Apply the same recorded baseline to a staged candidate and a direct release."""
     if not trusted.get("current") or set(trusted["output_sha256"]) != set(feed.outputs):
         raise ValueError(f"Cannot verify {name} against the last validated snapshot")
-    counts = metrics(name, None, snapshot(root, name, feed))
+    items = snapshot(root, name, feed)
+    counts = metrics(name, None, items)
     if not counts["current"]:
         raise ValueError(f"Cannot measure {name} against the last validated snapshot")
     previous = trusted.get("coverage")
@@ -236,6 +273,8 @@ def _check_snapshot(root, name, feed, trusted, *, exact):
     if name == "loldrivers":
         check_amcache_history(trusted, counts, exact=exact)
     if exact:
+        if name in ("driver", "loldrivers"):
+            check_driver_sources(trusted, items, exact=True)
         # Intact legacy files can still establish the per-field baseline.
         if (counts["current"] != trusted["current"]
                 or (previous is not None and previous != fields)
@@ -250,10 +289,22 @@ def _check_snapshot(root, name, feed, trusted, *, exact):
         raise ValueError(f"{name} fell from {trusted['current']} last validated indicators "
                          f"to {counts['current']}")
     check_fields(previous, fields)
-    if (name == "driver" and trusted.get("associations", {}).get("current") is not None
-            and counts["current"] >= trusted["current"]
-            and counts["associations"]["current"] < trusted["associations"]["current"]):
-        raise ValueError("Driver rule/source coverage fell below the last validated snapshot")
+    if name in ("driver", "loldrivers"):
+        # The older Amcache category fingerprints also prove exact, unchanged
+        # associations when only driver display metadata has changed.
+        same_sources = (name == "loldrivers" and "source_index" not in trusted
+                        and trusted["associations"]["categories"] == counts["associations"]["categories"])
+        check_driver_sources(trusted, items, exact=same_sources)
+
+
+def coverage_inputs_match(root, name, feed, trusted, *, outputs=None):
+    # Amcache source attribution lives in the CSVs. A regenerated query must
+    # not prevent the weekly runner from comparing byte-identical CSV inputs.
+    paths = feed.outputs
+    if name == "loldrivers":
+        paths = [p for p in paths if p.endswith(".csv")]
+    return all((outputs[p] if outputs is not None else sha256sum(root / p))
+               == trusted["output_sha256"].get(p) for p in paths)
 
 
 def check_recorded_coverage(root, stage, name, feed):
@@ -262,16 +313,15 @@ def check_recorded_coverage(root, stage, name, feed):
     if not trusted:
         return False
     try:
-        intact = output_hashes(root, feed) == trusted["output_sha256"]
+        intact = coverage_inputs_match(root, name, feed, trusted)
     except OSError:
         intact = False
     if intact:
         _check_snapshot(root, name, feed, trusted, exact=True)
         return False
-    exact = output_hashes(stage, feed) == trusted["output_sha256"]
+    exact = coverage_inputs_match(stage, name, feed, trusted)
     _check_snapshot(stage, name, feed, trusted, exact=exact)
-    # Keep the stronger retained-digest association check for Driver YARA.
-    return exact or name != "driver"
+    return True  # Never compare recovery candidates with untrusted installed data.
 
 
 def check_fallback(root, name, feed):
@@ -296,7 +346,7 @@ def update(root, name, feed, before, status, sources):
         "last_success_at": now if ok else None,
         "consecutive_failures": 0 if ok else previous.get("consecutive_failures", 0) + 1,
         "validation": "passed" if valid else "failed",
-        **metrics(name, before, after),
+        **recorded_metrics(name, before, after),
         "source_sha256": sources if ok else {},
         "output_sha256": output_hashes(root, feed) if valid else {},
     }
@@ -355,9 +405,13 @@ def manifest(root, feeds, *, require_coverage=False):
             continue
         outputs = output_hashes(root, feed)
         if require_coverage:
-            _check_snapshot(root, name, feed, trusted, exact=trusted["output_sha256"] == outputs)
+            exact = coverage_inputs_match(root, name, feed, trusted, outputs=outputs)
+            _check_snapshot(root, name, feed, trusted, exact=exact)
         if saved and (not trusted or trusted["output_sha256"] == outputs):
             # The baseline protects coverage. Only a real refresh can establish freshness.
+            # The detailed fingerprint index is for the updater, not ZIP consumers.
+            saved.pop("source_index", None)
+            saved.get("last_validated", {}).pop("source_index", None)
             report[name] = dict(saved, status="unknown") if saved["status"] == "baseline" else saved
         else:
             report[name] = {

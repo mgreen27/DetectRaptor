@@ -315,6 +315,74 @@ class HijackLibsTests(unittest.TestCase):
         self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata), [(path, name) for path in paths])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_nt_volume_paths_require_the_exact_expected_parent(self):
+        feed = hijack_feed(self.row, dict(self.row, Name="vendor.dll",
+                                         ExpectedLocations=r"C:\Vendor\App"))
+        excluded = [r"\Device\HarddiskVolume3\Windows\System32\demo.dll",
+                    r"\device\harddiskvolume30\Windows\SysWOW64\demo.dll"]
+        retained = [r"\Device\HarddiskVolume3\Windows\System32Backup\demo.dll",
+                    r"\Device\HarddiskVolume3\Archive\Windows\System32\demo.dll",
+                    r"\Device\HarddiskVolume3\Windows\System32\Child\demo.dll",
+                    r"\Device\HarddiskVolume\Windows\System32\demo.dll",
+                    r"\Device\HarddiskVolume3a\Windows\System32\demo.dll",
+                    r"\Device\HarddiskVolumeShadowCopy3\Windows\System32\demo.dll",
+                    r"C:\Fixture\Device\HarddiskVolume3\Windows\System32\demo.dll",
+                    r"\Device\HarddiskVolume3\Vendor\App\vendor.dll"]
+        self.assertCountEqual(self.mft_hits(excluded + retained, feed),
+                              [(path, path.rsplit("\\", 1)[-1]) for path in retained])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_legal_suffixes_are_bounded_and_equivalent_across_subject_formats(self):
+        feed = hijack_feed(dict(self.row, Vendor="A.B|Qt"))
+        excluded = ["A.B, Inc.", r"A.B\, Ltd.", 'O="A.B, Inc.", CN=Release',
+                    r"CN=Release, O=A.B\, Ltd., C=US", r"CN=A.B\2C Inc., O=Other",
+                    'O="A.B Co., Ltd.", C=GB', "CN=The Qt Company Oy, OU=Release"]
+        retained = ["A.B, Incorporated Proxy", "A.B Incidents", 'CN="A.B, Inc. Labs"',
+                    r"O=A.B\, Ltd. Other", "CN=Other, OU=The Qt Company Oy",
+                    "CN=The Qt Company Oy Foundation", "CN=ASUSTeK COMPUTER INC."]
+        metadata = [dict(Trusted="trusted", SubjectName=subject) for subject in retained + excluded]
+        paths = [rf"C:\Fixture\{i}\demo.dll" for i in range(len(metadata))]
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata),
+                              [(path, "demo.dll") for path in paths[:len(retained)]])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_trusted_vendor_aliases_match_entire_display_names_and_dn_attributes(self):
+        aliases = [("Qt", "The Qt Company Oy"), ("Asus", "ASUSTeK COMPUTER INC."),
+                   ("Microsoft", "Microsoft Corporation"), ("Google", "Google LLC"),
+                   ("Microsoft", "Microsoft Windows Hardware Compatibility Publisher")]
+        paths, metadata, expected, rows = [], [], [], []
+        for index, (vendor, signer) in enumerate(aliases):
+            name = f"library{index}.dll"
+            rows.append(dict(self.row, Name=name, Vendor=vendor))
+            for subject in (signer, f"CN={signer}, O={signer}, C=US", f'O="{signer}", CN="{signer}"',
+                            f'CN=Release, OU="Engineering, Europe", O={signer}',
+                            rf'OU=Research\, Sales, O={signer}, CN=Release'):
+                for trust in ("trusted", "untrusted"):
+                    paths.append(rf"C:\Fixture\{len(paths)}\{name}")
+                    metadata.append(dict(SubjectName=subject, Trusted=trust))
+                    if trust != "trusted":
+                        expected.append((paths[-1], name))
+        self.assertCountEqual(self.mft_hits(paths, hijack_feed(*rows), metadata=metadata), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_unrelated_signer_fields_and_alias_lookalikes_cannot_hide_a_hit(self):
+        paths, metadata, expected = [], [], []
+        feed = hijack_feed(dict(self.row, Vendor="Qt|Asus|Microsoft|Google"))
+        for vendor in ("Qt", "Asus", "Microsoft", "Google", "The Qt Company Oy", "ASUSTeK COMPUTER INC."):
+            for subject in (f'CN=Other, OU="Engineering, O={vendor}", O=Other',
+                            rf"CN=Other, OU=Engineering\, O={vendor}, O=Other",
+                            rf'OU="Sales \"West\", CN={vendor}", O=Other',
+                            f'OU="Sales ""West"", CN={vendor}", O=Other',
+                            f"CN=Other, OU={vendor}, O=Other",
+                            f'OU="Bad, O={vendor}, CN=Other',
+                            f"CN={vendor} Consulting Services, O=Other",
+                            f"O=Consultants For {vendor}", f"Consultants For {vendor} Ltd"):
+                paths.append(rf"C:\Fixture\{len(paths)}\demo.dll")
+                metadata.append(dict(SubjectName=subject, Trusted="trusted"))
+                expected.append((paths[-1], "demo.dll"))
+        self.assertCountEqual(self.mft_hits(paths, feed, metadata=metadata), expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_vendor_names_are_literal_complete_terms_in_trusted_signer_identity(self):
         feed = hijack_feed(*(dict(self.row, Name="mimetools.dll", Vendor=vendor)
                              for vendor in ("Notepad++", "A.B", "Studio (Labs)")))

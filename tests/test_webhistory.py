@@ -273,3 +273,96 @@ class WebhistoryReplayTests(unittest.TestCase):
         iocs = ("Category,DomainRegex,AllowRegex,Comment\n"
                 r"Exact,^192\.0\.2\.01$,,fixture" "\n")
         self.check_hosts({"192.0.2.01": ("192.0.2.01", "Exact")}, ["192.0.2.1"], IOCs=iocs)
+
+    def test_numeric_host_conversion_is_limited_to_browser_schemes(self):
+        opaque = ["tel", "sms", "callto", "facetime", "facetime-audio", "sip", "steam", "vscode"]
+        urls = [f"{scheme}://5550100/tool.exe" for scheme in opaque]
+        controls = {
+            "https://5550100/tool.exe": "0.84.176.20",
+            "ftp://192.0.513/tool.exe": "192.0.2.1",
+            "wss://0xC0000201/tool.exe": "192.0.2.1",
+            "ssh://192.0.2.1/tool.exe": "192.0.2.1",
+            "tel://rclone.org/tool.exe": "rclone.org",
+        }
+        self.check_url_hosts(controls, urls + ["callto://5550100/", "sms://5550100?body=test"])
+
+    def check_url_hosts(self, positives, negatives):
+        urls = [*positives, *negatives]
+        for name in ARTIFACTS:
+            with self.subTest(name=name):
+                rows = self.replay(name, urls)
+                for kind, field in (("Chromium History", "URL"), ("Chromium Download", "Tab_URL")):
+                    self.assertCountEqual(
+                        [(r["ArtifactData"][field], r["Domain"]) for r in rows if r["BrowserArtifact"] == kind],
+                        positives.items())
+        reader = test_zoneidentifier.ZoneIdentifierReplayTests()
+        rows = reader.replay([test_zoneidentifier.download(i, url, url) for i, url in enumerate(urls)])
+        self.assertCountEqual(
+            [(r["MatchedField"], r["AdsContent"][r["MatchedField"]], r["MatchedDomain"]) for r in rows],
+            [(field, url, domain) for field in ("HostUrl", "ReferrerUrl") for url, domain in positives.items()])
+
+    def test_authority_syntax_precedes_percent_decoding(self):
+        positives = {
+            "user:pass@rclone.org:65535": ("rclone.org", "Data Transfer"),
+            "rclone.org:00080": ("rclone.org", "Data Transfer"),
+            "rclone.org:": ("rclone.org", "Data Transfer"),
+            "user%40example.org@%72clone.org:443": ("rclone.org", "Data Transfer"),
+        }
+        negatives = [f"{host}:{port}" for host in ("rclone.org", "%72clone.org", "192.0.513", "10.1")
+                     for port in ("65536", "065536", "9" * 50, "-1", "0x50", "%38%30", "８０")]
+        negatives.extend(["xn--.rclone.org", "[rclone.org]", "%23.rclone.org", "user%40rclone.org",
+                          "safe.example%2F.rclone.org", "safe.example%5C.rclone.org", "bad%00.rclone.org"])
+        self.check_hosts(positives, negatives)
+        self.check_zone_hosts(positives, negatives)
+
+    def test_wildcard_rule_cannot_match_empty_or_invalid_host(self):
+        iocs = "Category,DomainRegex,AllowRegex,Comment\nAny,.*,,fixture\n"
+        positives = {"[::1]:80": ("::1", "Any"), "host.example": ("host.example", "Any")}
+        negatives = ["", ".", "%2e", ":80", "[::abcd::3]", "[192.0.2.1]", "x%20y"]
+        self.check_hosts(positives, negatives, IOCs=iocs)
+        self.check_zone_hosts(positives, negatives, IOCs=iocs)
+
+    def test_browser_backslash_authority_boundary_preserves_evidence(self):
+        positives = {r"https://rclone.org\@safe.example/tool.exe": "rclone.org",
+                     r"https://%72clone.org\path/tool.exe": "rclone.org",
+                     r"https://192.0.513\tool.exe": "192.0.2.1"}
+        self.check_url_hosts(positives, [r"https://safe.example\@rclone.org/tool.exe",
+                                       r"ssh://rclone.org\other/tool.exe"])
+        row = test_zoneidentifier.download(1, r"https://rclone.org\tool.exe")
+        reader = test_zoneidentifier.ZoneIdentifierReplayTests()
+        self.assertEqual(reader.replay([row], HostUrlRegex=r"^https://rclone\.org/tool\.exe$"), [])
+        self.assertEqual(len(reader.replay([row], HostUrlRegex=r"^https://rclone\.org\\tool\.exe$")), 1)
+
+    def test_browser_width_and_ignored_characters_respect_exclusions(self):
+        positives = {"ｒｃｌｏｎｅ．ｏｒｇ": ("rclone.org", "Data Transfer"),
+                     "１９２．０．５１３": ("192.0.2.1", "Direct IP address"),
+                     "r%E2%80%8Bclone.org": ("rclone.org", "Data Transfer")}
+        negatives = ["ｔｅｌｅｇｒ．ａｍ", "xn--1.rclone.org"]
+        for char in "\u200b\u00ad\u2060\ufe00\ufeff":
+            positives[f"r{char}clone.org"] = ("rclone.org", "Data Transfer")
+            negatives.append(f"t{char}elegr.am")
+        negatives.extend(f"x{c}.rclone.org" for c in "\u200c\u200d\u2066\u2069\u00a0")
+        self.check_hosts(positives, negatives)
+        self.check_zone_hosts(positives, negatives)
+
+    def test_decoded_short_address_keeps_custom_rule_before_numeric_fallback(self):
+        iocs = dedent(build_lookup_table(INDICATORS)) + r"Exact,^192\.0\.513$,,fixture" "\n"
+        positives = {"192.0.%35%31%33": ("192.0.513", "Exact")}
+        self.check_hosts(positives, [], IOCs=iocs)
+        self.check_zone_hosts(positives, [], IOCs=iocs)
+
+    def test_ignored_raw_rule_does_not_block_canonical_ip_or_bypass_its_allowlist(self):
+        iocs = (dedent(build_lookup_table(INDICATORS))
+                + r"Ignored,^192\.0\.513$,^192\.0\.513$,fixture" "\n"
+                + r"Disabled,.*,^.+$,fixture" "\n"
+                + r"Raw,^%72clone\.org$,,fixture" "\n")
+        positives = {"192.0.513": ("192.0.2.1", "Direct IP address"),
+                     "0xC0000201": ("192.0.2.1", "Direct IP address"),
+                     "%72clone.org": ("%72clone.org", "Raw")}
+        self.check_hosts(positives, ["0x7f000001", "10.1"], IOCs=iocs)
+        self.check_zone_hosts(positives, ["0x7f000001", "10.1"], IOCs=iocs)
+        same_rule = ("Category,DomainRegex,AllowRegex,Comment\n"
+                     r"Custom,^(192\.0\.513|192\.0\.2\.1)$,^192\.0\.513$,fixture" "\n"
+                     r"Tld,\.am$,^telegr\.am$,fixture" "\n")
+        self.check_hosts({}, ["192.0.513", "192.0.%35%31%33", "t%65legr.am"], IOCs=same_rule)
+        self.check_zone_hosts({}, ["192.0.513", "192.0.%35%31%33", "t%65legr.am"], IOCs=same_rule)

@@ -14,7 +14,7 @@
   "last_success_at": null,
   "output_sha256": {
     "csv/hijacklibs.csv": "e773d62e6ff877ce523d5bde7922d4f08b66d7c8e72881f457e4f0922b55576e",
-    "vql/HijackLibsMFT.yaml": "8eaed48c221179cd040adbb452c0c05228d6fe5411c042a962e7faa705061a3b"
+    "vql/HijackLibsMFT.yaml": "ba4c755b172caf10f8733b258c3aceb1e866875485dac4c5c669dffee90689f3"
   },
   "previous": null,
   "removed": null,

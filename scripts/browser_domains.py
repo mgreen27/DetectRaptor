@@ -2,7 +2,9 @@
 
 import csv
 import io
+import json
 import re
+import string
 from pathlib import Path
 from textwrap import indent
 
@@ -31,7 +33,11 @@ def render_hosts(template):
     if template.count(marker) != 1:
         raise ValueError(f"Expected one {marker} marker in browser template")
     helpers = Path(__file__).resolve().parents[1] / "templates/browser_host.vql"
-    return template.replace(marker, indent(helpers.read_text(encoding="utf-8").rstrip(), " " * 6))
+    width_map = {chr(ord(c) + 0xFEE0): c for c in string.ascii_letters + string.digits + "-_."}
+    width_map.update({"。": ".", "｡": "."})
+    body = helpers.read_text(encoding="utf-8").rstrip().replace(
+        "%width_map%", json.dumps(width_map, ensure_ascii=False, separators=(",", ":")))
+    return template.replace(marker, indent(body, " " * 6))
 
 
 def build_lookup_table(filename):

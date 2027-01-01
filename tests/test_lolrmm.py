@@ -1,6 +1,7 @@
 """Validate generated LOLRMM prefilters and replay the standalone artifact."""
 
 import csv
+import json
 from pathlib import Path
 import re
 import sys
@@ -235,6 +236,99 @@ class LolRMMTests(unittest.TestCase):
         names = controls + [display for display, _ in expected]
         rows = self.collect_rows(FEED, [], [], displays=names)
         self.assertCountEqual([(r["Event"]["DisplayName"], r["Name"]) for r in rows], expected)
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_reviewed_program_aliases_are_complete_labels(self):
+        aliases = [
+            ("TeamViewerHost", "TeamViewer"),
+            ("NinjaRMMAgent", "NinjaRMM"),
+            ("AteraAgent", "Atera"),
+            ("LavawallWin", "Lavawall"),
+            ("RdViewerPro", "RdViewer"),
+            ("TaniumClient", "Tanium"),
+            ("TrustConnectAgent", "TrustConnect"),
+            ("VNCViewer", "VNC"),
+            ("RemotePCService", "RemotePC"),
+            ("SimpleHelpCustomer", "SimpleHelp"),
+        ]
+        expected = aliases + [("TeamViewerHost 15.0", "TeamViewer"), ("ateraagent v2.1", "Atera")]
+        controls = ["PuTTYTray", "TestMate", "RustDeskBackup", "TeamViewerHost 15.0beta"]
+        for alias, _ in aliases:
+            controls.extend(["Not" + alias, alias + "Backup", alias + " Uninstaller"])
+        rows = self.collect_rows(FEED, [], [], displays=controls + [alias for alias, _ in expected])
+        # The feed can have separate indicator sets for the same product.
+        self.assertEqual({(r["Event"]["DisplayName"], r["Name"]) for r in rows}, set(expected))
+        programs = [(alias, "C:\\Program Files\\" + alias) for alias, _ in aliases]
+        rows = self.collect_rows(FEED, [], [], programs=programs)
+        self.assertEqual({(r["Event"]["DisplayName"], r["Name"]) for r in rows}, set(aliases))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shared_dns_retains_matches_with_low_specificity(self):
+        github = ("GLPI Agent", "Komari", "Nezha")
+        shared = {
+            "github.com": github, "api.github.com": github, "codeload.github.com": github,
+            "raw.githubusercontent.com": ("Komari", "Nezha"),
+            "objects.githubusercontent.com": ("GLPI Agent",),
+            "ghcr.io": ("Komari",),
+            "mail.zoho.com": ("Zoho Assist",), "accounts.zoho.com": ("Zoho Assist",),
+            "help.zoho.com": ("Zoho Assist",), "MAIL.ZOHO.COM.AU": ("Zoho Assist",),
+        }
+        standard = {
+            "assist.zoho.com": ("Zoho Assist",), "gateway.zohoassist.com": ("Zoho Assist",),
+            "api.rustdesk.com": ("RustDesk",), "app.atera.com": ("Atera",),
+            "nezhahq.github.io": ("Nezha",),
+        }
+        expected = [(host + dot, product, level)
+                    for level, hosts in [("Low", shared), ("Standard", standard)]
+                    for host, products in hosts.items() for product in products for dot in ("", ".")]
+        domains = {host for host, _, _ in expected} | {"notgithub.com", "github.com..", "notzoho.com"}
+        rows = self.collect_rows(FEED, [], [], domains=sorted(domains))
+        self.assertCountEqual(
+            [(r["Event"]["DNSName"], r["Name"], r.get("DNSSpecificity")) for r in rows],
+            expected,
+        )
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_shared_dns_stays_separate_in_summary_and_cannot_set_product_tags(self):
+        artifact = yaml.safe_load((ROOT / "vql" / "LolRMM.yaml").read_text(encoding="utf-8"))
+        notebooks = {n["name"]: n["template"] for n in artifact["sources"][-1]["notebook"]}
+
+        def replay(template):
+            # Replace collection sources and the server label operation with inert data.
+            for suffix, key in [("", "Programs"), ("/Processes", "Processes"),
+                                ("/ResolvedDomains", "Domains")]:
+                template = template.replace(
+                    f'source(artifact="{artifact["name"]}{suffix}")', f"parse_json_array(data={key})")
+            template = template.replace("LET DoIt = False", "LET DoIt = True").replace(
+                "label(client_id=ClientId,op='set',labels='RMM:' + Name)", "'TAG:' + Name")
+            self.assertNotIn("label(", template)
+            return query(
+                template,
+                Programs=json.dumps([dict(Name="Atera", Event=dict(DisplayName="AteraAgent"))]),
+                Processes=json.dumps([dict(Name="VNC", Event=dict(Exe="vncviewer.exe"))]),
+                Domains=json.dumps([
+                    dict(Name="Zoho Assist", Description="Test", DNSSpecificity=level,
+                         Event=dict(DNSName=host, Record=ip))
+                    for host, level, ip in [
+                        ("assist.zoho.com", "Standard", "192.0.2.1"),
+                        ("mail.zoho.com.", "Low", "192.0.2.2"),
+                    ]
+                ]),
+            )
+
+        summary = replay(notebooks["DNS resolver RMM summary"])
+        self.assertCountEqual(
+            [(r["DNSSpecificity"], r["DNSNames"], r["Records"]) for r in summary],
+            [("Low", ["mail.zoho.com."], ["192.0.2.2"]),
+             ("Standard", ["assist.zoho.com"], ["192.0.2.1"])],
+        )
+        rows = replay(notebooks["Add Tags and stack all results"])
+        self.assertEqual(len(rows), 4)
+        self.assertCountEqual([r["Tag"] for r in rows if r["Tag"].startswith("TAG:")],
+                              ["TAG:Atera", "TAG:VNC", "TAG:Zoho Assist"])
+        for row in rows:
+            if row.get("DNSSpecificity") == "Low":
+                self.assertNotIn("TAG:", row["Tag"])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_dns_respects_labels_root_dot_wildcards_and_exact_ips(self):

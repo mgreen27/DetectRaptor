@@ -300,6 +300,61 @@ class ZoneIdentifierReplayTests(unittest.TestCase):
         self.assertCountEqual([(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"])
                                for r in rows], expected)
 
+    def check_query_downloads(self, positives, negatives):
+        fixtures, expected = [], []
+        for host, referrer, field in (("rclone.org", None, "HostUrl"),
+                                      ("cdn.example.org", "https://rclone.org/", "ReferrerUrl")):
+            for i, query in enumerate(positives + negatives):
+                url = f"https://{host}/fetch?{query}"
+                if i < len(positives):
+                    expected.append((len(fixtures), field, url))
+                fixtures.append(download(len(fixtures), url, referrer))
+        rows = self.replay(fixtures)
+        self.assertCountEqual([(r["Inode"], r["MatchedField"], r["AdsContent"]["HostUrl"])
+                               for r in rows], expected)
+
+    def test_nested_authority_and_address_list_are_not_filenames(self):
+        prefixes = ("link=https://user+tag@", "origin=https://foo%20bar@",
+                    "origin=https://cdn%2D01.", "from=//us%65r@", "location=https://%65",
+                    "cc=user1@example.org,user@", "cc=user1%40example.org%2Cuser%40")
+        negatives = [prefix + "site." + ext for prefix in prefixes for ext in ("com", "zip", "ws")]
+        self.check_query_downloads([
+            "url=https://user+tag@site.com/file.zip",
+            "url=https://cdn%2D01.site.com?file=setup.exe",
+            "cc=user1@example.org,user@site.com&name=report.zip",
+            "filename=last,first@site.com",
+        ], negatives)
+
+    def test_encoded_url_delimiters_apply_only_inside_nested_links(self):
+        prefix = "url=https%3A%2F%2Fassets.example.org%2F"
+        positives = [prefix + "file." + ext + suffix
+                     for ext in ("exe", "zip", "docx")
+                     for suffix in ("%3Ftoken%3D1", "%23sec", "%26next%3D22")]
+        self.check_query_downloads(positives + [
+            prefix + "readme.txt%23notes&filename=setup.exe",
+            "filename=part%23two.exe",
+        ], [
+            prefix + "readme.txt%23notes.exe", prefix + "readme.txt%23id%3Fname%3Dsetup.exe",
+            "url=https%3A%2F%2Fcdn%2D01.site.com%3Fid%3D22",
+            "url=https://assets.example.org/setup.exe%23notes.txt",
+            "filename=setup.exe%23notes.txt", "filename=setup.exe%26notes.txt",
+            "filename=setup.exe%3Fnotes.txt",
+        ])
+
+    def test_encoded_parameters_after_closed_disposition_filename(self):
+        prefix = "response-content-disposition=attachment%3B%20filename%3D%22"
+        positives = [prefix + name + "%22" + suffix
+                     for name in ("setup.exe", "tool.zip", "report.docm")
+                     for suffix in ("%3Ftoken%3D25", "%26token%3D99")]
+        self.check_query_downloads(positives, [
+            prefix + "setup.exe%26token%3D99.txt%22",
+            prefix + "setup.exe%3Ftoken%3D25.txt%22",
+            prefix + "setup.exe%22%26notes.txt",
+            prefix + "setup.exe.txt%22%3Ftoken%3D1",
+            prefix + "readme.txt%22%26note%3D%22setup.exe%3Bnotes.txt%22",
+            "filename=setup.exe%22%26token%3D25",
+        ])
+
     def test_custom_host_url_regex_keeps_nested_host_text(self):
         url = "https://rclone.org/readme.txt?origin=https://example.com"
         rows = self.replay([download(1, url)], HostUrlRegex=r"origin=https://example\.com$")

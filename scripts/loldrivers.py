@@ -26,6 +26,19 @@ METADATA = ("Product", "Description", "ProductVersion", "FileVersion", "MachineT
 FIELDS = ("Name", "SHA1", *METADATA, "Category", "Usecase", "LolDriversUrl", "AdditionalSources")
 
 
+def context_label(item):
+    """Use a driver basename from research tags only for display, never matching."""
+    evidence = item.get("ResearchEvidence")
+    tags = evidence.get("Tags") if isinstance(evidence, dict) else None
+    if isinstance(tags, list):
+        for tag in tags:
+            if isinstance(tag, str) and re.fullmatch(
+                    r"[a-z0-9_][a-z0-9_. ()+-]{0,119}\.(?:sys|bin|amd64|arm64|x86|x64)",
+                    tag, re.ASCII | re.IGNORECASE):
+                return tag
+    return None
+
+
 def flatten(data):
     """Keep one row per SHA1 and source. Missing SHA1s are normal for this feed."""
     if not isinstance(data, list) or not data:
@@ -46,6 +59,7 @@ def flatten(data):
         tags = item.get("Tags") or []
         if not isinstance(tags, list):
             raise ValueError(f"Invalid tags for {source}")
+        fallback = context_label(item) or source
         for sample in samples:
             if not isinstance(sample, dict):
                 raise ValueError(f"Invalid sample for {source}")
@@ -56,7 +70,7 @@ def flatten(data):
             # Older releases kept these fields directly on the sample.
             evidence = sample.get("ResearchEvidence") or {}
             name = ((tags and tags[0]) or evidence.get("Filename")
-                    or evidence.get("OriginalFilename") or sample.get("Filename") or source)
+                    or evidence.get("OriginalFilename") or sample.get("Filename") or fallback)
             group[sha1, source] = {
                 "Name": name,
                 "SHA1": sha1,

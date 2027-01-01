@@ -78,40 +78,65 @@ sources:
               AND set(item=Seen, field=Hit, value=TRUE),
           then=Hit, else='')
 
-      LET CollectHits(Text, Pattern, Seen) = regex_replace(
-          source=Text, re=Pattern, replace_lambda='hit=>Remember(Hit=hit, Seen=Seen)')
+      -- Match offsets follow the actual regexp. A plain substring search would
+      -- put a terminal command at an earlier, longer match with the same prefix.
+      -- split() supplies the gaps omitted from the regex_replace() callback.
+      LET MarkHit(Hit, Seen, Cursor) = if(
+          condition=set(item=Cursor, field='Start', value=Cursor.Pos + len(list=Cursor.Gaps[Cursor.Index]))
+              AND set(item=Cursor, field='Index', value=Cursor.Index + 1)
+              AND set(item=Cursor, field='Pos', value=Cursor.Start + len(list=Hit))
+              AND Hit != '' AND (NOT get(item=Seen, field=Hit) OR get(item=Seen, field=Hit) > Cursor.Start)
+              AND set(item=Seen, field=Hit, value=Cursor.Start),
+          then=Hit, else='')
 
-      -- RE2 returns disjoint matches. Recheck each chunk with the previous
-      -- separator, then without it to retain any match the extra hit consumed.
-      -- Seven characters cover a path guard and a serialized ampersand.
-      -- A path argument may also have consumed the next serialized line's
-      -- cmdlet name. Keep that complete prefix when present.
+      LET ScanHits(Text, Pattern, Seen, Cursor) = regex_replace(
+          source=Text, re=Pattern, replace_lambda='hit=>MarkHit(Hit=hit, Seen=Seen, Cursor=Cursor)')
+
+      LET LocateHits(Text, Pattern, Seen, Start) = ScanHits(Text=Text, Pattern=Pattern, Seen=Seen,
+          Cursor=dict(Index=0, Pos=Start, Gaps=split(string=Text, sep='(?i)' + Pattern)))
+
+      -- Recheck adjacent commands with the original shared separator. Seven
+      -- characters cover a path guard and a serialized ampersand. A path may
+      -- also have consumed the next serialized line's cmdlet name. Recheck
+      -- the chunk alone without ^ for matches swallowed by the shared boundary.
       LET CommandWindow(Chunk, State, Pattern, Follow, Seen) = if(
           condition=set(item=State, field='Prior', value=State.Tail)
+              AND set(item=State, field='Start', value=State.Pos - len(list=State.Prior))
+              AND set(item=State, field='Pos', value=State.Pos + len(list=Chunk))
               AND set(item=State, field='Tail',
                       value=regex_replace(source=Chunk,
-                          re='''(?s)^.*?(\\[rn](?:Add|Set)-MpPreference|.{1,7})$''', replace='$1')),
-          then=CollectHits(Text=State.Prior + Chunk, Pattern=Pattern, Seen=Seen)
-              + if(condition=State.Prior, then=CollectHits(Text=Chunk, Pattern=Follow, Seen=Seen), else=''))
+                          re='''(?s)^.*?(\\[rn](?:Add|Set)-MpPreference|.{1,7})$''', replace='$1'))
+              AND State.Prior,
+          then=LocateHits(Text=State.Prior + Chunk, Pattern=Pattern, Seen=Seen, Start=State.Start)
+               + LocateHits(Text=Chunk, Pattern=Follow, Seen=Seen, Start=State.Start + len(list=State.Prior)),
+          else='')
 
-      -- Keep the gap up to each command. Allow an empty leading boundary
-      -- only when locating candidate ends. CommandWindow checks the original
-      -- rule. Its second pass removes ^ because a later chunk is not a new input.
+      -- The empty leading boundary locates candidate ends only. Each window is
+      -- scanned against the original rule. Never replace the whole-text hits
+      -- with window results since a window may cut through a valid match.
       LET StatementHits(Text, Pattern, Follow, Seen, State) = regex_replace(
           source=Text, re='(?s:.*?)(?:' +
               regex_replace(source=Pattern, re='''^\Q(?:^|\E''', replace='(?:|') + ')|(?s:.+)',
           replace_lambda='x=>CommandWindow(Chunk=x, State=State, Pattern=Pattern, Follow=Follow, Seen=Seen)')
 
+      LET OrderedHits(Seen) = SELECT _key AS Hit, _value AS Position
+          FROM items(item=Seen) ORDER BY Position
+
+      LET CommandHits(Text, Pattern, Seen) = if(
+          condition=LocateHits(Text=Text, Pattern=Pattern, Seen=Seen, Start=1) AND Seen
+              AND (StatementHits(Text=Text, Pattern=Pattern, Seen=Seen, State=dict(Tail='', Pos=1),
+                      Follow=regex_replace(source=Pattern, re='''\Q(?:^|\E''', replace='(?:')) OR Seen),
+          then=OrderedHits(Seen=Seen).Hit, else=[])
+
       -- Only the three shipped command rules share this leading pattern.
       -- Other rules retain ordinary non-overlap semantics. A dot alone means
       -- the event ID supplies the evidence.
       LET UniqueHits(Text, Pattern, Seen) = if(
-          condition=Pattern != '.' AND if(
-              condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ '''[;|&\r\n]|\\(?:[nr]|u0026)''',
-              then=StatementHits(Text=Text, Pattern=Pattern, Seen=Seen, State=dict(Tail=''),
-                      Follow=regex_replace(source=Pattern, re='''\Q(?:^|\E''', replace='(?:')),
-              else=CollectHits(Text=Text, Pattern=Pattern, Seen=Seen)) AND Seen,
-          then=items(item=Seen)._key, else=[])
+          condition=Pattern =~ '''^\Q(?:^|[(\s\\/"'=:;&|{]\E''' AND Text =~ '''[;|&\r\n]|\\(?:[nr]|u0026)''',
+          then=CommandHits(Text=Text, Pattern=Pattern, Seen=Seen),
+          else=if(condition=Pattern != '.' AND regex_replace(
+              source=Text, re=Pattern, replace_lambda='hit=>Remember(Hit=hit, Seen=Seen)') AND Seen,
+              then=items(item=Seen)._key, else=[]))
 
       LET FileRegex <= if(condition=rules, then=CandidateRegex(Patterns=rules.rule))
       LET hits = SELECT OSPath, Size, Mtime, Btime, Ctime, Atime,

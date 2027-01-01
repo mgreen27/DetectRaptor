@@ -73,16 +73,24 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   label boundary and accept a final dot. The query handles the older cached
   Controlio range. A shared Yandex, ManageEngine or TightVNC folder alone
   cannot identify a specific installed product. These matches need a
-  product-specific child path or a matching display name.
+  product-specific child path or a matching display name. Reviewed aliases
+  such as `NinjaRMMAgent` match the complete name with an optional version.
+  Shared GitHub and general Zoho DNS matches remain visible with
+  `DNSSpecificity=Low`. The tagging notebook skips those rows. Check for
+  program or process evidence before attributing an installation.
 - **HijackLibsMFT** checks the expected DLL directories, including per-user
   paths. Elsewhere, suppression requires a trusted signature for the expected
-  vendor. Version metadata alone cannot suppress a result.
+  vendor. For certificate subjects, the common name or organization must
+  match a vendor or a supported alias. A vendor name inside another
+  attribute cannot suppress a result. The query recognizes numeric NT
+  volume roots for paths that do not specify a drive letter.
 - **LolDrivers** compares Amcache SHA1 values with the combined malicious and
   vulnerable lists. Use either the combined query or the category-specific
   queries to avoid duplicate results. Shared hashes retain additional source
   records. Refreshes reject empty categories or a drop of more than 25%
   in distinct SHA1s per category. Each retained hash must keep its source
-  URLs in that category.
+  URLs in that category. When other name fields are empty, a filename-like
+  research tag can supply the display label. Matching still uses the SHA1.
 - **Yara.LolDrivers** translates upstream raw-file digest comparisons to native
   VQL hashing. A drop of more than 25% in distinct digests in either category
   rejects the update. One file may match multiple upstream records. If the weekly
@@ -99,12 +107,17 @@ catalog, all seven Forge bundles and the complete ZIP before publication.
   must pass the configured download filter. The default filter distinguishes
   filenames from domain endings in nested links and email addresses.
   Explicit `filename` and `filename*` fields can contain `@` or `%40`.
+  The default filter checks nested download paths separately from their
+  hosts and ignores fragment text. Custom filters receive the original URL.
 - **Webhistory** uses the visited hostname on Windows, Linux and macOS.
   Built-in literal domains match the domain and its subdomains. Custom
   DomainRegex and AllowRegex values remain regular expressions. Webhistory
   and ZoneIdentifier normalize encoded ASCII host characters and DNS dot
   variants. Built-in address checks also recognize short and hexadecimal
-  IPv4 forms. The original URL remains available for review.
+  IPv4 forms on browser URLs. Numeric deep links such as `tel://5550100`
+  do not trigger that conversion. Each rule checks its own exclusions
+  against both the original and normalized hostname. The original URL
+  remains available for review.
 - **EVTX, PSReadLine and ISEAutoSave** distinguish recovery changes,
   Defender settings and PowerShell version requests by their arguments.
   Confirm the result of a requested change independently. Use

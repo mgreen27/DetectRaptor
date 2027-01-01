@@ -25,8 +25,9 @@ refreshes and checks the combined result before committing the outputs.
 The [weekly runner](../scripts/weekly_feeds.py) rejects incomplete downloads,
 empty outputs and failed native checks. It compares each candidate with the
 installed files when their hashes still match the validated set. If the files
-have changed, the recorded counts supply the baseline. A drop of **more than
-25%** in any one count triggers fallback. Exactly 25% is allowed.
+have changed, the recorded counts and driver source fingerprints supply
+the baseline. A drop of **more than 25%** in any one coverage count
+triggers fallback. Exactly 25% is allowed.
 
 Every primary CSV keeps its row-count check. The runner also counts distinct
 nonempty values after trimming whitespace and ignoring case.
@@ -94,27 +95,30 @@ The `coverage` map records the individual counts in the table above by file or
 driver category. It stores counts only. A failed attempt preserves these
 under `last_validated` along with the verified output hashes.
 
-LOLDrivers Amcache records source counts and changes in `associations`.
-The generator and weekly runner compare primary and additional source URLs
-for every retained category and SHA-1. Losing even one triggers fallback.
-An upstream digest can retire with its sources, subject to the category
-threshold.
+Both driver feeds count source additions and removals in `associations`.
+For every retained digest in each category, Amcache keeps all primary
+and additional source URLs. Driver YARA keeps every source and rule pair.
+A digest can gain sources. A digest that retires from a category can
+take its sources with it, subject to the category threshold. New digests
+or unrelated sources cannot compensate for a missing source on a retained
+digest.
 
-Each category also records fingerprints of its digest set and its
-digest and source pairs. If the installed files have drifted, the recorded
-snapshot detects a source count drop with steady or increasing digest
-counts and equal-count reassignments on an unchanged digest set. These
-summaries cannot identify every substitution when both sets change.
-Restore the verified files to compare individual sources. Older snapshots
-without these fingerprints need an exact restoration after drift.
+The weekly runner compares verified Amcache CSVs even when a generated
+YAML has changed. Fallback still requires all five files to match the last
+validated snapshot byte for byte. Direct releases and recovery after
+changes to the installed data use the catalog's `source_index`. Each
+entry contains two SHA-256 fingerprints, one for the category and digest
+and one for the full association. The index includes its own checksum
+and stays in the catalog. The release manifest contains the counts.
+An older snapshot can establish the index at the next successful refresh
+or retention if the original inputs are intact. The older Amcache
+category fingerprints also allow metadata changes that preserve every
+source pair. Otherwise, restore the last validated inputs for comparison.
 
-For Driver YARA, the separate `associations` field tracks counts, additions
-and removals by category, digest, source and rule. An existing digest may
-gain records, but dropping or changing a source and rule pair on a retained
-digest triggers fallback even if the digest count stays constant.
-The same rule on two platforms counts twice. Replacing one identity with
-another shows one addition and one removal. A change inside a rule with the
-same name changes the file hash without changing those counts.
+For YARA Forge, the same rule on two platforms counts twice. Replacing
+one identity with another shows one addition and one removal. A change
+inside a rule with the same name changes the file hash without changing
+those counts.
 
 A direct release requires all eight reviewed records. Each scheduled job
 checks each feed before downloading it. Missing or unreadable history skips

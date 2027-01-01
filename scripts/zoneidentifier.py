@@ -33,6 +33,17 @@ FILENAME = (
 HOST_URL_REGEX = rf"^[^:/?#]+://[^/?#]+(?:{DOWNLOAD}|{FILENAME})"
 
 
+# A nested authority can contain encoded userinfo or label characters. Stop
+# before encoded quotes, #, &, /, ; and ? just as for the literal delimiters.
+AUTHORITY_BYTE = r"%(?:[014-9a-f][0-9a-f]|2[014589a-e]|3[0-9ac-e])"
+QUERY_AUTHORITY = rf"(?::|%3a|=|%3d)(?:/|%2f){{2}}(?:[\w.@:+~,-]|{AUTHORITY_BYTE})+"
+# A value may be a list of recipients. An explicit filename key still wins.
+QUERY_EMAIL = (
+    r"""[?&;][^?&;=#]*(?:=|%3d)(?:mailto:|["']|%22|%27)?"""
+    r"[\w+.'%,@-]+(?:@|%40)(?:[\w-]+\.)+(?:com|zip|ws)\b"
+)
+
+
 def quoted_value(quote):
     # Consume escaped quotes before looking for the closing quote. Never
     # include a literal fragment in the value, even when a quote is missing.
@@ -47,6 +58,7 @@ def render_template(template):
     assigned = rf"(?i)(?:=|%3D){WHITESPACE}*(?:{double}|{single})"
     return (template.replace('%host_url_regex%', HOST_URL_REGEX)
             .replace('%quoted_assignment%', assigned)
+            .replace('%query_hosts%', f"(?i){QUERY_AUTHORITY}|{QUERY_EMAIL}")
             .replace('%filename_key%', rf"{WHITESPACE}*{FILENAME_KEY}"))
 
 
