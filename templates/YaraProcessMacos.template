@@ -34,7 +34,7 @@ parameters:
     default: |
 %splitme%
   - name: NumberOfHits
-    description: This artifact will stop by default at one hit. This setting allows additional hits.
+    description: Hits to report for each matching rule of a process. Above one, clients up to 0.77.6 only report the first matching rule.
     default: 1
     type: int
   - name: ContextBytes
@@ -68,7 +68,30 @@ sources:
             AND log(message=format(format="Scanning pid %v: %v", args=[
                 Pid, CommandLine]))
 
-      -- scan processes in scope with our rule, limit 1 hit
+      -- Report up to NumberOfHits hits for each matching rule. Newer clients
+      -- count the hits of all rules together, so read many and keep the first
+      -- ones of each rule. Clients up to 0.77.6 report every matching rule at
+      -- one hit, but only the first matching rule above that.
+      LET CountsAllRules <= version(plugin="proc_yara") > 2
+      LET HitLimit <= if(condition=NumberOfHits > 0, then=NumberOfHits, else=1)
+      LET Scan(Number) = SELECT * FROM proc_yara(
+          pid=Pid, rules=YaraRule, context=ContextBytes, number=Number,
+          vars=dict(filepath=ProcessPath))
+      LET RuleHits = SELECT * FROM if(
+        condition=CountsAllRules,
+        then={
+          SELECT * FROM foreach(
+            row={
+              SELECT enumerate(items=dict(
+                  File=File, Rule=Rule, Tags=Tags, Meta=Meta, String=String)) AS Hits
+              FROM Scan(Number=100000)
+              GROUP BY Rule
+            },
+            query={ SELECT * FROM foreach(row=Hits[:HitLimit]) })
+        },
+        else={ SELECT * FROM Scan(Number=HitLimit) })
+
+      -- scan processes in scope with our rule
       LET hits = SELECT * FROM foreach(
         row=processes,
         query={
@@ -78,7 +101,7 @@ sources:
                 CommandLine,
                 Pid,
                 Rule,
-                Tag,
+                Tags,
                 Meta,
                 String.Name as YaraString,
                 String.Offset as HitOffset,
@@ -87,13 +110,7 @@ sources:
                     name=format(format="%v-%v_%v_%v",
                     args=[ ProcessName, Pid, String.Offset, ContextBytes ]
                         )) as HitContext
-             FROM proc_yara(
-                        pid=Pid,
-                        rules=YaraRule,
-                        context=ContextBytes,
-                        number=NumberOfHits,
-                        vars=dict(filepath=ProcessPath)
-                    )
+             FROM RuleHits
           })
 
       -- upload hits using the process accessor

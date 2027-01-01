@@ -48,7 +48,7 @@ parameters:
     description: Only file names that match this glob will be scanned.
     default: "**/*"
   - name: NumberOfHits
-    description: This artifact will stop by default at one hit. This setting allows additional hits.
+    description: Hits to report for each matching rule of a file. Above one, clients up to 0.77.6 only report the first matching rule.
     default: 1
     type: int
   - name: ContextBytes
@@ -90,6 +90,29 @@ sources:
         WHERE
           NOT IsDir AND NOT IsLink
 
+      -- Report up to NumberOfHits hits for each matching rule. Newer clients
+      -- count the hits of all rules together, so read many and keep the first
+      -- ones of each rule. Clients up to 0.77.6 report every matching rule at
+      -- one hit, but only the first matching rule above that.
+      LET CountsAllRules <= version(plugin="yara") > 2
+      LET HitLimit <= if(condition=NumberOfHits > 0, then=NumberOfHits, else=1)
+      LET Scan(Number) = SELECT * FROM yara(
+          rules=RuleText, files=OSPath, context=ContextBytes, number=Number,
+          vars=dict(filepath=str(str=OSPath)))
+      LET RuleHits = SELECT * FROM if(
+        condition=CountsAllRules,
+        then={
+          SELECT * FROM foreach(
+            row={
+              SELECT enumerate(items=dict(
+                  File=File, Rule=Rule, Tags=Tags, Meta=Meta, String=String)) AS Hits
+              FROM Scan(Number=100000)
+              GROUP BY Rule
+            },
+            query={ SELECT * FROM foreach(row=Hits[:HitLimit]) })
+        },
+        else={ SELECT * FROM Scan(Number=HitLimit) })
+
       -- scan files and prepare hit metadata
       LET hits = SELECT * FROM foreach(row=files, query={
             SELECT
@@ -104,12 +127,7 @@ sources:
                 String.Name as YaraString,
                 String.Offset as HitOffset,
                 String.Data as HitContext
-            FROM yara(
-                rules=RuleText,
-                files=OSPath,
-                context=ContextBytes,
-                number=NumberOfHits,
-                vars=dict(filepath=str(str=OSPath)) )
+            FROM RuleHits
         })
       -- upload files if selected
       LET upload_hits = SELECT *, upload(file=OSPath,name=OSPath) as Upload 
