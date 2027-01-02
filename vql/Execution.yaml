@@ -592,22 +592,24 @@ sources:
       LET bam_programs <= SELECT * FROM BamRecords WHERE InRange(Time=LastRun)
 
       -- Most rules accept a name in every folder. A common ^ in front of their
-      -- expressions makes the test of a name several times faster.
+      -- expressions makes the test of a name several times faster. No file has
+      -- an empty name, so a group without rules selects nothing.
+      LET GroupRegex(Patterns) = if(condition=Patterns,
+        then=CandidateRegex(Patterns=Patterns), else='^$')
       LET name_rules <= SELECT KeywordRegex,
             KeywordRegex =~ '''^\^[^|]*(\|\^[^|]*)*$'''
                 AND NOT KeywordRegex =~ '''\\Q''' AS Anchored
         FROM active_rules WHERE PathRegex = '.' GROUP BY KeywordRegex
       LET anchored_names <= SELECT KeywordRegex FROM name_rules WHERE Anchored
       LET other_names <= SELECT KeywordRegex FROM name_rules WHERE NOT Anchored
-      LET NameGate <= '^(?:' + CandidateRegex(Patterns=anchored_names.KeywordRegex) + ')'
-        + if(condition=other_names,
-             then='|' + CandidateRegex(Patterns=other_names.KeywordRegex), else='')
+      LET NameGate <= '^(?:' + GroupRegex(Patterns=anchored_names.KeywordRegex)
+        + ')|' + GroupRegex(Patterns=other_names.KeywordRegex)
 
       -- The other rules also need a folder.
       LET folder_rules <= SELECT KeywordRegex, PathRegex FROM active_rules
         WHERE NOT PathRegex = '.'
-      LET FolderNameGate <= CandidateRegex(Patterns=folder_rules.KeywordRegex)
-      LET FolderGate <= CandidateRegex(Patterns=folder_rules.PathRegex)
+      LET FolderNameGate <= GroupRegex(Patterns=folder_rules.KeywordRegex)
+      LET FolderGate <= GroupRegex(Patterns=folder_rules.PathRegex)
 
       -- Programs open many of the same files, so test each path only once.
       LET recorded_paths <= SELECT RawPath FROM chain(
@@ -739,7 +741,7 @@ sources:
             else='Retained') AS Disposition
         FROM candidate_hits
 
-      SELECT * FROM if(condition=valid_dates AND rule_count, then=classified_hits)
+      SELECT * FROM if(condition=valid_dates, then=classified_hits)
       WHERE NOT SuppressWhitelisted
           OR Disposition != 'Suppressed'
 

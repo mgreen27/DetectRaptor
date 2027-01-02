@@ -73,7 +73,7 @@ elseif ($Artifact -eq 'Execution') {
     diskpart.exe /s "$folder\disk.txt"
 
     # The program loads a DLL with the name of a known tool and ends after three seconds.
-    # BAM only records programs with a console or a window.
+    # BAM has no entry for programs without a console or a window.
     Copy-Item C:\Windows\System32\shfolder.dll "$folder\mimilib.dll"
     Add-Type -OutputAssembly "$folder\tool.exe" -OutputType ConsoleApplication -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Threading;
@@ -87,14 +87,19 @@ class Tool {
         Copy-Item "$folder\tool.exe" $path
         $name = Split-Path $path -Leaf
         # Windows records no programs that the GitHub runner starts itself, so WMI starts them.
-        # It skips some others too, for example in the first minute. BAM has none from a share.
+        # It can take a minute until the first one is in Prefetch. On Server 2022 a short
+        # program is often missing in BAM if no other one starts while it runs.
         for ($try = 1; ; $try++) {
-            $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
-            if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
-            Start-Sleep 5
+            foreach ($command in "`"$path`" $folder\mimilib.dll", 'whoami.exe') {
+                $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = $command }
+                if ($result.ReturnValue) { throw "$command did not start, error $($result.ReturnValue)" }
+                Start-Sleep 1
+            }
+            Start-Sleep 4
             $prefetch = Test-Path "C:\Windows\Prefetch\$($name -replace '^(.{29}).*', '$1')-*.pf"
             $bam = (Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings).Property -like "*\$name"
             "$name, run $try, in Prefetch: $prefetch, in BAM: $bam"
+            # BAM has no programs from a network share.
             if ($prefetch -and ($bam -or $path -like '\\*')) { break }
             if ($try -eq 30) { throw "Windows does not record $name" }
         }
