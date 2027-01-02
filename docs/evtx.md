@@ -55,6 +55,22 @@ listed once. The lowercase variant remains distinct. With
 A System event 104 can trigger `win_eventlog_clear` with an empty
 `HitString` because the event ID itself supplies the evidence.
 
+## Compare Sysmon and Security process events
+
+Five rules look for a program or command in process creation events:
+`win_domain_trust_discovery_execution`, `win_enumeration_execution`,
+`win_exfiltration_programs`, `win_vssadmin_execution` and
+`win_ntdsutil_execution`. They read Security event 4688 and Sysmon event 1.
+
+- A host that records both logs returns one row per log for the same
+  process. Count processes, not rows.
+- Security event 4688 only contains the command line when that audit
+  setting is on. Sysmon event 1 always contains it.
+- Sysmon event 1 also contains the original file name, which finds a
+  renamed copy of a listed program.
+- It contains the parent's command line as well. A child process can match
+  through its parent, so compare `CommandLine` with `ParentCommandLine`.
+
 ## Check why a rule fired
 
 - `Detection.ID` and `Detection.Name` identify the original rule.
