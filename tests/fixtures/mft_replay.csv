@@ -29,4 +29,10 @@ MFT-027,MFT,File,payload.ps1,C:\$Recycle.Bin\S-1-5-21-1\$RABC123\Scripts\payload
 MFT-028,MFT,File,ntds.dit,C:\Windows\Temp\ntds.dit,NTDS database staged in Windows Temp
 MFT-029,MFT,File,ntds.dit,C:\Windows\NTDS\ntds.dit,Standard Windows NTDS database
 MFT-030,MFT,File,ntds.dit,C:\Windows\NTDS\backup\ntds.dit,NTDS copy retained beneath the standard NTDS tree
-MFT-031,MFT,File,ntds.dit,C:\Windows\System32\ntds.dit,NTDS database in an unexpected Windows directory
+MFT-031,MFT,File,ntds.dit,\\.\C:\Windows\System32\ntds.dit,Template database that Windows Server ships
+MFT-032,MFT,File,ntds.dit,\\.\C:\Windows\WinSxS\amd64_microsoft-windows-d..rvices-domain-files_31bf3856ad364e35_10.0.20348.1_none_247a0bbe0c66a485\ntds.dit,The same template in the component store
+MFT-033,MFT,File,ntds.dit,\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\Windows\System32\ntds.dit,The same template in a shadow copy
+MFT-034,MFT,File,ntds.dit,\\.\C:\Temp\Windows\NTDS\ntds.dit,NTDS copy that keeps the folder names of the original
+MFT-035,MFT,File,ntds.dit,\\.\C:\Temp\Windows\System32\ntds.dit,NTDS copy below a folder named like the system folder
+MFT-036,MFT,File,ntds.dit,\\.\C:\Windows\WinSxS\ntds.dit,NTDS copy next to the component folders
+MFT-037,MFT,File,ntds.dit,\\.\C:\Windows\servicing\LCU\Package_for_RollupFix~31bf3856ad364e35~amd64~~20348.2655.1.9\amd64_microsoft-windows-d..rvices-domain-files_31bf3856ad364e35_10.0.20348.2655_none_247a0bbe0c66a485\f\ntds.dit,The same template in an update package

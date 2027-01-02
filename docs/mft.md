@@ -65,7 +65,9 @@ before inferring execution or remote access.
 ## Audit suppression
 
 `SuppressWhitelisted` defaults to true. A [built-in policy](../csv/MFT_Whitelist.csv)
-requires the artifact and RuleID plus matching filename and path patterns.
+requires the artifact and RuleID plus matching filename and path patterns, and
+it can have a size limit. For `ntds.dit`, the database in the registry value
+`DSA Database file` and files of up to 12 MB are suppressed in the same way.
 To audit it, collect again with `SuppressWhitelisted` disabled. Open
 **Whitelist suppression audit** and inspect `Disposition` and
 `WhitelistCandidate.WhitelistID`. A notebook cannot recover rows excluded

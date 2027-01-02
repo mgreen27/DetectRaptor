@@ -38,8 +38,9 @@ parameters:
    - name: Whitelists
      type: csv
      default: |
-        WhitelistID,RuleID,Artifact,FilenameRegex,PathRegex,Disposition,Reason,Source,ReviewDate
-        DR-MFT-WL-001,DR-MFT-RMM-099,MFT,^quickassist\.exe$,\\Program Files\\WindowsApps\\MicrosoftCorporationII\.QuickAssist_[^\\]+\\Microsoft\.RemoteAssistance\.QuickAssist\\QuickAssist\.exe$|\\Windows\\(servicing\\LCU|WinSxS)\\.*\\quickassist\.exe$|\\Windows\\(System32|SysWOW64)\\quickassist\.exe$|\\\$WINDOWS\.~BT\\NewOS\\Windows\\(System32|SysWOW64)\\quickassist\.exe$,Suppress,Microsoft Quick Assist in trusted Windows component paths,DetectRaptor Curated,2027-08-01
+        WhitelistID,RuleID,Artifact,FilenameRegex,PathRegex,MaxFileSize,Disposition,Reason,Source,ReviewDate
+        DR-MFT-WL-001,DR-MFT-RMM-099,MFT,^quickassist\.exe$,\\Program Files\\WindowsApps\\MicrosoftCorporationII\.QuickAssist_[^\\]+\\Microsoft\.RemoteAssistance\.QuickAssist\\QuickAssist\.exe$|\\Windows\\(servicing\\LCU|WinSxS)\\.*\\quickassist\.exe$|\\Windows\\(System32|SysWOW64)\\quickassist\.exe$|\\\$WINDOWS\.~BT\\NewOS\\Windows\\(System32|SysWOW64)\\quickassist\.exe$,,Suppress,Microsoft Quick Assist in trusted Windows component paths,DetectRaptor Curated,2027-08-01
+        DR-MFT-WL-002,DR-MFT-CRED-007,MFT,^ntds\.dit$,\\([A-Z]:|HarddiskVolumeShadowCopy[0-9]+)\\(Windows\.old\\)?Windows\\(System32|(WinSxS|servicing|SoftwareDistribution|CbsTemp)\\.+)\\ntds\.dit$,41943040,Suppress,Template of Windows Server without accounts or the database of the host,DetectRaptor Curated,2027-08-01
 
    - name: IOCs
      type: csv
@@ -124,7 +125,7 @@ parameters:
         DR-MFT-VPN-001,VPN,Network Tunnelling,T1090,High,^((NordVPN|nordvpn-service|ProtonVPN|ProtonVPNService|ProtonVPN\.WireGuardService|ExpressVPN|expressvpnd|expressvpn-service|Surfshark|Surfshark\.Service|CyberGhost|pia-client|pia-service|pia-wgservice|IPVanish|wireguard|Connectify|ConnectifyService|Connectifyd|OpenVPNConnect|openvpn|openvpn-gui|openvpnserv|openvpnserv2|ovpnconnector|ovpnagent|Mullvad VPN|mullvad-daemon|mullvad-exclude|mullvad-problem-report|TunnelBear|TunnelBear\.Service|TunnelBear\.Maintenance|TunnelBear\.Update)\.exe|(tapexpressvpn|expressvpn-wintun|wireguard)\.sys)$,.,,High-confidence VPN executable service and driver filenames,Medium,Both,File,DetectRaptor Curated,
         DR-MFT-MASQ-001,Masquerading - Windows Binary Name in AppData,Masquerading,T1036.005,High,^((svchost|conhost|dllhost|sechost|wscript|cscript|rundll32|services|lsass|csrss|winlogon|smss|taskhostw)\.exe|(conhost|sechost)\.dll)$,\\Users\\[^\\]+\\AppData\\,,Windows system binary basename located under user AppData,High,Both,File,DetectRaptor Curated,
         DR-MFT-MASQ-002,Masquerading - Double Extension Payload,Masquerading,T1036.007,High,^.+\.(doc|docx|pdf|txt|jpg|jpeg|png|gif|zip|rar)\.(exe|scr|com|bat|cmd|vbs|vbe|js|jse|hta)$,\\Users\\,,Executable or script masquerading with a document media or archive extension,High,Both,File,DetectRaptor Curated,
-        DR-MFT-CRED-007,Credential Access - NTDS Database Outside Windows NTDS Directory,Credential Access,T1003.003,High,^ntds\.dit$,.,\\Windows\\NTDS\\,Exact ntds.dit outside the standard Windows NTDS database tree; custom configured database paths require site allowlisting,High,MFT,File,DetectRaptor Curated,
+        DR-MFT-CRED-007,Credential Access - NTDS Database Outside Windows NTDS Directory,Credential Access,T1003.003,High,^ntds\.dit$,.,([A-Z]:|HarddiskVolumeShadowCopy[0-9]+)\\(Windows\.old\\)?Windows\\NTDS\\,Exact ntds.dit outside the standard Windows NTDS database tree and the database path in the registry,High,MFT,File,DetectRaptor Curated,
         DR-MFT-SLOC-001,Suspicious AppData Hexadecimal Payload,Suspicious Location,,Medium,"^[a-f0-9]{16,64}\.(exe|dll)$","\\Users\\[^\\]+\\AppData\\(Local|Roaming)\\[a-f0-9]{16,64}\\",,Executable or library using hexadecimal AppData directory and filename components,Medium,Both,File,DetectRaptor Curated,
         DR-MFT-SLOC-002,Suspicious AppData GUID Directory Payload,Suspicious Location,,Medium,\.(exe|dll|bat|cmd|ps1|vbs|js|hta)$,\\Users\\[^\\]+\\AppData\\(Local|Roaming)\\\{?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\}?\\,,Executable or script under a GUID-like AppData directory,Medium,Both,File,DetectRaptor Curated,
         DR-MFT-SLOC-003,Suspicious Location - Uncommon AppData Folder,Suspicious Location,,High,\.(exe|dll|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|scr|cpl|msi|iso|lnk)$,\\Users\\[^\\]+\\AppData\\,\\Users\\[^\\]+\\AppData\\(Local|LocalLow|Roaming)\\,Executable script shortcut or installer under an uncommon AppData sibling directory,High,MFT,File,DetectRaptor Curated,
@@ -474,6 +475,14 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
+      -- The Active Directory database can be in any folder. This matches the
+      -- file that the host uses, and the same file in a shadow copy.
+      LET database <= SELECT regex_replace(
+            source=regex_replace(source=Data.value, re='''[\\.+*?()|\[\]{}^$]''', replace='''\$0'''),
+            re='''^[A-Z]:''', replace='''\\($0|HarddiskVolumeShadowCopy[0-9]+)''') + '$' AS PathRegex
+        FROM glob(accessor='registry',
+          globs='HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Services/NTDS/Parameters/DSA Database file')
+
       -- An RE2 \Q literal can run through the end of a pattern. Ignore closed
       -- literals and escaped backslash pairs when checking for that open quote.
       -- Add its terminator only to the prefilter, never to the reported rule.
@@ -598,9 +607,16 @@ sources:
 
       LET classified_hits = SELECT *,
           if(
-            condition=WhitelistCandidate
+            condition=(WhitelistCandidate
               AND FileName =~ WhitelistCandidate.FilenameRegex
-              AND OSPath =~ WhitelistCandidate.PathRegex,
+              AND OSPath =~ WhitelistCandidate.PathRegex
+              AND (NOT WhitelistCandidate.MaxFileSize
+                OR FileSize <= int(int=WhitelistCandidate.MaxFileSize)))
+              -- Windows creates a database from a template of 12 MB, so a real
+              -- one is larger. Very fragmented files have the size 0 in the MFT.
+              OR (RuleID = 'DR-MFT-CRED-007' AND (
+                (FileSize > 0 AND FileSize <= 12582912)
+                OR (database AND OSPath =~ database[0].PathRegex))),
             then='Suppressed',
             else='Retained') AS Disposition
         FROM candidate_hits

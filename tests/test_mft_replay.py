@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import re
 import sys
 import unittest
@@ -45,12 +46,12 @@ class MFTReplayTests(unittest.TestCase):
                 self.matches, self.expected))
 
         summary = replay_mft.summarize(self.cases, self.matches)
-        self.assertEqual(summary["Cases"], 31)
-        self.assertEqual(summary["RuleMatches"], 23)
+        self.assertEqual(summary["Cases"], 37)
+        self.assertEqual(summary["RuleMatches"], 25)
         self.assertEqual(summary["MultiMatchCases"], 2)
-        self.assertEqual(summary["UniqueFiles"], 21)
+        self.assertEqual(summary["UniqueFiles"], 23)
         self.assertEqual(summary["MultiMatchFiles"], 2)
-        self.assertEqual(summary["UniquePaths"], 21)
+        self.assertEqual(summary["UniquePaths"], 23)
         self.assertEqual(summary["MultiMatchPaths"], 2)
 
     def test_path_aware_whitelist_suppresses_only_targeted_match(self):
@@ -66,6 +67,10 @@ class MFTReplayTests(unittest.TestCase):
         self.assertEqual(
             {
                 ("MFT-008", "DR-MFT-RMM-099", "DR-MFT-WL-001"),
+                ("MFT-031", "DR-MFT-CRED-007", "DR-MFT-WL-002"),
+                ("MFT-032", "DR-MFT-CRED-007", "DR-MFT-WL-002"),
+                ("MFT-033", "DR-MFT-CRED-007", "DR-MFT-WL-002"),
+                ("MFT-037", "DR-MFT-CRED-007", "DR-MFT-WL-002"),
             },
             suppressed,
         )
@@ -148,7 +153,9 @@ class MFTReplayTests(unittest.TestCase):
                                         "LastAccess")}
             reader = stub("Windows.NTFS.MFT",
                           ["FileRegex", "DateBefore", "DateAfter", "AllDrives"], [
-                dict(EntryNumber=i, OSPath=c["OSPath"], InUse=True, FileSize=1,
+                # By default larger than the small ntds.dit files that are ignored.
+                dict(EntryNumber=i, OSPath=c["OSPath"], InUse=True,
+                     FileSize=c.get("FileSize", 20 << 20),
                      FileName=PureWindowsPath(c["OSPath"]).name,
                      IsDir=c["EntryType"] == "Directory", **timestamps)
                 for i, c in enumerate(cases)])
@@ -301,6 +308,62 @@ class MFTReplayTests(unittest.TestCase):
         result = collect(artifact, reader)
         self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
                               [(0, "rule-0"), (0, "rule-1000")])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_active_directory_database_of_the_host_is_suppressed(self):
+        shadow = "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy2"
+        cases = {
+            "\\\\.\\D:\\AD (live)\\ntds.dit": "Suppressed",
+            shadow + "\\AD (live)\\ntds.dit": "Suppressed",
+            # A copy with the same folder name, and one next to the database.
+            "\\\\.\\C:\\AD (live)\\ntds.dit": "Retained",
+            "\\\\.\\D:\\AD (live)\\copy\\ntds.dit": "Retained",
+        }
+        artifact, reader, _ = self.native_inputs(
+            "MFT", [dict(OSPath=path, EntryType="File") for path in cases])
+        # Linux has no registry.
+        registry = json.dumps([{"Data": {"value": "d:\\AD (live)\\NTDS.dit"}}])
+        source = artifact["sources"][0]
+        source["query"], count = re.subn(
+            r"glob\(accessor='registry',[^)]+\)",
+            lambda _: f"parse_json_array(data='''{registry}''')", source["query"])
+        self.assertEqual(count, 1)
+
+        rows = collect(artifact, reader, args={"SuppressWhitelisted": "N"})
+        self.assertEqual({row["OSPath"]: row["Disposition"] for row in rows}, cases)
+        rows = collect(artifact, reader)
+        self.assertEqual({row["OSPath"] for row in rows},
+                         {path for path, state in cases.items() if state == "Retained"})
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_active_directory_template_is_suppressed_by_size_and_path(self):
+        # The template up to Server 2022 and since Server 2025, and the smallest
+        # real database, the one of a new domain on Server 2022.
+        template, template_2025, database = 12582912, 41943040, 16777216
+        lost = r"\\.\C:\<Err>\<Parent 1234-44 need 43>\ntds.dit"
+        public = r"\\.\C:\Users\Public\ntds.dit"
+        system = r"\\.\C:\Windows\System32\ntds.dit"
+        cases = [
+            # A small file is no database. Updates also leave deleted ones behind.
+            (public, 55, "Suppressed"),
+            (lost, template, "Suppressed"),
+            (public, template + 1, "Retained"),
+            (lost, database, "Retained"),
+            # The MFT artifact shows this size for very fragmented files.
+            (public, 0, "Retained"),
+            # The larger template is only normal in the folders of Windows.
+            (system, template_2025, "Suppressed"),
+            (system, template_2025 + 1, "Retained"),
+            (public, template_2025, "Retained"),
+        ]
+        for folder in (r"Windows\WinSxS\Temp", r"Windows\servicing\LCU", r"Windows\CbsTemp",
+                       r"Windows\SoftwareDistribution\Download", r"Windows.old\Windows\WinSxS"):
+            path = f"\\\\.\\C:\\{folder}\\package\\ntds.dit"
+            cases += [(path, template_2025, "Suppressed"), (path, template_2025 + 1, "Retained")]
+        artifact, reader, key = self.native_inputs("MFT", [
+            dict(OSPath=path, FileSize=size, EntryType="File") for path, size, _ in cases])
+        rows = collect(artifact, reader, args={"SuppressWhitelisted": "N"})
+        self.assertCountEqual([(*cases[row[key]][:2], row["Disposition"]) for row in rows], cases)
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_level_without_rules_logs_an_error_and_skips_the_reader(self):
@@ -484,7 +547,7 @@ class MFTReplayTests(unittest.TestCase):
         self.assertEqual(
             expected_cases * expected_rules,
             result["EstimatedRuleEvaluationsPerIteration"])
-        self.assertEqual(1, result["SuppressedMatches"])
+        self.assertEqual(5, result["SuppressedMatches"])
         self.assertEqual(
             result["RawRuleMatches"] - result["SuppressedMatches"],
             result["RetainedRuleMatches"])
