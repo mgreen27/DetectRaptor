@@ -39,6 +39,7 @@ def hunter():
         "system-clear": event("system", 104, user={"Action": "cleared"}),
         "service": event("system", 7045, "COMSPEC"),
         "defender": event("defender", 5010, "setting changed"),
+        "defender-detection": event("defender", 1116, data={"Threat Name": "Virus:DOS/EICAR_Test_File"}),
         "bits": event("bits", 59, "fixture.zip"),
         "bits-ignored": event("bits", 59, "edgedl.me.gvt1.com/fixture.zip"),
         "web": event("powershell", 4104, user={"Text": "Invoke-WebRequest"}),
@@ -52,6 +53,8 @@ def hunter():
         "ps-encoded": event("powershell", 4104, "test -enc AAAABBBBCCCCDDDD"),
         "ps-vm": event("powershell", 4100, "Start-VM"),
         "proxy": event("sysmon", 1, "192.0.2.1:80:192.0.2.2"),
+        "sysmon-multiple": event("sysmon", 1, data={"CommandLine": "nltest NMAP.EXE rclone ntdsutil"}),
+        "sysmon-wrong-id": event("sysmon", 11, data={"TargetFilename": "rclone"}),
         "wrong-channel": event("security", 4104, "Invoke-WebRequest"),
         "wrong-id": event("powershell", 4103, "Invoke-WebRequest"),
     })
@@ -86,12 +89,13 @@ class EvtxDifferentialTests(unittest.TestCase):
         for row in previous:
             hits.setdefault(row["OSPath"], set()).add(row["Detection"]["ID"])
         self.assertEqual(hits["security-subset"], {"win_domain_trust_discovery_execution"})
+        self.assertEqual(hits["sysmon-multiple"], hits["security-multiple"])
         self.assertIn("win_powershell_malicious_cmdlets", hits["ps-overlap"])
         self.assertNotIn("win_powershell_malicious_cmdlets", hits["ps-ignore-one"])
         self.assertIn("win_powershell_suspicious_cmdlet", hits["ps-ignore-one"])
         self.assertGreater(len(hits["ps-overlap"]), 1)
         self.assertTrue({"security-clear", "system-clear", "proxy", "web"} <= hits.keys())
-        self.assertFalse({"bits-ignored", "wrong-channel", "wrong-id"} & hits.keys())
+        self.assertFalse({"bits-ignored", "wrong-channel", "wrong-id", "sysmon-wrong-id"} & hits.keys())
         # The reference predates HitString and calls the exclusion Ignore.
         # Compare all other fields, the exact exclusion text and row multiplicity.
         for row in shipped:

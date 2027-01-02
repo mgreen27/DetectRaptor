@@ -139,10 +139,42 @@ replay. The second checks the [YARA golden results](golden/validate_yara.json).
 Without a binary, `python -m unittest discover -s tests -v` provides partial
 coverage. Review skipped tests before reporting results.
 
+The suite replays recorded rows on Linux. [Check an artifact on Windows](#check-on-windows)
+after a change to its query, or when run time or false positives matter.
+
 To test packaging from a clean commit, follow the
 [local release checks](docs/weekly-feeds.md#local-checks). The builder needs
 the pinned Exchange importer. It verifies the archive locally without
 publishing it.
+
+### Check on Windows
+
+Open the workflow [Check on Windows](https://github.com/mgreen27/DetectRaptor/actions/workflows/CheckOnWindows.yaml)
+and select **Run workflow**. Choose your branch, the artifact and the Windows
+version. Each job creates [harmless test activity](tests/windows/activity.ps1),
+runs the artifact and writes a summary. It fails if a row of the test activity
+is missing or if Velociraptor logs an error.
+
+- **Compare versions.** If your branch changes the artifact, the job then also
+  runs the version from `master`. The summary shows both run times and the rows
+  that only one version returns. File scans are faster the second time, because
+  Windows has cached the files. Enter another branch, tag or full commit hash to
+  compare with that instead.
+- **Find false positives.** The other rows in the summary come from the machine
+  itself. A rule with many of them probably needs an exclusion.
+
+| Artifact | Test activity |
+| --- | --- |
+| Evtx | Commands in the Security, Sysmon and PowerShell logs, two services, a cleared log, a log that only exists in a shadow copy, a Defender detection |
+| NamedPipes | Open pipes with names from the rules, found as open handles and in Sysmon |
+| MFT | Empty files with names of known tools |
+| HijackLibsMFT | An unsigned DLL with the name of a Windows DLL |
+| BinaryRename | A renamed Windows program |
+| Amcache | None, because Windows fills the Amcache on its own schedule |
+
+To cover another rule, create its activity in `activity.ps1` and add the
+expected text to `EXPECTED` in [check.py](tests/windows/check.py). A pull request
+that changes this check or the pinned Velociraptor version runs all six artifacts.
 
 ## Open a pull request
 

@@ -4,11 +4,11 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 
 ## Snapshot
 
-- CSV rows: **25**
+- CSV rows: **26**
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `2d402b7a7bdb30276afca71acdcdb81945494d69625b55c78bce717b087b5ef6`
+- CSV SHA-256 `d4eb59ee1d93e2c5ca1c12d049a6bd9bc7fe1d343b3541b4c2426eef89ed05aa`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -30,24 +30,28 @@ Use a bare decimal `eventid` for one exact event ID. For example, `4688`
 matches only event 4688. The CSV reader converts decimal IDs to integers,
 including quoted values and zero. Both the shared scan and the per-rule check
 use `^4688$`. The result keeps `Detection.EventId` as the string `4688`
-without leading zeros. An explicit regex such as `^(4688|4648)$` retains
+without leading zeros. An explicit regex such as `^(1|4688|4648)$` retains
 its original text and matching behavior.
 
-Two existing Security rules overlap on event 4688.
+Two process rules overlap on Security event 4688 and Sysmon event 1.
 
 | ID | Event IDs | Example matching text |
 | --- | --- | --- |
-| `win_domain_trust_discovery_execution` | 4688 or 4648 | `nltest` |
-| `win_exfiltration_programs` | 4688 | `rclone` |
+| `win_domain_trust_discovery_execution` | 1, 4688 or 4648 | `nltest` |
+| `win_exfiltration_programs` | 1 or 4688 | `rclone` |
+
+The five process rules read both logs. See [Sysmon and Security process
+events](evtx.md#compare-sysmon-and-security-process-events) before counting
+their results.
 
 The [EVTX template](../templates/Evtx.template) runs four steps.
 
 1. **Select rows.** `Selected` applies `DetectionRegex` to the CSV `id`
-   column. With the default selection all 25 rules participate.
+   column. With the default selection all 26 rules participate.
 2. **Assign rules to logs.** The artifact lists the log folder once for each
    `eventlog` pattern and collects the patterns that match each file name.
-   `Security.evtx` matches `security`, `{Security.evtx,System.evtx}` and
-   `{Powershell,Security,Sysmon}`, so it gets the rules of all three.
+   `Security.evtx` matches `{Security,Sysmon}`, `{Security.evtx,System.evtx}`
+   and `{Powershell,Security,Sysmon}`, so it gets the rules of all three.
    Logs with the same patterns share one EvtxHunter call, which selects them
    by name through `PathRegex`. Every log is read once. With
    `VSSAnalysisAge` set, the listing includes logs that only exist in a
@@ -244,16 +248,16 @@ fields, history lines and autosave files.
 
 | # | ID | Source | Event IDs | Priority | Disposition | Whitelist |
 |---:|---|---|---|---|---|---|
-| 1 | `win_domain_trust_discovery_execution` | `security` | `^(4688\|4648)$` | Medium | Refine | None |
-| 2 | `win_enumeration_execution` | `security` | `^(4688\|4648)$` | Medium | Refine | None |
-| 3 | `win_exfiltration_programs` | `security` | `^(4688)$` | Medium | Refine | None |
+| 1 | `win_domain_trust_discovery_execution` | `{Security,Sysmon}` | `^(1\|4688\|4648)$` | Medium | Refine | None |
+| 2 | `win_enumeration_execution` | `{Security,Sysmon}` | `^(1\|4688\|4648)$` | Medium | Refine | None |
+| 3 | `win_exfiltration_programs` | `{Security,Sysmon}` | `^(1\|4688)$` | Medium | Refine | None |
 | 4 | `win_syswow64_binaries` | `security` | `^(4688)$` | Completed | Retired | None |
 | 5 | `win_eventlog_clear` | `{Security.evtx,System.evtx}` | `^(104\|1102)$` | Completed | Implemented | None |
 | 6 | `win_sus_service` | `system.evtx` | `^(7045)$` | High | Refine | None |
 | 7 | `win_disable_defender` | `defender` | `^(5001\|5010\|5012)$` | Low | Retain/rename | None |
 | 8 | `win_sus_bitsjobs` | `bits` | `^(59\|60\|61)$` | Medium | Refine | Present |
-| 9 | `win_vssadmin_execution` | `security` | `^(4688)$` | Completed | Implemented | None |
-| 10 | `win_ntdsutil_execution` | `security` | `^(4688)$` | Medium | Refine | None |
+| 9 | `win_vssadmin_execution` | `{Security,Sysmon}` | `^(1\|4688)$` | Completed | Implemented | None |
+| 10 | `win_ntdsutil_execution` | `{Security,Sysmon}` | `^(1\|4688)$` | Medium | Refine | None |
 | 11 | `virtual_disk_mounted` | `VHDMP` | `^(1\|2\|12\|22\|23)$` | Completed | Retired | None |
 | 12 | `win_powershell_web` | `powershell` | `^(4104)$` | Medium | Split by confidence | Present |
 | 13 | `win_powershell_suspicious_keywords` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | High | Split/deduplicate | Present |
@@ -271,14 +275,15 @@ fields, history lines and autosave files.
 | 25 | `win_powershell_suspicious_keywords2` | `powershell` | `^(4103\|4104)$` | Critical | Split/reduce | Present |
 | 26 | `win_powershell_encoded_command` | `powershell` | `^(4103\|4104)$` | Completed | Implemented | None |
 | 27 | `win_powershell_hyperv` | `powershell` | `^(200\|400\|800\|4100\|4103\|4104)$` | High | Rename/contextualize | None |
+| 28 | `win_defender_detection` | `defender` | `^(1116\|1117\|1118\|1119)$` | Completed | Implemented | None |
 
 ## Complete rule-by-rule review
 
 ### 1. `win_domain_trust_discovery_execution`
 
 - **Name:** T1482-Execution of Domain Trust Discovery Tools
-- **Source selector:** `security`
-- **Event IDs:** `^(4688|4648)$`
+- **Source selector:** `{Security,Sysmon}`
+- **Event IDs:** `^(1|4688|4648)$`
 - **Review priority:** Medium
 - **Disposition:** Refine
 
@@ -307,8 +312,8 @@ adfind|adget|dsquery|nltest
 ### 2. `win_enumeration_execution`
 
 - **Name:** T1046-Network and discovery tools
-- **Source selector:** `security`
-- **Event IDs:** `^(4688|4648)$`
+- **Source selector:** `{Security,Sysmon}`
+- **Event IDs:** `^(1|4688|4648)$`
 - **Review priority:** Medium
 - **Disposition:** Refine
 
@@ -337,8 +342,8 @@ fscan(?:32|64|[_-][\w.-]*)?\.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpS
 ### 3. `win_exfiltration_programs`
 
 - **Name:** T1567.002-Execution of Exfiltration Programs
-- **Source selector:** `security`
-- **Event IDs:** `^(4688)$`
+- **Source selector:** `{Security,Sysmon}`
+- **Event IDs:** `^(1|4688)$`
 - **Review priority:** Medium
 - **Disposition:** Refine
 
@@ -514,13 +519,13 @@ edgedl.me.gvt1.com|oneclient\.sfx\.ms|\.dell\.com|download\.autodesk\.com|\.wind
 
 **T1490-Shadow copy or boot recovery change requested**
 
-Source `security` · Event IDs `^(4688)$` · Implemented
+Source `{Security,Sysmon}` · Event IDs `^(1|4688)$` · Implemented
 
 ```regex
 (?:^|[(\s\\/"'=:;&|{]|(?:^|[^\\])(?:\\[tnr]|(?:\\\\)*\\u0026)+)(?:vssadmin(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:(?:delete|\\?"delete\\?")(?:\s|\\t)+(?:shadows|\\?"shadows\\?")|(?:resize|\\?"resize\\?")(?:\s|\\t)+(?:shadowstorage|\\?"shadowstorage\\?"))|bcdedit(?:\.exe)?(?:\\?["'])?(?:\s|\\t)+(?:[/\-]set|\\?"[/\-]set\\?")(?:\s|\\t)+(?:(?:\\?["'])?\{[\w-]+\}(?:\\?["'])?(?:\s|\\t)+)?(?:(?:recoveryenabled|\\?"recoveryenabled\\?")(?:\s|\\t)+(?:\\?["'])?(?:no|off|0)|(?:bootstatuspolicy|\\?"bootstatuspolicy\\?")(?:\s|\\t)+(?:\\?["'])?ignoreallfailures))(?:$|[\s;"'&|)}>]|\\(?:["tnr]|u0026|u003e))
 ```
 
-Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable or contain indentation and line breaks serialized by EVTX. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Event 4688 needs command-line telemetry for this test.
+Match shadow deletion or storage resize requests and boot recovery settings that inhibit recovery. Arguments may be individually double-quoted, including quotes escaped in the event data. A script block can start directly with the executable or contain indentation and line breaks serialized by EVTX. Listing shadows and enumerating boot settings are controls. Review the full command line and any approved backup workflow. Security event 4688 needs command-line telemetry for this test. Sysmon event 1 always records the command line.
 
 EvtxHunter can return structured command data without a rendered message.
 The rule recognizes both literal and serialized command separators, including
@@ -531,8 +536,8 @@ quotes that field to distinguish a path component from a separator.
 ### 10. `win_ntdsutil_execution`
 
 - **Name:** T1003.003-Dumping of NTDS Database
-- **Source selector:** `security`
-- **Event IDs:** `^(4688)$`
+- **Source selector:** `{Security,Sysmon}`
+- **Event IDs:** `^(1|4688)$`
 - **Review priority:** Medium
 - **Disposition:** Refine
 
@@ -1053,6 +1058,30 @@ FeatureName:(microsoft-hyper-v|microsoft-hyper-v-Management-clients)|Start-VM|im
 **Proposed detection candidate:** No direct one-line replacement.
 
 **Whitelist and implementation recommendation:** Rename to Hyper-V administration activity and assign low confidence, or require suspicious VM/image paths, unexpected user, remote origin, newly imported VM, and follow-on network/process activity.
+
+### 28. `win_defender_detection`
+
+- **Name:** Microsoft Defender malware detection
+- **Source selector:** `defender`
+- **Event IDs:** `^(1116|1117|1118|1119)$`
+- **Review priority:** Completed
+- **Disposition:** Implemented
+
+**Current detection regex**
+
+```regex
+"Threat Name":"[^"]*"
+```
+
+**Current whitelist / ignore regex**
+
+```regex
+<none>
+```
+
+**Assessment:** Defender found malware or unwanted software (1116), took an action (1117), or could not take one (1118 and 1119). `Detection.HitString` holds the threat name, so results can be counted by threat across hosts. One detection normally returns two rows, 1116 and 1117. Check the action in the 1117 event, because it can also record that the threat was [allowed](https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus).
+
+**Whitelist and implementation recommendation:** No global whitelist. Expect unwanted software, test files and approved administration tools. Suppress by threat name, path and host after review.
 
 ## Current PSReadLine rule set
 

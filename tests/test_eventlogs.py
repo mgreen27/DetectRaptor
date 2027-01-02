@@ -631,7 +631,7 @@ class EventlogsDetectionTests(unittest.TestCase):
         # Supply synthetic Windows rows. Match against EvtxHunter's formatted fields.
         events = [
             dict(Log=LOG_FILES[log], EventID=code, EventTime=1, Computer="fixture", Channel=log,
-                 EventData={"CommandLine" if code == 4688 else "ScriptBlockText": text}, UserData=None,
+                 EventData={"CommandLine" if code in (1, 4688) else "ScriptBlockText": text}, UserData=None,
                  Message=None, Username="fixture", UserSID="fixture", OSPath=str(i))
             for i, (log, code, text, _) in enumerate(cases)
         ]
@@ -659,15 +659,16 @@ class EventlogsDetectionTests(unittest.TestCase):
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_each_log_is_read_once_with_every_rule_that_applies(self):
+        process = "{Security,Sysmon}"
         clear, proxy = "{Security.evtx,System.evtx}", "{Powershell,Security,Sysmon}"
         logs = {
-            "Security.evtx": {"security", clear, proxy},
-            "Archive-Security-2026-01-01-00-00-00-000.evtx": {"security", proxy},
-            "Microsoft-Windows-Security-Mitigations%4KernelMode.evtx": {"security", proxy},
+            "Security.evtx": {process, clear, proxy},
+            "Archive-Security-2026-01-01-00-00-00-000.evtx": {process, proxy},
+            "Microsoft-Windows-Security-Mitigations%4KernelMode.evtx": {process, proxy},
             "SYSTEM.EVTX": {"system.evtx", clear},
             "Windows PowerShell.evtx": {"powershell", proxy},
             LOG_FILES["powershell"]: {"powershell", proxy},
-            LOG_FILES["sysmon"]: {proxy},
+            LOG_FILES["sysmon"]: {process, proxy},
             LOG_FILES["defender"]: {"defender"},
             LOG_FILES["bits"]: {"bits"},
             # Characters with a meaning in globs, regexes or variable names.
@@ -825,6 +826,51 @@ class EventlogsDetectionTests(unittest.TestCase):
         ])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_process_rules_read_security_and_sysmon_events(self):
+        commands = {
+            "win_domain_trust_discovery_execution": "nltest /domain_trusts",
+            "win_enumeration_execution": "nmap.exe -p445 192.0.2.0/24",
+            "win_exfiltration_programs": "rclone copy C:\\Fixture remote:fixture",
+            "win_ntdsutil_execution": "ntdsutil.exe ac i ntds",
+            RECOVERY: "vssadmin delete shadows /all",
+        }
+        self.assert_evtx_matches(
+            [(log, code, text, rule_id) for rule_id, text in commands.items()
+             for log, code in (("security", 4688), ("sysmon", 1))]
+            # Connections, process ends and new files name the program as well.
+            + [("sysmon", code, text, None) for text in commands.values() for code in (3, 5, 11)])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_sysmon_names_a_renamed_program(self):
+        event = dict(Log=LOG_FILES["sysmon"], EventID=1, EventTime=1, Computer="fixture",
+                     Channel="Sysmon", UserData=None, Message=None, Username="fixture",
+                     UserSID="fixture", OSPath="hit",
+                     EventData={"Image": r"C:\Fixture\update.exe", "OriginalFileName": "rclone.exe",
+                                "CommandLine": "update.exe copy data remote:data"})
+        rows = collect_evtx(self.shipped("Evtx"), evtx_hunter([event]))
+        self.assertEqual([(r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
+                         [("win_exfiltration_programs", ["rclone"])])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_defender_detections_name_the_threat(self):
+        threat = {"Product Name": "Microsoft Defender Antivirus", "Threat ID": "2147519003",
+                  "Threat Name": "Virus:DOS/EICAR_Test_File", "Severity Name": "Severe"}
+        settings = {"Product Name": "Microsoft Defender Antivirus"}
+        cases = [(code, threat) for code in (1116, 1117, 1118, 1119)]
+        cases += [(1116, dict(threat, **{"Threat Name": ""})), (5001, settings),
+                  (1116, settings), (1150, threat), (2000, settings), (11160, threat)]
+        events = [dict(Log=LOG_FILES["defender"], EventID=code, EventTime=1, Computer="fixture",
+                       Channel="Defender", EventData=data, UserData=None, Message=None,
+                       Username="fixture", UserSID="fixture", OSPath=str(i))
+                  for i, (code, data) in enumerate(cases)]
+        rows = collect_evtx(self.shipped("Evtx"), evtx_hunter(events))
+        rule_id, name = "win_defender_detection", '"Threat Name":"Virus:DOS/EICAR_Test_File"'
+        self.assertCountEqual(
+            [(int(r["OSPath"]), r["Detection"]["ID"], r["Detection"]["HitString"]) for r in rows],
+            [(i, rule_id, [name]) for i in range(4)]
+            + [(4, rule_id, ['"Threat Name":""']), (5, "win_disable_defender", [])])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_proxy_chain_in_events_that_record_a_command(self):
         rule_id = "win_proxy_hunter"
         text = "ssh.exe -L 192.0.2.1:8080:192.0.2.2:443 user@host.example"
@@ -940,7 +986,7 @@ class EventlogsDetectionTests(unittest.TestCase):
         self.assertNotRegex("Set-Content -Encoding UTF8 output.txt", rule)
 
     def test_csv_has_no_inline_case_insensitive_flags(self):
-        self.assertEqual(len(self.rows), 25)
+        self.assertEqual(len(self.rows), 26)
         for row in self.rows:
             for field in ("eventid", "rule", "ignore"):
                 with self.subTest(rule=row["id"], field=field):
