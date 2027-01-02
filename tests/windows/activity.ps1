@@ -61,13 +61,22 @@ elseif ($Artifact -eq 'NamedPipes') {
 }
 elseif ($Artifact -eq 'Execution') {
     # Windows Server writes no Prefetch files by default, and GitHub stops the service.
-    # Without the cmdlet it writes none, and a restart of the service delays the first one.
-    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters'
-    if ((Get-ItemProperty $key).EnablePrefetcher -ne 3) {
-        Set-ItemProperty $key EnablePrefetcher 3
+    if (-not (Get-MMAgent).ApplicationLaunchPrefetching) {
         Set-Service SysMain -StartupType Automatic
         Start-Service SysMain
         Enable-MMAgent -ApplicationLaunchPrefetching
+    }
+    function Start-Recorded($Command) {
+        # Windows records no programs that the GitHub runner starts itself, so WMI starts
+        # them. It also skips some that start at the same time.
+        $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = $Command }
+        if ($result.ReturnValue) { throw "$Command did not start, error $($result.ReturnValue)" }
+        Start-Sleep 5
+    }
+    # It can take a minute until Windows writes the first file.
+    for ($try = 0; -not (Test-Path C:\Windows\Prefetch\WHOAMI.EXE-*.pf); $try++) {
+        if ($try -eq 36) { throw 'Windows writes no Prefetch files' }
+        Start-Recorded whoami.exe
     }
 
     # A second disk
@@ -77,8 +86,9 @@ elseif ($Artifact -eq 'Execution') {
     diskpart.exe /s "$folder\disk.txt"
 
     # The program loads a DLL with the name of a known tool and ends after three seconds.
+    # BAM only records programs with a console or a window.
     Copy-Item C:\Windows\System32\shfolder.dll "$folder\mimilib.dll"
-    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType WindowsApplication -TypeDefinition @'
+    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType ConsoleApplication -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Threading;
 class Tool {
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string name);
@@ -88,11 +98,7 @@ class Tool {
     foreach ($path in "$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe",
                       'Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe') {
         Copy-Item "$folder\tool.exe" $path
-        # Windows records no programs that the GitHub runner starts itself, so WMI starts
-        # them. It also skips some if many start at the same time.
-        $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
-        if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
-        Start-Sleep 5
+        Start-Recorded "`"$path`" $folder\mimilib.dll"
     }
     Remove-Item "$folder\fscan64.exe"
 }

@@ -88,8 +88,8 @@ sources:
       -- move to disk by default and can't be sliced into groups.
       LET VQL_MATERIALIZE_ROW_LIMIT <= 100000
 
-      -- The rules of the MFT artifact, and the Amcache rule for Quick Assist:
-      -- its file is on every Windows 11, so the other rule needs another folder.
+      -- The file rules of the MFT artifact, and the Amcache rule for Quick
+      -- Assist. Windows comes with it, so its MFT rule needs an unusual folder.
       LET active_rules <= SELECT * FROM IOCs
         WHERE NOT KeywordRegex = '.'
             AND Criticality =~ CriticalityLevel
