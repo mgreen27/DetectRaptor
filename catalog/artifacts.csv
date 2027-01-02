@@ -24,6 +24,7 @@ BrowserExtensions.yaml,DetectRaptor.Generic.Detection.BrowserExtensions,extended
 ChromiumExtensionPersistence.yaml,DetectRaptor.Windows.Detection.ChromiumExtensionPersistence,extended
 YaraFile.yaml,DetectRaptor.Generic.Detection.YaraFile,expensive
 Amcache.yaml,DetectRaptor.Windows.Detection.Amcache,extended
+Execution.yaml,DetectRaptor.Windows.Detection.Execution,extended
 Applications.yaml,DetectRaptor.Windows.Detection.Applications,standard
 BinaryRename.yaml,DetectRaptor.Windows.Detection.BinaryRename,expensive
 LolDriversMalicious.yaml,DetectRaptor.Windows.Detection.LolDriversMalicious,extended

@@ -1,7 +1,8 @@
 # DetectRaptor MFT detection uplift
 
 > Scope: `csv/MFT.csv`,
-> `DetectRaptor.Windows.Detection.MFT`, and the shared Amcache lookup data.
+> `DetectRaptor.Windows.Detection.MFT`, and the shared lookup data of Amcache and
+> [Execution](execution.md).
 
 ## Objective
 
@@ -9,8 +10,8 @@ Reduce broad filename noise while retaining attributable executable, service,
 driver, and product-directory indicators. This document records completed
 changes and remaining structural work.
 
-For current instructions, see [Validation](#validation). Regenerate MFT and
-Amcache locally and commit both changed outputs with the source. The
+For current instructions, see [Validation](#validation). Regenerate MFT, Amcache
+and Execution locally and commit the changed outputs with the source. The
 [release workflow](../.github/workflows/ZipVQL.yaml) rejects drift.
 
 ## Evidence used
@@ -86,7 +87,7 @@ Phase 2 added two required CSV fields:
 
 | Field | Values | Purpose |
 |---|---|---|
-| `Scope` | `MFT`, `Amcache`, `Both` | Selects which artifact consumes the rule |
+| `Scope` | `MFT`, `Amcache`, `Both` | Selects which artifact consumes the rule. [Execution](execution.md) uses the file rules of `MFT` and `Both`. |
 | `EntryType` | `File`, `Directory`, `Any` | Controls MFT file-versus-directory matching |
 
 Current classification:
@@ -697,13 +698,13 @@ Choose the source by category before editing.
   IDs and review the category, confidence, source and ATT&CK mapping.
 
 The following commands **write tracked files**. Review the rule, metadata
-and coverage diffs along with both regenerated artifacts.
+and coverage diffs along with the three regenerated artifacts.
 
 ```bash
 python scripts/sync_mft_lolrmm.py
 python scripts/normalize_mft_metadata.py
 python scripts/build_mft_replay_coverage.py
-(cd scripts && python mft.py && python amcache.py)
+(cd scripts && python mft.py && python amcache.py && python execution.py)
 ```
 
 For a template-only change, run just the last line. For a whitelist

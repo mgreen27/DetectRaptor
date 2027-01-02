@@ -84,10 +84,10 @@ expected application or process indicators.
 
 ## Separate local approval from tagging
 
-On MFT and Amcache, set both `ApprovedRMMNameRegex` and
+On MFT, Amcache and Execution, set both `ApprovedRMMNameRegex` and
 `ApprovedRMMPathRegex` to match a locally approved detection name and path.
 The name filter uses `DetectionName`, for example `^RMM - AnyDesk$`.
-The path filter uses MFT `OSPath` or Amcache `EntryPath`. Restrict it to
+The path filter uses `OSPath` or Amcache `EntryPath`. Restrict it to
 the actual approved location. Both patterns default to `^$`.
 
 A matching RMM row stays visible with `RMMDisposition=Approved`.
@@ -103,7 +103,8 @@ Use the original result sources when reviewing all hits.
 
 ## Follow up
 
-Add [Amcache](mft.md#compare-mft-and-amcache) to compare paths. Use
+Add [Amcache](mft.md#compare-mft-and-amcache) to compare paths and
+[Prefetch and BAM](execution.md) to see when a tool ran. Use
 [EVTX](evtx.md) to look for recorded process or service activity and
 [browser history and download records](browser-activity.md) to investigate
 how a file arrived. Check the release's [feed health](weekly-feeds.md#feed-health)

@@ -19,7 +19,7 @@ refreshes and checks the combined result before committing the outputs.
 | 15:00 | Bootloaders | CSV and Bootloaders YAML |
 | 15:00 | HijackLibs | CSV and HijackLibsMFT YAML. HijackLibsEnv is independent. |
 | 15:00 | LOLDrivers Amcache | Two category CSVs, both category YAMLs and the combined YAML |
-| 15:00 | LolRMM | Product CSV, MFT rules, RMM IDs and coverage, metadata summary, replay coverage, MFT and Amcache YAMLs |
+| 15:00 | LolRMM | Product CSV, MFT rules, RMM IDs and coverage, metadata summary, replay coverage, MFT, Amcache and Execution YAMLs |
 | 15:00 | [Driver YARA](loldrivers-yara.md) | LolDriversYara YAML with both digest lists |
 
 The [weekly runner](../scripts/weekly_feeds.py) rejects incomplete downloads,

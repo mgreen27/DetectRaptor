@@ -14,7 +14,7 @@ result fields or the interpretation of a finding.
   generators and curated inputs for generated definitions. Only the
   hand-authored definitions listed there are edited directly in `vql/`.
 - Trace shared inputs to every consumer. In particular, check all three
-  event log and PowerShell artifacts, both MFT and Amcache, and all three
+  event log and PowerShell artifacts, MFT, Amcache and Execution, and all three
   Webhistory artifacts plus ZoneIdentifier when their shared inputs change.
 - Check [weekly_feeds.py](scripts/weekly_feeds.py) before changing a feed
   output. The LolRMM sync replaces every `Remote Access Software` row in

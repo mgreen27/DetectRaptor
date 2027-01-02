@@ -8,9 +8,10 @@ client, review the results and decide which checks to extend to other hosts.
 
 | Question | Collect together | Add when useful |
 | --- | --- | --- |
-| [Which remote access tools are present?](rmm.md) | Applications, LolRMM, MFT | Amcache for historical entries, EVTX for recorded activity |
+| [Which remote access tools are present?](rmm.md) | Applications, LolRMM, MFT | Execution for programs that ran, Amcache for historical entries, EVTX for recorded activity |
 | [Which PowerShell activity appears across sources?](#powershell-collection-example) | Evtx, PSReadline, ISEAutoSave | MFT and Amcache for paths found in the results |
 | [Where does a file appear?](mft.md) | MFT, Amcache | BinaryRename to inspect selected files, EVTX for related events |
+| [Which known tools ran?](execution.md) | Execution | MFT for the files that still exist, EVTX for related events |
 | [Where did a download come from?](browser-activity.md) | The platform's Webhistory artifact and, on Windows, ZoneIdentifier | BrowserExtensions or ChromiumExtensionPersistence for extension leads |
 | [Which driver indicators are present?](drivers-and-bootloaders.md) | LolDrivers and Yara.LolDrivers | Bootloaders for a boot chain review |
 | [Which DLLs need review?](windows-host.md#dll-loading) | HijackLibsEnv and HijackLibsMFT | NetworkProvider for registered provider DLLs |

@@ -40,7 +40,7 @@ data. Edit the source and regenerate every consumer. Several inputs are shared.
 | --- | --- | --- |
 | EVTX, PSReadLine, ISEAutoSave | [Eventlogs.csv](csv/Eventlogs.csv), their templates or [shared match logic](templates/unique_hits.vql) | `evtx.py`, `psreadline.py`, `iseautosave.py` |
 | Browser history and Zone.Identifier | [WebBrowsers.csv](csv/WebBrowsers.csv), [host parsing](templates/browser_host.vql) or the platform templates | `webhistory.py` for all three platforms and `zoneidentifier.py` |
-| MFT and Amcache | [RMM overrides](csv/MFT_RMM_Overrides.csv) for Remote Access Software, [MFT.csv](csv/MFT.csv) for other categories, [MFT_Whitelist.csv](csv/MFT_Whitelist.csv) for suppression | Follow the [MFT update sequence](docs/mft-detection-uplift.md#validation) for metadata, coverage and both YAMLs |
+| MFT, Amcache and Execution | [RMM overrides](csv/MFT_RMM_Overrides.csv) for Remote Access Software, [MFT.csv](csv/MFT.csv) for other categories, [MFT_Whitelist.csv](csv/MFT_Whitelist.csv) for suppression | Follow the [MFT update sequence](docs/mft-detection-uplift.md#validation) for metadata, coverage and all three YAMLs |
 | Installed applications | [InstalledSoftware.csv](csv/InstalledSoftware.csv) | `applications.py` |
 | Renamed executables | [ExeOriginalName.csv](csv/ExeOriginalName.csv) | `binaryrename.py` |
 | Named pipes | [NamedPipes.csv](csv/NamedPipes.csv) | `namedpipes.py` |
@@ -96,7 +96,7 @@ The subshell keeps later commands in the repository root.
 (
   set -e
   cd scripts
-  for build in amcache applications binaryrename evtx iseautosave mft namedpipes psreadline webhistory zoneidentifier starthunts
+  for build in amcache applications binaryrename evtx execution iseautosave mft namedpipes psreadline webhistory zoneidentifier starthunts
   do
     python "$build.py"
   done
@@ -171,10 +171,11 @@ is missing or if Velociraptor logs an error.
 | HijackLibsMFT | An unsigned DLL with the name of a Windows DLL |
 | BinaryRename | A renamed Windows program and a renamed Python |
 | Amcache | None, because Windows fills the Amcache on its own schedule |
+| Execution | Programs on two disks and a network share, one of them deleted, and a DLL that they load |
 
 To cover another rule, create its activity in `activity.ps1` and add the
 expected text to `EXPECTED` in [check.py](tests/windows/check.py). A pull request
-that changes this check or the pinned Velociraptor version runs all six artifacts.
+that changes this check or the pinned Velociraptor version runs all artifacts in this table.
 
 ## Open a pull request
 

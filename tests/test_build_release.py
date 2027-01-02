@@ -40,8 +40,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_checked_in_catalog_and_hunts_match_the_whole_release(self):
         rows = read_catalog(ROOT)
-        self.assertEqual(len(rows), 30)
-        self.assertEqual(sum(row["cost"] != "server" for row in rows), 28)
+        self.assertEqual(len(rows), 31)
+        self.assertEqual(sum(row["cost"] != "server" for row in rows), 29)
         self.assertEqual((ROOT / "vql/StartHunts.yaml").read_text(), render(ROOT))
 
     def test_reject_missing_renamed_duplicate_and_unreviewed_artifacts(self):

@@ -46,6 +46,7 @@ registration. MFT can reveal a separate file in a user directory.
 | Remote support tools | [RMM triage, shared DNS and approved installations](docs/rmm.md) |
 | Event logs and PowerShell | [EVTX, PSReadLine and ISEAutoSave](docs/evtx.md) |
 | File paths and historical entries | [MFT and Amcache](docs/mft.md) |
+| Programs that ran, even if their file is gone | [Prefetch and BAM](docs/execution.md) |
 | Downloads, history and extensions | [Browser activity](docs/browser-activity.md) |
 | Software, renamed files, DLLs, named pipes and network providers | [Windows host checks](docs/windows-host.md) |
 | Driver and EFI indicators | [Drivers and bootloaders](docs/drivers-and-bootloaders.md) |

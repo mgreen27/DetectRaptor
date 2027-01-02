@@ -72,7 +72,7 @@ jobs:
       - name: Regenerate offline artifacts and reject drift
         working-directory: scripts
         run: |
-          for build in amcache applications binaryrename evtx iseautosave mft namedpipes psreadline webhistory zoneidentifier starthunts; do
+          for build in amcache applications binaryrename evtx execution iseautosave mft namedpipes psreadline webhistory zoneidentifier starthunts; do
             python "$build.py"
           done
           git diff --exit-code

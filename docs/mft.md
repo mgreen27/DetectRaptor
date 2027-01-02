@@ -6,7 +6,8 @@ Use [DetectRaptor.Windows.Detection.MFT](../vql/MFT.yaml) to find NTFS
 entries whose filename, path and entry type match a rule. Pair it with
 [DetectRaptor.Windows.Detection.Amcache](../vql/Amcache.yaml) for a second
 view of recorded paths and file metadata. The two artifacts share
-[MFT.csv](../csv/MFT.csv). Their inputs and rule scopes differ.
+[MFT.csv](../csv/MFT.csv). Their inputs and rule scopes differ. To check
+programs that ran, use the same rules on [Prefetch and BAM](execution.md).
 
 ## Set the scope
 

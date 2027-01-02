@@ -66,6 +66,7 @@ parameters:
         DetectRaptor.Windows.Detection.ChromiumExtensionPersistence,,,,
         DetectRaptor.Generic.Detection.YaraFile,,,,
         DetectRaptor.Windows.Detection.Amcache,,,,
+        DetectRaptor.Windows.Detection.Execution,,,,
         DetectRaptor.Windows.Detection.Applications,,,,
         DetectRaptor.Windows.Detection.BinaryRename,,,,
         DetectRaptor.Windows.Detection.LolDriversMalicious,,,,
@@ -100,6 +101,7 @@ sources:
         "DetectRaptor.Windows.Detection.ChromiumExtensionPersistence": "extended",
         "DetectRaptor.Generic.Detection.YaraFile": "expensive",
         "DetectRaptor.Windows.Detection.Amcache": "extended",
+        "DetectRaptor.Windows.Detection.Execution": "extended",
         "DetectRaptor.Windows.Detection.Applications": "standard",
         "DetectRaptor.Windows.Detection.BinaryRename": "expensive",
         "DetectRaptor.Windows.Detection.LolDriversMalicious": "extended"

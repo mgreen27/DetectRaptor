@@ -1,9 +1,9 @@
 # Create harmless test activity for check.py. The commands only print a text,
-# the services never start, and the tools are empty files.
+# the services never start, and the tools are empty files or only wait.
 param([Parameter(Mandatory)][string]$Artifact)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) {
-    throw 'This clears the System log, restarts the event log service and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
+    throw 'This clears the System log, restarts services, adds a disk and changes audit, Sysmon, Defender and Prefetch settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
 }
 $folder = 'C:\ProgramData\DetectRaptorCheck'
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -58,6 +58,53 @@ if ($Artifact -eq 'Evtx') {
 elseif ($Artifact -eq 'NamedPipes') {
     # check.py opens the pipes, so that they still exist during the scan.
     Install-Sysmon PipeEvent
+}
+elseif ($Artifact -eq 'Execution') {
+    # Windows Server writes no Prefetch files by default, and GitHub stops the service.
+    if (-not (Get-MMAgent).ApplicationLaunchPrefetching) {
+        Set-Service SysMain -StartupType Automatic
+        Start-Service SysMain
+        Enable-MMAgent -ApplicationLaunchPrefetching
+    }
+    # A second disk
+    "create vdisk file=$folder\disk.vhdx maximum=300 type=expandable", "select vdisk file=$folder\disk.vhdx",
+        'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=Y' |
+        Set-Content "$folder\disk.txt" -Encoding ascii
+    diskpart.exe /s "$folder\disk.txt"
+
+    # The program loads a DLL with the name of a known tool and ends after three seconds.
+    # BAM has no entry for programs without a console or a window.
+    Copy-Item C:\Windows\System32\shfolder.dll "$folder\mimilib.dll"
+    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType ConsoleApplication -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Threading;
+class Tool {
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string name);
+    static void Main(string[] names) { LoadLibrary(names[0]); Thread.Sleep(3000); }
+}
+'@
+    foreach ($path in "$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe",
+                      'Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe') {
+        Copy-Item "$folder\tool.exe" $path
+        $name = Split-Path $path -Leaf
+        # Windows records no programs that the GitHub runner starts itself, so WMI starts them.
+        # It can take a minute until the first one is in Prefetch. On Server 2022 a short
+        # program is often missing in BAM if no other one starts while it runs.
+        for ($try = 1; ; $try++) {
+            foreach ($command in "`"$path`" $folder\mimilib.dll", 'whoami.exe') {
+                $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = $command }
+                if ($result.ReturnValue) { throw "$command did not start, error $($result.ReturnValue)" }
+                Start-Sleep 1
+            }
+            Start-Sleep 4
+            $prefetch = Test-Path "C:\Windows\Prefetch\$($name -replace '^(.{29}).*', '$1')-*.pf"
+            $bam = (Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings).Property -like "*\$name"
+            "$name, run $try, in Prefetch: $prefetch, in BAM: $bam"
+            # BAM has no programs from a network share.
+            if ($prefetch -and ($bam -or $path -like '\\*')) { break }
+            if ($try -eq 30) { throw "Windows does not record $name" }
+        }
+    }
+    Remove-Item "$folder\fscan64.exe"
 }
 else {
     # Two renamed programs, an unsigned DLL with the name of a Windows DLL, and tool names.

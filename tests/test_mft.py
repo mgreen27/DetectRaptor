@@ -31,13 +31,13 @@ class MFTDetectionTests(unittest.TestCase):
     def test_mft_csv_is_valid(self):
         self.assertEqual([], validate_mft.validate_mft_csv(self.csv_path))
 
-    def test_mft_and_amcache_embed_the_current_tables(self):
+    def test_artifacts_embed_the_current_tables(self):
         def indented(path):
             return "".join("        " + line for line in path.read_text(encoding="utf-8").splitlines(True))
 
         rules = indented(self.csv_path)
         policies = indented(REPO_ROOT / "csv/MFT_Whitelist.csv")
-        for name in ("MFT", "Amcache"):
+        for name in ("MFT", "Amcache", "Execution"):
             with self.subTest(artifact=name):
                 source = (REPO_ROOT / f"templates/{name}.template").read_text(encoding="utf-8")
                 expected = render_prefilter(source).replace("%whitelist%", policies).replace("%splitme%", rules)
@@ -855,7 +855,7 @@ class MFTDetectionTests(unittest.TestCase):
             1, template.count("field=RuleID + '|Amcache'"))
 
     def test_templates_emit_flattened_analyst_fields(self):
-        for template_name in ("MFT.template", "Amcache.template"):
+        for template_name in ("MFT.template", "Amcache.template", "Execution.template"):
             with self.subTest(template=template_name):
                 template = (
                     REPO_ROOT / "templates" / template_name
@@ -886,10 +886,11 @@ class MFTDetectionTests(unittest.TestCase):
 
         whitelists = validate_mft_whitelist.read_csv(
             REPO_ROOT / "csv" / "MFT_Whitelist.csv")
-        policy = next(
+        policy, execution = (
             row for row in whitelists
-            if row["RuleID"] == unusual["RuleID"]
-            and row["Artifact"] == "MFT")
+            if row["RuleID"] == unusual["RuleID"])
+        self.assertEqual(("MFT", "Execution"), (policy["Artifact"], execution["Artifact"]))
+        self.assertEqual(policy["PathRegex"], execution["PathRegex"])
         path = re.compile(policy["PathRegex"], re.IGNORECASE)
         self.assertRegex(
             r"C:\Program Files\WindowsApps"
@@ -1010,7 +1011,7 @@ class MFTDetectionTests(unittest.TestCase):
                 self.assertTrue(row["KeywordRegex"].endswith("$"))
 
     def test_templates_add_rmm_path_context_and_approval_overlay(self):
-        for template_name in ("MFT.template", "Amcache.template"):
+        for template_name in ("MFT.template", "Amcache.template", "Execution.template"):
             with self.subTest(template=template_name):
                 template = (
                     REPO_ROOT / "templates" / template_name

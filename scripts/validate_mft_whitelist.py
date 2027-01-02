@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate path-aware MFT and Amcache whitelist policies."""
+"""Validate path-aware whitelist policies for the MFT, Amcache and Execution artifacts."""
 
 import argparse
 import csv
@@ -28,7 +28,7 @@ EXPECTED_FIELDS = (
 )
 REQUIRED_FIELDS = tuple(
     field for field in EXPECTED_FIELDS if field != "MaxFileSize")
-ALLOWED_ARTIFACTS = {"MFT", "Amcache"}
+ALLOWED_ARTIFACTS = {"MFT", "Amcache", "Execution"}
 ALLOWED_DISPOSITIONS = {"Suppress"}
 WHITELIST_ID_PATTERN = re.compile(r"^DR-MFT-WL-\d{3}$")
 RULE_ID_PATTERN = re.compile(
@@ -44,6 +44,9 @@ def read_csv(path):
 def _scope_supports_artifact(scope, artifact):
     if scope not in ALLOWED_SCOPES:
         return False
+    if artifact == "Execution":
+        # It uses the rules of the MFT artifact.
+        artifact = "MFT"
     return scope == "Both" or scope == artifact
 
 

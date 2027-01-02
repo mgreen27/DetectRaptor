@@ -33,9 +33,9 @@ CSV reader uses the five columns listed below and ignores any others.
 | TargetCost | Current count | Typical checks |
 | --- | ---: | --- |
 | `standard` | 4 | Applications, network providers |
-| `extended` | 13 | Amcache, browser history |
+| `extended` | 14 | Amcache, Prefetch and BAM, browser history |
 | `expensive` | 11 | Broad disk, event log and YARA scans |
-| `all` | 28 | Every catalog client artifact |
+| `all` | 29 | Every catalog client artifact |
 
 For example, preview the combined Amcache driver check by choosing
 `extended` and setting `ArtifactRegex` to
