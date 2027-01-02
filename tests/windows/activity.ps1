@@ -76,25 +76,23 @@ elseif ($Artifact -eq 'Execution') {
         Set-Content "$folder\disk.txt" -Encoding ascii
     diskpart.exe /s "$folder\disk.txt"
 
-    # The program loads a DLL with the name of a known tool and waits. Windows
-    # writes its Prefetch file about ten seconds after the start.
+    # The program loads a DLL with the name of a known tool and ends after three seconds.
     Copy-Item C:\Windows\System32\shfolder.dll "$folder\mimilib.dll"
-    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType ConsoleApplication -TypeDefinition @'
+    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType WindowsApplication -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Threading;
 class Tool {
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string name);
-    static void Main(string[] names) { LoadLibrary(names[0]); Thread.Sleep(12000); }
+    static void Main(string[] names) { LoadLibrary(names[0]); Thread.Sleep(3000); }
 }
 '@
-    foreach ($paths in @("$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe"),
-                       @('Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe')) {
-        foreach ($path in $paths) {
-            Copy-Item "$folder\tool.exe" $path
-            # Windows records no programs that the GitHub runner starts itself, so WMI starts them.
-            $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
-            if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
-        }
-        Start-Sleep 15
+    foreach ($path in "$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe",
+                      'Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe') {
+        Copy-Item "$folder\tool.exe" $path
+        # Windows records no programs that the GitHub runner starts itself, so WMI starts
+        # them. It also skips some if many start at the same time.
+        $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
+        if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
+        Start-Sleep 5
     }
     Remove-Item "$folder\fscan64.exe"
 }
