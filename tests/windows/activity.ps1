@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$Artifact)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) {
-    throw 'This clears the System log and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
+    throw 'This clears the System log, restarts the event log service and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
 }
 $folder = 'C:\ProgramData\DetectRaptorCheck'
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -16,6 +16,12 @@ function Install-Sysmon($Event) {
 }
 
 if ($Artifact -eq 'Evtx') {
+    # After an update of Defender its log can stay without new events until the event log
+    # service has a new process. Restart-Service ends with a timeout on Server 2022.
+    Stop-Process -Id (Get-CimInstance Win32_Service -Filter "Name='EventLog'").ProcessId -Force
+    Start-Sleep 2
+    Start-Service EventLog
+
     # Windows logs a new service with a delay. Create the one for the shadow copy first.
     sc.exe create DetectRaptorOld binPath= '%COMSPEC% /c echo old'
 
