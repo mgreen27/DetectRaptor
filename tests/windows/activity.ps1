@@ -1,9 +1,9 @@
 # Create harmless test activity for check.py. The commands only print a text,
-# the services never start, and the tools are empty files.
+# the services never start, and the tools are empty files or only wait.
 param([Parameter(Mandatory)][string]$Artifact)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) {
-    throw 'This clears the System log, restarts the event log service and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
+    throw 'This clears the System log, restarts services, adds a disk and changes audit, Sysmon, Defender and Prefetch settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
 }
 $folder = 'C:\ProgramData\DetectRaptorCheck'
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -58,6 +58,46 @@ if ($Artifact -eq 'Evtx') {
 elseif ($Artifact -eq 'NamedPipes') {
     # check.py opens the pipes, so that they still exist during the scan.
     Install-Sysmon PipeEvent
+}
+elseif ($Artifact -eq 'Execution') {
+    # Windows Server writes no Prefetch files by default, and GitHub stops the service.
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters'
+    if ((Get-ItemProperty $key).EnablePrefetcher -ne 3) {
+        Set-Service SysMain -StartupType Automatic
+        Start-Service SysMain
+        Set-ItemProperty $key EnablePrefetcher 3
+        Enable-MMAgent -ApplicationLaunchPrefetching
+        Restart-Service SysMain -Force
+        Start-Sleep 3
+    }
+
+    # A second disk
+    "create vdisk file=$folder\disk.vhdx maximum=300 type=expandable", "select vdisk file=$folder\disk.vhdx",
+        'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=Y' |
+        Set-Content "$folder\disk.txt" -Encoding ascii
+    diskpart.exe /s "$folder\disk.txt"
+
+    # The program loads a DLL with the name of a known tool and waits. Windows
+    # writes its Prefetch file about ten seconds after the start.
+    Copy-Item C:\Windows\System32\shfolder.dll "$folder\mimilib.dll"
+    Add-Type -OutputAssembly "$folder\tool.exe" -OutputType ConsoleApplication -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Threading;
+class Tool {
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string name);
+    static void Main(string[] names) { LoadLibrary(names[0]); Thread.Sleep(12000); }
+}
+'@
+    foreach ($paths in @("$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe"),
+                       @('Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe')) {
+        foreach ($path in $paths) {
+            Copy-Item "$folder\tool.exe" $path
+            # Windows records no programs that the GitHub runner starts itself, so WMI starts them.
+            $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
+            if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
+        }
+        Start-Sleep 15
+    }
+    Remove-Item "$folder\fscan64.exe"
 }
 else {
     # Two renamed programs, an unsigned DLL with the name of a Windows DLL, and tool names.

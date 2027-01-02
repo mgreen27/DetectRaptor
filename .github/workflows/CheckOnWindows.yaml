@@ -8,7 +8,7 @@ on:
       artifact:
         description: Artifact
         type: choice
-        options: [All, Evtx, NamedPipes, MFT, HijackLibsMFT, Amcache, BinaryRename]
+        options: [All, Evtx, NamedPipes, MFT, HijackLibsMFT, Amcache, Execution, BinaryRename]
       system:
         description: Windows version
         type: choice
@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        artifact: ${{ fromJSON(inputs.artifact && inputs.artifact != 'All' && format('["{0}"]', inputs.artifact) || '["Evtx", "NamedPipes", "MFT", "HijackLibsMFT", "Amcache", "BinaryRename"]') }}
+        artifact: ${{ fromJSON(inputs.artifact && inputs.artifact != 'All' && format('["{0}"]', inputs.artifact) || '["Evtx", "NamedPipes", "MFT", "HijackLibsMFT", "Amcache", "Execution", "BinaryRename"]') }}
     steps:
       - uses: actions/checkout@v7
         with:

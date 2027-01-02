@@ -64,6 +64,16 @@ EXPECTED = {
         ("pythonw.exe", "DetectRaptorCheck\\renamed.exe")],
     # Windows fills the Amcache on its own schedule.
     "Amcache": [],
+    "Execution": [
+        ("DR-MFT-XFER-002", '"Prefetch"', "C:\\PROGRAMDATA\\DETECTRAPTORCHECK\\RCLONE.EXE"),
+        ("DR-MFT-XFER-002", '"BAM"', "C:\\ProgramData\\DetectRaptorCheck\\rclone.exe"),
+        ("DR-MFT-RMM-260", '"Prefetch"', "GOTORESOLVEEXTERNALMODULEHANDLER.EXE"),
+        ("DR-MFT-DISC-002", '"Prefetch"', '"OnDisk": "No"', "FSCAN64.EXE"),
+        ("DR-MFT-DISC-002", '"BAM"', '"OnDisk": "No"', "fscan64.exe"),
+        ("DR-MFT-RMM-349", '"Prefetch"', "Y:\\NGROK.EXE"),
+        ("DR-MFT-RMM-349", '"BAM"', "Y:\\ngrok.exe"),
+        ("DR-MFT-TOOL-030", '"Prefetch"', "\\LOCALHOST\\C$\\PROGRAMDATA\\DETECTRAPTORCHECK\\SEATBELT.EXE"),
+        ("DR-MFT-TOOL-039", '"Prefetch, opened file"', "MIMILIB.DLL")],
 }
 
 # The rule of a row, and where it matched.
@@ -75,6 +85,10 @@ LABEL = {
     "BinaryRename": lambda row: (
         row["VersionInformation"]["OriginalFilename"], row["OSPath"]),
     "Amcache": lambda row: (row["RuleID"], row["OSPath"]),
+    # The source Coverage has one row without a rule.
+    "Execution": lambda row: (
+        (row["RuleID"], f"{row['OSPath']} in {row['Evidence']}") if "RuleID" in row else
+        ("Coverage", f"{row['PrefetchFiles']} Prefetch files, {row['BamEntries']} in BAM")),
 }
 
 
@@ -104,11 +118,11 @@ def collect(name, definition, parameters):
 
 
 def read_revision(name, revision):
-    """Return the artifact of another branch, tag or commit."""
+    """Return the artifact of another branch, tag or commit, or "" if it is new."""
     subprocess.run(["git", "fetch", "--quiet", "--depth=1", "--", "origin", revision],
                    cwd=ROOT, check=True)
     return subprocess.run(
-        ["git", "show", f"FETCH_HEAD:vql/{name}.yaml"], cwd=ROOT, check=True,
+        ["git", "show", f"FETCH_HEAD:vql/{name}.yaml"], cwd=ROOT,
         stdout=subprocess.PIPE, encoding="utf-8").stdout
 
 
@@ -143,6 +157,8 @@ def main():
         # The default searches the whole disk.
         parameters = ["TargetGlob=C:/{Program Files,Program Files (x86),"
                       "ProgramData,Windows/System32}/**/*.exe"]
+    elif name == "Execution":
+        parameters = ["OpenedFiles=Y"]
 
     definition = (ROOT / f"vql/{name}.yaml").read_text(encoding="utf-8")
     other = read_revision(name, revision) if revision else None
@@ -161,6 +177,8 @@ def main():
         before = Counter(map(LABEL[name], old_rows))
         difference = table("Rows only in this branch", now - before)
         difference += table(f"Rows only in {revision}", before - now)
+    elif revision:
+        report.append(f"| {revision} | No such artifact | | | |")
 
     texts = [json.dumps(row).replace("\\\\", "\\") for row in rows]
     missing = [parts for parts in EXPECTED[name]
