@@ -14,7 +14,9 @@ view of recorded paths and file metadata. The two artifacts share
    results directly. MFT is `expensive` and Amcache is `extended`.
 2. Keep `CriticalityLevel=.` for the initial pass. This parameter filters
    rule criticality by regex. A High-only filter drops Medium RMM rules
-   even when the filename match has High confidence.
+   even when the filename match has High confidence. The shipped rules are
+   High, Medium or Low. A level that selects no rule logs an error and
+   returns no rows.
 3. Leave `AllDrives` unchecked for a single-volume MFT scan. The built-in
    `Windows.NTFS.MFT` reader defaults to `C:`. Enable it to include all
    attached NTFS volumes. To compare runtimes, check the saved collection

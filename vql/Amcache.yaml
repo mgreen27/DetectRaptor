@@ -26,7 +26,7 @@ parameters:
      description: "Include keys modified strictly before this UTC time (YYYY-MM-DDThh:mm:ssZ)."
    - name: CriticalityLevel
      default: .
-     description: "Only use detections matching this regex (values can be Critical,High,Medium,Low)"
+     description: "Only use detections matching this regex. The shipped rules are High, Medium or Low."
    - name: ApprovedRMMNameRegex
      default: ^$
      description: "Optional regex matching approved RMM detection names. Must be combined with ApprovedRMMPathRegex."
@@ -466,6 +466,13 @@ sources:
             AND Scope =~ '^(Amcache|Both)$'
             AND NOT EntryType = 'Directory'
 
+      -- With no rule the name filter would accept every entry, and the empty
+      -- result would look like a clean host.
+      LET rule_count <= SELECT count() AS Rules FROM all_the_things GROUP BY 1
+      LET _ <= if(condition=NOT rule_count,
+                  then=log(level='ERROR', message='No Amcache rule matches CriticalityLevel %v',
+                           args=CriticalityLevel))
+
       LET whitelist_lookup <= memoize(
         key='LookupKey',
         query={
@@ -574,7 +581,7 @@ sources:
             else='Retained') AS Disposition
         FROM candidate_hits
 
-      SELECT * FROM if(condition=valid_dates, then=classified_hits)
+      SELECT * FROM if(condition=valid_dates AND rule_count, then=classified_hits)
       WHERE NOT SuppressWhitelisted
           OR Disposition != 'Suppressed'
 

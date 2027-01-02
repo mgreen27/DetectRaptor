@@ -675,7 +675,7 @@ sources:
       }, workers = 20 )
 
       SELECT HijackLibInfo,
-            OSPath, FileName, FileSize,
+            OSPath, FileName, FileSize, SITimestamps, FNTimestamps,
             parse_pe(file=OSPath) AS DllInfo,
             authenticode(filename=OSPath) AS DllAuthenticode,
             hash(path=OSPath) as DllHash,

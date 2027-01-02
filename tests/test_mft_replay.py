@@ -216,7 +216,10 @@ class MFTReplayTests(unittest.TestCase):
                 self.assertCountEqual(observed, expected)
 
     def mft_with_rules(self, rules, cases):
-        artifact, reader, key = self.native_inputs("MFT", cases)
+        return self.with_rules("MFT", rules, cases)
+
+    def with_rules(self, name, rules, cases):
+        artifact, reader, key = self.native_inputs(name, cases)
         table = next(p for p in artifact["parameters"] if p["name"] == "IOCs")
         data = io.StringIO()
         writer = csv.DictWriter(data, fieldnames=self.rules[0].keys())
@@ -292,6 +295,34 @@ class MFTReplayTests(unittest.TestCase):
             rules[i]["KeywordRegex"] = r"^alpha\.exe$"
         artifact, reader, key = self.mft_with_rules(
             rules, [dict(OSPath=r"C:\Test\alpha.exe", EntryType="File")])
+        result = collect(artifact, reader)
+        self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
+                              [(0, "rule-0"), (0, "rule-1000")])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_level_without_rules_logs_an_error_and_skips_the_reader(self):
+        # No shipped rule is Critical. An empty result must not pass for a clean host.
+        for name in ("MFT", "Amcache"):
+            with self.subTest(artifact=name):
+                artifact, reader, _ = self.native_inputs(
+                    name, [dict(OSPath=r"C:\Test\mimikatz.exe", EntryType="File")])
+                reader["sources"][0]["query"] += (
+                    " AND log(level='ERROR', message='Unexpected reader call')")
+                with self.assertRaises(AssertionError) as raised:
+                    collect(artifact, reader, args={"CriticalityLevel": "^Critical$"})
+                self.assertIn(f"No {name} rule matches CriticalityLevel ^Critical$", str(raised.exception))
+                self.assertNotIn("Unexpected reader call", str(raised.exception))
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_amcache_custom_table_above_stored_row_limit_still_matches(self):
+        # A stored result on disk counts as false in a condition.
+        rules = [dict(self.rules[0], RuleID=f"rule-{i}", Scope="Amcache", EntryType="File",
+                      KeywordRegex=f"^unused{i}$", PathRegex=".", IgnoreRegex="")
+                 for i in range(1001)]
+        for i in (0, 1000):
+            rules[i]["KeywordRegex"] = r"^alpha\.exe$"
+        artifact, reader, key = self.with_rules(
+            "Amcache", rules, [dict(OSPath=r"C:\Test\alpha.exe", EntryType="File")])
         result = collect(artifact, reader)
         self.assertCountEqual([(r[key], r["RuleID"]) for r in result],
                               [(0, "rule-0"), (0, "rule-1000")])

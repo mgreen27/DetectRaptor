@@ -8,7 +8,7 @@ The EVTX, PSReadLine and ISEAutoSave artifacts share [Eventlogs.csv](../csv/Even
 - PowerShell-source rows: **16**
 - Updated generator output for PSReadLine: **16** rows; selection is parsed from the `eventlog` column.
 - Updated generator output for ISEAutoSave: **16** rows; it uses the same parsed-field selector.
-- CSV SHA-256 `5d4fa5696660f1d92a0ec6e75fae106404b8796c09b66ab8b2d8d6703729546a`
+- CSV SHA-256 `b470dde96be7d8202f0c18c15b5f6371a922843c4fa8d36cd0a1219a92121b09`
 
 Regenerate all three artifacts from the scripts directory after editing the CSV.
 
@@ -309,7 +309,7 @@ adfind|adget|dsquery|nltest
 **Current detection regex**
 
 ```regex
-fscan.exe|netscan|nmap.exe|massscan.exe|SharpShares|PingCastle
+fscan(?:32|64|[_-][\w.-]*)?\.exe|netscan|nmap.exe|masss?can(?:_GUI)?\.exe|SharpShares|PingCastle
 ```
 
 **Current whitelist / ignore regex**
@@ -318,7 +318,7 @@ fscan.exe|netscan|nmap.exe|massscan.exe|SharpShares|PingCastle
 <none>
 ```
 
-**Assessment:** `massscan.exe` appears to be a typo for `masscan.exe`; `netscan` may be authorized inventory software. Substrings lack process boundaries.
+**Assessment:** The `masscan.exe` spelling is fixed and `Massscan_GUI.exe` is covered. `fscan` also matches its release names, such as `fscan64.exe`. `netscan` may be authorized inventory software. Substrings lack process boundaries.
 
 **Proposed detection candidate**
 
@@ -425,7 +425,7 @@ syswow64
 **Current detection regex**
 
 ```regex
-echo|COMSPEC|powershell|ADMIN\\$|C\\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
+echo|COMSPEC|powershell|\\(?:ADMIN|[A-Z])\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
 ```
 
 **Current whitelist / ignore regex**
@@ -434,7 +434,7 @@ echo|COMSPEC|powershell|ADMIN\\$|C\\$|cmd\.exe|MiniDump|lsass\.exe|BTOBTO|Sliver
 <none>
 ```
 
-**Assessment:** Event ID 7045 is useful, but `echo` is extremely broad and the rule does not constrain matches to the service image path.
+**Assessment:** Service images on administrative shares (`ADMIN$`, `C$` and other drive letters) match. Event ID 7045 is useful, but `echo` is extremely broad and the rule does not constrain matches to the service image path.
 
 **Proposed detection candidate**
 

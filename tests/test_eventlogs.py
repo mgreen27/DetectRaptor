@@ -758,6 +758,35 @@ class EventlogsDetectionTests(unittest.TestCase):
                 expected_hits)
         return history, autosave
 
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_service_image_on_an_administrative_share(self):
+        rule_id = "win_sus_service"
+        self.assert_evtx_matches([
+            ("system", 7045, r"\\192.0.2.10\ADMIN$\a1b2c3d.exe", rule_id),
+            ("system", 7045, r"\\127.0.0.1\C$\Windows\Temp\tool.exe", rule_id),
+            ("system", 7045, r"\\host.example\d$\tool.exe", rule_id),
+            # Managed service accounts also end in a dollar sign.
+            ("system", 7045, r"C:\Program Files\Vendor\agent.exe EXAMPLE\gmsaSvc$", None),
+            ("system", 7045, r"C:\Windows\System32\drivers\admin.sys", None),
+            ("system", 7036, r"\\192.0.2.10\ADMIN$\a1b2c3d.exe", None),
+        ])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_scanner_executable_names(self):
+        rule_id = "win_enumeration_execution"
+        self.assert_evtx_matches([
+            ("security", 4688, "fscan.exe -h 192.0.2.0/24", rule_id),
+            ("security", 4688, r"C:\Temp\fscan32.exe -h 192.0.2.0/24", rule_id),
+            ("security", 4688, "fscan64.exe -h 192.0.2.0/24", rule_id),
+            ("security", 4688, "fscan_2.2.2_windows_x64.exe -h 192.0.2.0/24", rule_id),
+            ("security", 4688, "fscanner.exe", None),
+            ("security", 4688, r"C:\Temp\masscan.exe -p445 192.0.2.0/24", rule_id),
+            ("security", 4688, "massscan.exe -p445 192.0.2.0/24", rule_id),
+            ("security", 4688, "Massscan_GUI.exe", rule_id),
+            ("security", 4688, "mass_scan.exe", None),
+            ("security", 4688, "masscanXexe", None),
+        ])
+
     def test_event_log_clear_covers_security_and_system_logs(self):
         rule = self.rules["win_eventlog_clear"]
         self.assertEqual(
