@@ -45,8 +45,9 @@ Compare `Name` and `OSPath` with `VersionInformation.OriginalFilename` and
 `VersionInformation.InternalName`. The query compares the embedded names
 against `VersionInfoTable` and reports a file whose basename is not a usual
 name of that tool. `7z.exe` renamed to `net.exe` is reported even though
-`net.exe` is another listed name. A separate check covers selected System32
-accessibility and display utilities.
+`net.exe` is another listed name. A tool with several usual names has one row
+for each of them. `ANY` reports the tool under every name. A separate check
+covers selected System32 accessibility and display utilities.
 
 For a file called `helper.exe` with original filename `7z.exe`, compare
 `Hash`, `Size` and the parent directory with the expected software package.
@@ -72,6 +73,11 @@ as `C:\Windows\WinSxS` and `C:\Windows\SoftwareDistribution`.
 - Compare `OSPath` with `HijackLibInfo.ExpectedLocation`. The query
   excludes expected parent directories, including per-user paths. Numeric
   NT volume roots can match paths without a specified drive letter.
+- Docker and containerd keep a copy of Windows in each image layer. The query
+  compares files in a layer as if its `Files` folder was `C:\`, and counts
+  `System32\forwarders` in an image as `System32`. An unexpected DLL inside an
+  image is still reported, with its full path on the host. Files that a running
+  container changes are in a virtual disk, which this artifact doesn't read.
 - Outside expected directories, signer suppression requires a trusted
   signature naming the expected vendor or a supported alias. For certificate
   subjects the common name or organization must match. A vendor string in

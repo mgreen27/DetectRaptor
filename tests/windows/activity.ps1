@@ -54,12 +54,16 @@ elseif ($Artifact -eq 'NamedPipes') {
     Install-Sysmon PipeEvent
 }
 else {
-    # A renamed Windows program, an unsigned DLL with the name of a Windows DLL, and tool names.
+    # Two renamed programs, an unsigned DLL with the name of a Windows DLL, and tool names.
     Copy-Item C:\Windows\System32\rundll32.exe "$folder\net.exe"
+    Copy-Item "$(Split-Path (Get-Command python).Source)\pythonw.exe" "$folder\renamed.exe"
     Add-Type -TypeDefinition 'public class DetectRaptorCheck {}' -OutputAssembly "$folder\version.dll"
     foreach ($name in 'gosecretsdump_win_v0.4.0.exe', 'fscan64.exe', 'DeadPotato-NET4.exe', 'systeminformer-4.0.0-release-setup.exe') {
         Set-Content "$folder\$name" 'Empty test file'
     }
+    # A common script name, which only counts in the folder of the tool.
+    New-Item -ItemType Directory -Force "${env:ProgramFiles(x86)}\RemotePulseAgent" | Out-Null
+    Set-Content "${env:ProgramFiles(x86)}\RemotePulseAgent\install.ps1" 'Empty test file'
     # The MFT is read from the disk.
     Write-VolumeCache C
 }

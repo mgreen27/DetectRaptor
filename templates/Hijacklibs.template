@@ -69,10 +69,18 @@ sources:
         FROM parse_csv(filename=AllCsv,accessor='data')
         WHERE DllName AND NOT DllName =~ '''[\\/]'''
     
+      -- The Files folder of a Docker or containerd image layer is the system
+      -- drive of the image. Compare its files with the locations on C:.
+      -- Windows images keep a few System32 DLLs in a forwarders folder.
+      LET ImagePath(Path) = regex_replace(source=Path,
+            re='''^.+\\(?:windowsfilter\\[0-9a-f]{64}|io\.containerd\.snapshotter\.v1\.windows\\snapshots\\[0-9]+)''' +
+               '''\\(?:UtilityVM\\)?Files\\(?:(Windows\\System32\\)forwarders\\)?''',
+            replace='''C:\$1''')
+
       -- Normalize the comparison path only. Preserve OSPath for evidence and PE reads.
       -- Numeric NT volume roots can stand in for a drive on relative
       -- feed paths. Do not infer a particular letter for drive-specific rules.
-      LET LocalPath(Path) = regex_replace(source=regex_replace(source=Path,
+      LET LocalPath(Path) = regex_replace(source=regex_replace(source=ImagePath(Path=Path),
             re='''^\\Device\\HarddiskVolume[0-9]+\\''', replace='\\'),
             re='''^(?:\\\\[?.]\\|\\\?\?\\)(?:Volume\{[0-9a-f-]+\})?''', replace='')
       LET Parent(Path) = regex_replace(
@@ -85,7 +93,8 @@ sources:
             LastModified0x10,LastAccess0x10,LastRecordChange0x10,Created0x10,
             LastModified0x30,LastAccess0x30,LastRecordChange0x30,Created0x30
         FROM Artifact.Windows.NTFS.MFT(FileRegex='^(' + join(array=IocCsv.LiteralName,sep='|') + ')$')
-        WHERE NOT OSPath =~ GlobalPathExclusions
+        WHERE NOT (OSPath =~ GlobalPathExclusions
+            OR LocalPath(Path=OSPath) =~ GlobalPathExclusions)
       
       LET hits= SELECT * FROM foreach(row=dllname_hits,query={
             SELECT 

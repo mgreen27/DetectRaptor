@@ -76,5 +76,17 @@ ANY,action1_remote.exe,action1_remote.exe,Endpoint Agent,Action1 agent
 ANY,Defender Control,Defender Control,Windows Defender Control,Windows Defender Control
 ANY,NirCmd,NirCmd.exe,Nir Sofer,nircmd.exe
 ANY,NSudo,NSudo.exe,NSudo for Windows,Nsudo
-ANY,Python Application,pythonw.exe,Python,Python 3.10.0 packaged with DWAgent - possibly noisy.
+pythonw.exe,Python Application,pythonw.exe,Python,Renamed copies. DWAgent ships Python 3.10.0 as dwagent.exe.
+pythonw3.8.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.8
+idle3.8.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.8
+pythonw3.9.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.9
+idle3.9.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.9
+pythonw3.10.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.10
+idle3.10.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.10
+pythonw3.11.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.11
+idle3.11.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.11
+pythonw3.12.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.12
+idle3.12.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.12
+pythonw3.13.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.13
+idle3.13.exe,Python Application,pythonw.exe,Python,Microsoft Store package of Python 3.13
 ANY,LinkShares.exe,LinkShares.exe,LinkShares,Observed in field deploying ransomware.
