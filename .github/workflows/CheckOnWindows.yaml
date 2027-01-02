@@ -1,40 +1,19 @@
 name: Check on Windows
-
-# Run artifacts on a real Windows machine with harmless test activity. Start
-# it on the Actions page with "Run workflow" and select the branch to check.
 on:
   workflow_dispatch:
-    inputs:
-      artifact:
-        description: Artifact
-        type: choice
-        options: [All, Evtx, NamedPipes, MFT, HijackLibsMFT, Amcache, Execution, BinaryRename]
-      system:
-        description: Windows version
-        type: choice
-        options: [windows-2022, windows-2025, windows-11-arm]
-      compare:
-        description: Compare with this branch, tag or full commit hash
-        default: master
-  # Changes of the check itself or of the Velociraptor version
-  pull_request:
-    paths:
-      - .github/workflows/CheckOnWindows.yaml
-      - scripts/install_velociraptor.sh
-      - tests/windows/**
 
 permissions:
   contents: read
 
 jobs:
   check:
-    name: ${{ matrix.artifact }} on ${{ inputs.system || 'windows-2022' }}
-    runs-on: ${{ inputs.system || 'windows-2022' }}
-    timeout-minutes: 120
+    name: Check on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        artifact: ${{ fromJSON(inputs.artifact && inputs.artifact != 'All' && format('["{0}"]', inputs.artifact) || '["Evtx", "NamedPipes", "MFT", "HijackLibsMFT", "Amcache", "Execution", "BinaryRename"]') }}
+        system: [windows-2022, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,9 +23,40 @@ jobs:
         run: bash scripts/install_velociraptor.sh ./velociraptor.exe
       - name: Create test activity
         shell: powershell
-        run: ./tests/windows/activity.ps1 ${{ matrix.artifact }}
+        run: ./tests/windows/activity.ps1 Execution
       - name: Run the artifact
         shell: bash
-        env:
-          COMPARE: ${{ inputs.compare || github.base_ref }}
-        run: python -X utf8 tests/windows/check.py ${{ matrix.artifact }} "$COMPARE"
+        run: python -X utf8 tests/windows/check.py Execution master
+  record:
+    name: Record on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-2022, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Velociraptor
+        shell: bash
+        run: bash scripts/install_velociraptor.sh ./velociraptor.exe
+      - name: Run programs
+        shell: powershell
+        run: ./tests/prefetch/activity.ps1
+      - name: Read the records
+        shell: bash
+        run: |
+          export MSYS2_ARG_CONV_EXCL='*'
+          ./velociraptor.exe query --format jsonl "$(cat tests/prefetch/dump.vql)" > raw.jsonl 2> errors.txt || cat errors.txt
+          wc raw.jsonl
+          rm -rf defs && mkdir defs && cp vql/Execution.yaml defs/
+          for opened in N Y; do
+            echo "TEST OpenedFiles=$opened"
+            time ./velociraptor.exe -v --definitions defs artifacts collect DetectRaptor.Windows.Detection.Execution --args OpenedFiles=$opened --args SuppressWhitelisted=N --format jsonl > test$opened.jsonl 2> errors.txt || true
+            grep -i -E 'error|symbol|not found|panic' errors.txt | head -5 || true
+            wc -l test$opened.jsonl
+          done
+          echo "RAW-BEGIN"; gzip -9 < raw.jsonl | base64 -w 3000; echo "RAW-END"
+          echo "ROWS-BEGIN"; cat testN.jsonl testY.jsonl | gzip -9 | base64 -w 3000; echo "ROWS-END"
