@@ -142,7 +142,8 @@ sources:
                     EntryType=EntryType,
                     Source=Source,
                     SourceID=SourceID,
-                    StringHit=parse_string_with_regex(string=FileName,regex='(' + KeywordRegex + ')' ).g1,
+                    StringHit=parse_string_with_regex(string=FileName,
+                        regex='(' + FirstPassRegexTerms(Patterns=[KeywordRegex, ]).Term[0] + ')').g1,
                     Criticality=Criticality
                         ) as Detection,
                 if(condition=OSPath =~ '''\\<Err\>|\\<UnknownEntry\>|\\<Parent ''',
