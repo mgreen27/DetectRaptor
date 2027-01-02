@@ -1,0 +1,7 @@
+
+LET Programs = SELECT OSPath FROM glob(globs='C:/Windows/Prefetch/MASSCAN*.pf')
+SELECT * FROM chain(
+  a={ SELECT 'PF' AS Kind, * FROM foreach(row=Programs, query={ SELECT get(field='Path') AS Path, RunCount, filter(list=FilesAccessed, regex='MASSCAN') AS Files FROM prefetch(filename=OSPath) }) },
+  b={ SELECT 'BAM' AS Kind, Name FROM glob(accessor='registry', globs='HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Services/{bam,dam}/State/UserSettings/*/*') WHERE Name =~ 'masscan' },
+  c={ SELECT 'LINK' AS Kind, Name, SymlinkTarget FROM winobj() WHERE Name =~ '^.GLOBAL...[A-Z]:$' },
+  d={ SELECT 'DISK' AS Kind, DeviceID, DriveType, VolumeSerialNumber, FileSystem FROM wmi(query='SELECT DeviceID, VolumeSerialNumber, DriveType, FileSystem FROM Win32_LogicalDisk') })

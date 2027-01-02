@@ -545,14 +545,14 @@ sources:
               split(sep_string='\\', string=SymlinkTarget)[-1] AS Disk
           FROM winobj()
           WHERE Name =~ '''^\\GLOBAL\?\?\\[A-Z]:$'''
-              AND SymlinkTarget =~ '''^\\Device\\HarddiskVolume[0-9]+$'''
+              AND SymlinkTarget =~ '''^\\Device\\(HarddiskVolume|CdRom)[0-9]+$'''
         })
         ORDER BY Drive DESC
       LET drive_lookup <= to_dict(item={
           SELECT lowcase(string=Disk) AS _key, Drive AS _value FROM drives })
 
       LET PathParts(Path) = parse_string_with_regex(string=Path,
-        regex='''(?i)^\\(VOLUME\{[0-9a-f]+-0*|DEVICE\\)(?P<Disk>[0-9a-f]+|HARDDISKVOLUME[0-9]+)\}?(?P<Rest>\\.*)$''')
+        regex='''(?i)^\\(VOLUME\{[0-9a-f]+-0*|DEVICE\\)(?P<Disk>[0-9a-f]+|(HARDDISKVOLUME|CDROM)[0-9]+)\}?(?P<Rest>\\.*)$''')
       LET _DosPath(Path, Parts) = get(item=drive_lookup,
             field=lowcase(string=Parts.Disk || '')) + Parts.Rest
         || regex_replace(source=Path, re='''(?i)^\\DEVICE\\MUP(\\;[^\\]+)*''', replace='\\')
