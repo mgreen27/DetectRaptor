@@ -85,10 +85,13 @@ If a process is still running, collect memory evidence before checking disk.
 
 ## Count targets and interpret matches
 
-`NumberOfHits` defaults to `1` per file or process. Increase it on a narrow
-target when additional matching strings or offsets matter. Preserve
-`Rule`, `Meta`, `YaraString` and `HitOffset` for each hit. Count distinct
-paths or process instances separately from hit rows.
+`NumberOfHits` is the number of hits to report for each matching rule of a
+file or process. The default of `1` returns one row for every matching rule.
+Increase it on a narrow target when additional matching strings or offsets
+matter. Above `1`, clients up to 0.77.6 miss the other matching rules when
+the first one has fewer hits than the limit, so keep the default scan for the
+full list of rules. Preserve `Rule`, `Meta`, `YaraString` and `HitOffset` for
+each hit. Count distinct paths or process instances separately from hit rows.
 
 In the [inert file replay](../tests/test_yarafile_cache.py), two files each
 contain the same marker at byte offsets 3 and 10. The default scan returns

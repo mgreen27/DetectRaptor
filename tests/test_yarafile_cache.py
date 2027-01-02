@@ -37,8 +37,9 @@ class FileYaraTests(unittest.TestCase):
         before, loop = source.split("FROM foreach(row=files", 1)
         self.assertRegex(before, r"LET RuleText <= read_file\(")
         self.assertNotIn("read_file(", loop)
-        self.assertIn("rules=RuleText", loop)
-        self.assertIn("vars=dict(filepath=str(str=OSPath))", loop)
+        self.assertIn("FROM RuleHits", loop)
+        self.assertIn("rules=RuleText", before)
+        self.assertIn("vars=dict(filepath=str(str=OSPath))", before)
 
     def replay(self, platform, *, uploads=False):
         with tempfile.TemporaryDirectory() as directory:

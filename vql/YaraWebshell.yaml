@@ -37,7 +37,7 @@ parameters:
     type: timestamp
     description: Search for events before this date.
   - name: NumberOfHits
-    description: This artifact will stop by default at one hit. This setting allows additional hits.
+    description: Hits to report for each matching rule of a file. Above one, clients up to 0.77.6 can miss other matching rules.
     default: 1
     type: int
   - name: ContextBytes
@@ -79,6 +79,29 @@ sources:
             OR time_test(stamp=Ctime)
             OR time_test(stamp=Btime))
 
+      -- Report up to NumberOfHits hits for each matching rule. Newer clients
+      -- count the hits of all rules together, so read many and keep the first
+      -- ones of each rule. Clients up to 0.77.6 report every matching rule at
+      -- one hit, but can miss some of them above that.
+      LET CountsAllRules <= version(plugin="yara") > 2
+      LET HitLimit <= if(condition=NumberOfHits > 0, then=NumberOfHits, else=1)
+      LET Scan(Number) = SELECT * FROM yara(
+          rules=YaraRules, files=OSPath, context=ContextBytes, number=Number,
+          vars=dict(filepath=str(str=OSPath)))
+      LET RuleHits = SELECT * FROM if(
+        condition=CountsAllRules,
+        then={
+          SELECT * FROM foreach(
+            row={
+              SELECT enumerate(items=dict(
+                  File=File, Rule=Rule, Tags=Tags, Meta=Meta, String=String)) AS Hits
+              FROM Scan(Number=100000)
+              GROUP BY Rule
+            },
+            query={ SELECT * FROM foreach(row=Hits[:HitLimit]) })
+        },
+        else={ SELECT * FROM Scan(Number=HitLimit) })
+
       -- scan files and prepare hit metadata
       LET hits = SELECT * FROM foreach(row=files,
             query={
@@ -101,9 +124,7 @@ sources:
                                     then= Size,
                                     else= String.Offset + ContextBytes) ]
                             )) as HitContext
-                FROM yara(rules=YaraRules,files=OSPath,
-                  context=ContextBytes,number=NumberOfHits,
-                  vars=dict(filepath=str(str=OSPath)) )
+                FROM RuleHits
                })
 
       -- upload files if selected
