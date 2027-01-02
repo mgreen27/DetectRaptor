@@ -342,7 +342,11 @@ For example, a broad executable rule limited to AppData can admit
 produce the AppData finding. The AnyDesk rule keeps its separate RuleID.
 Maintain one row per rule in the CSV. Escape literal dots as `\.` in
 versions, addresses, directory names and extensions. The two artifacts
-share those expressions. The grouped scan applies only to MFT.
+share those expressions.
+
+Amcache groups its rules in the same way. A group is checked when its combined
+regex matches the entry name or the original file name. The reader filter
+keeps every expression, because a hive has far fewer entries than an MFT.
 
 The **File match summary** notebook groups results by `Fqdn` and `OSPath` and
 aggregates:

@@ -8,7 +8,8 @@ description: |
    - Edit one rule per row in csv/Eventlogs.csv and regenerate this artifact.
    - A decimal eventid matches that exact event ID. Regexes are also supported.
    - Use DetectionRegex to select rule IDs before scanning logs.
-   - Rules with the same log glob share one scan. Each hit keeps its own ID.
+   - Each log is read once with every rule that applies to it. Each hit keeps
+     its own rule ID.
    - Detection.IgnoreRegex contains the rule's exclusion expression, or an
      empty string when the rule has no exclusion.
    - Detection.HitString lists distinct matches in first-seen order, preserving
@@ -55,34 +56,71 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
+      -- Keep large custom tables in memory. Stored results of more than
+      -- 1,000 rows move to disk by default and can't be used as a list.
+      LET VQL_MATERIALIZE_ROW_LIMIT <= 100000
+
       -- parse_csv returns decimal IDs as integers. Anchor them once for both
       -- filters and keep the decimal ID in the detection.
       LET EventIdPattern(Value) = if(condition=typeof(value=Value) = 'int',
           then='^' + str(str=Value) + '$', else=Value)
 
       -- Filter by stable ID before building any scan or combined expression.
-      LET Scans <= SELECT eventlog AS LogPattern,
-          enumerate(items=dict(
-              EventIdRegex=EventIdPattern(Value=eventid),
-              Rule=dict(Name=name, EventId=str(str=eventid), Regex=rule,
-                  IgnoreRegex=ignore, ID=id))) AS Rules
+      LET Selected <= SELECT eventlog AS LogPattern,
+          EventIdPattern(Value=eventid) AS EventIdRegex,
+          dict(Name=name, EventId=str(str=eventid), Regex=rule,
+              IgnoreRegex=ignore, ID=id) AS Rule
         FROM parse_csv(accessor='data', filename=IOCs)
         WHERE NOT DetectionRegex OR id =~ DetectionRegex
-        GROUP BY eventlog
 
 %regex_prefilter%
 
 %unique_hits%
 
-      -- Use the group's event IDs and patterns only to shortlist events.
-      -- EvtxHunter searches these three fields in this order.
+      -- Several patterns can match one log. Find the patterns of each log
+      -- first, so that every log is read once with all of its rules. Shadow
+      -- copies of a log have the same name. Listing them needs the accessor
+      -- and the age limit that EvtxHunter uses.
+      LET VSS_MAX_AGE_DAYS <= VSSAnalysisAge
+      LET LogGlob = 'C:\\Windows\\System32\\Winevt\\Logs\\*'
+      LET LogMatches = SELECT * FROM foreach(
+          row={ SELECT LogPattern FROM Selected GROUP BY LogPattern },
+          query={
+              SELECT lowcase(string=Name) AS LogName, LogPattern
+              FROM glob(globs=LogGlob + LogPattern + '*',
+                  accessor=if(condition=VSSAnalysisAge > 0, then='ntfs_vss', else='auto'))
+              GROUP BY LogName
+          })
+      LET Logs = SELECT LogName, enumerate(items=LogPattern) AS Patterns
+        FROM LogMatches
+        GROUP BY LogName
+
+      -- Logs with the same patterns have the same rules and share one scan.
+      LET LogSets = SELECT enumerate(items=LogName) AS LogNames,
+          filter(list=Selected, condition='r=>r.LogPattern IN Patterns') AS Rules
+        FROM Logs
+        GROUP BY join(array=Patterns, sep='|')
+
+      -- Group the text patterns by event ID. One expression for all rules is
+      -- slow on large script blocks, and most events only need a few of them.
+      LET TextFilters(Rules) = SELECT EventIdRegex,
+          CandidateRegex(Patterns=enumerate(items=Rule.Regex)) AS TextRegex
+        FROM foreach(row=Rules)
+        GROUP BY EventIdRegex
+      LET Scans <= SELECT LogNames, Rules, TextFilters(Rules=Rules) AS Filters
+        FROM LogSets
+
+      -- Shortlist the events whose text matches a pattern for their event ID.
+      -- EvtxHunter returns these three text fields.
       LET Candidates = SELECT *,
           format(format='%v %v %v', args=[EventData, get(field='UserData'), Message]) AS SearchText
         FROM Artifact.Windows.EventLogs.EvtxHunter(
-            EvtxGlob='C:\\Windows\\System32\\Winevt\\Logs\\*' + LogPattern + '*',
-            IdRegex=CandidateRegex(Patterns=Rules.EventIdRegex),
-            IocRegex=CandidateRegex(Patterns=Rules.Rule.Regex),
+            EvtxGlob=LogGlob,
+            PathRegex='''[\\/](?:\Q''' + join(array=LogNames, sep='''\E|\Q''') + '''\E)$''',
+            IdRegex=CandidateRegex(Patterns=Filters.EventIdRegex),
             DateBefore=DateBefore, DateAfter=DateAfter, VSSAnalysisAge=VSSAnalysisAge)
+        WHERE filter(list=Filters, condition='f=>str(str=EventID) =~ f.EventIdRegex
+            AND SearchText =~ f.TextRegex')
 
       -- A literal backslash in a JSON field is doubled. Keep those pairs
       -- intact and decode only statement boundaries in the structured fields.

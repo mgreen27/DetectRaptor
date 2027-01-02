@@ -38,8 +38,8 @@ settings do not filter history or autosave files.
 
 ## Read a shared scan
 
-Evtx groups selected rules that use the same log pattern. It then checks
-the event ID, match and exclusion for each rule separately. The
+Evtx reads each log once with all selected rules that apply to it. It then
+checks the event ID, match and exclusion for each rule separately. The
 [replay](../tests/test_evtx_differential.py) includes a synthetic Security
 event 4688 containing `NMAP.EXE RcLoNe rsync RcLoNe rclone nltest`.
 
