@@ -6,25 +6,22 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  gaps:
     name: ${{ matrix.system }} ${{ matrix.try }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        system: [windows-2022, windows-2025, windows-11-arm]
-        try: [1, 2, 3, 4]
+        include:
+          - { system: windows-2022, try: 1 }
+          - { system: windows-2022, try: 2 }
+          - { system: windows-2025, try: 1 }
+          - { system: windows-11-arm, try: 1 }
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Install Velociraptor
-        shell: bash
-        run: bash scripts/install_velociraptor.sh ./velociraptor.exe
-      - name: Create test activity
+      - name: Run programs
         shell: powershell
-        run: ./tests/windows/activity.ps1 Execution
-      - name: Run the artifact
-        shell: bash
-        run: python -X utf8 tests/windows/check.py Execution master
+        run: ./tests/prefetch/gaps.ps1
