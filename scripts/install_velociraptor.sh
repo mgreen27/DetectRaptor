@@ -3,10 +3,13 @@
 set -euo pipefail
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-asset=velociraptor-v0.77.3-linux-amd64-musl.gz
-sha256=b4699d7ecfd5c0d656d86379e41f0eb34b0f12c3cb45398f1e747f10844d7930
+version=0.77.6
+# Hash of the unpacked binary on https://docs.velociraptor.app/downloads/
+sha256=ebe1cb211a04037bd232c1f6e4931b5b57caf55506c653e4c8d2a515e062b29d
 curl -fsSL --retry 3 --max-time 120 \
-  "https://github.com/Velocidex/velociraptor/releases/download/v0.77.3/$asset" -o "$tmp/vr.gz"
-echo "$sha256  $tmp/vr.gz" | sha256sum -c -
-gzip -dc "$tmp/vr.gz" > "$1"
+  "https://github.com/Velocidex/velociraptor/releases/download/v$version/velociraptor-v$version-linux-amd64-musl.gz" \
+  -o "$tmp/vr.gz"
+gzip -dc "$tmp/vr.gz" > "$tmp/vr"
+echo "$sha256  $tmp/vr" | sha256sum -c -
+mv "$tmp/vr" "$1"
 chmod 700 "$1"

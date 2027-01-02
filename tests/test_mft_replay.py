@@ -281,6 +281,9 @@ class MFTReplayTests(unittest.TestCase):
         patterns = {rule["RuleID"]: rule["KeywordRegex"] for rule in rules}
         for row in result:
             self.assertEqual(row["Detection"]["KeywordRegex"], patterns[row["RuleID"]])
+            # The open literal of rule-23 must not hide the matched text.
+            self.assertEqual(row["Detection"]["StringHit"].lower(),
+                             "beta.exe" if row["RuleID"] == "rule-23" else "alpha.exe")
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_mft_custom_table_above_stored_row_limit_still_matches(self):
