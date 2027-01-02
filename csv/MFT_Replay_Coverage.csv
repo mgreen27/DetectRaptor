@@ -16,8 +16,8 @@ DR-MFT-TOOL-006,COVERAGE-DR-MFT-TOOL-006,MFT,File,crackmapexec.exe,C:\Replay\cra
 DR-MFT-TOOL-006,COVERAGE-DR-MFT-TOOL-006-Amcache,Amcache,File,crackmapexec.exe,C:\Replay\crackmapexec.exe,True,
 DR-MFT-TOOL-007,COVERAGE-DR-MFT-TOOL-007,MFT,File,DeadPotato.exe,C:\Replay\DeadPotato.exe,True,
 DR-MFT-TOOL-007,COVERAGE-DR-MFT-TOOL-007-Amcache,Amcache,File,DeadPotato.exe,C:\Replay\DeadPotato.exe,True,
-DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008,MFT,File,DefenderControl.exe,C:\Replay\DefenderControl.exe,True,DR-MFT-EVA-001
-DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008-Amcache,Amcache,File,DefenderControl.exe,C:\Replay\DefenderControl.exe,True,DR-MFT-EVA-001
+DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008,MFT,File,Disable Defender.exe,C:\Replay\Disable Defender.exe,True,
+DR-MFT-TOOL-008,COVERAGE-DR-MFT-TOOL-008-Amcache,Amcache,File,Disable Defender.exe,C:\Replay\Disable Defender.exe,True,
 DR-MFT-TOOL-009,COVERAGE-DR-MFT-TOOL-009,MFT,File,Direct HTTP Tunnel.exe,C:\Replay\Direct HTTP Tunnel.exe,True,
 DR-MFT-TOOL-009,COVERAGE-DR-MFT-TOOL-009-Amcache,Amcache,File,Direct HTTP Tunnel.exe,C:\Replay\Direct HTTP Tunnel.exe,True,
 DR-MFT-TOOL-010,COVERAGE-DR-MFT-TOOL-010,MFT,File,DomainPasswordSpray.ps1,C:\Replay\DomainPasswordSpray.ps1,True,
@@ -80,8 +80,8 @@ DR-MFT-TOOL-038,COVERAGE-DR-MFT-TOOL-038,MFT,File,vulnrecon.exe,C:\Replay\vulnre
 DR-MFT-TOOL-038,COVERAGE-DR-MFT-TOOL-038-Amcache,Amcache,File,vulnrecon.exe,C:\Replay\vulnrecon.exe,True,
 DR-MFT-XFER-001,COVERAGE-DR-MFT-XFER-001,MFT,File,OneDrive.exe,C:\Replay\OneDrive.exe,True,
 DR-MFT-XFER-001,COVERAGE-DR-MFT-XFER-001-Amcache,Amcache,File,OneDrive.exe,C:\Replay\OneDrive.exe,True,
-DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039,MFT,File,mimikatz.exe,C:\Replay\mimikatz.exe,True,
-DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039-Amcache,Amcache,File,mimikatz.exe,C:\Replay\mimikatz.exe,True,
+DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039,MFT,File,mimilove.exe,C:\Replay\mimilove.exe,True,
+DR-MFT-TOOL-039,COVERAGE-DR-MFT-TOOL-039-Amcache,Amcache,File,mimilove.exe,C:\Replay\mimilove.exe,True,
 DR-MFT-CRED-001,COVERAGE-DR-MFT-CRED-001,MFT,File,AccountRestore.exe,C:\Replay\AccountRestore.exe,True,
 DR-MFT-CRED-001,COVERAGE-DR-MFT-CRED-001-Amcache,Amcache,File,AccountRestore.exe,C:\Replay\AccountRestore.exe,True,
 DR-MFT-CRED-002,COVERAGE-DR-MFT-CRED-002,MFT,File,procdump.exe,C:\Replay\procdump.exe,True,
@@ -92,8 +92,8 @@ DR-MFT-CRED-004,COVERAGE-DR-MFT-CRED-004,MFT,File,Potato.exe,C:\Replay\Potato.ex
 DR-MFT-CRED-004,COVERAGE-DR-MFT-CRED-004-Amcache,Amcache,File,Potato.exe,C:\Replay\Potato.exe,True,
 DR-MFT-CRED-005,COVERAGE-DR-MFT-CRED-005,MFT,File,PetitPotam.exe,C:\Replay\PetitPotam.exe,True,
 DR-MFT-CRED-005,COVERAGE-DR-MFT-CRED-005-Amcache,Amcache,File,PetitPotam.exe,C:\Replay\PetitPotam.exe,True,
-DR-MFT-CRED-006,COVERAGE-DR-MFT-CRED-006,MFT,File,gosecretsdump_win_v0A3A1.exe,C:\Replay\gosecretsdump_win_v0A3A1.exe,True,
-DR-MFT-CRED-006,COVERAGE-DR-MFT-CRED-006-Amcache,Amcache,File,gosecretsdump_win_v0A3A1.exe,C:\Replay\gosecretsdump_win_v0A3A1.exe,True,
+DR-MFT-CRED-006,COVERAGE-DR-MFT-CRED-006,MFT,File,gosecretsdump.exe,C:\Replay\gosecretsdump.exe,True,
+DR-MFT-CRED-006,COVERAGE-DR-MFT-CRED-006-Amcache,Amcache,File,gosecretsdump.exe,C:\Replay\gosecretsdump.exe,True,
 DR-MFT-CRYP-001,COVERAGE-DR-MFT-CRYP-001,MFT,File,WinRing0.sys,C:\Replay\WinRing0.sys,True,
 DR-MFT-CRYP-001,COVERAGE-DR-MFT-CRYP-001-Amcache,Amcache,File,WinRing0.sys,C:\Replay\WinRing0.sys,True,
 DR-MFT-XFER-002,COVERAGE-DR-MFT-XFER-002,MFT,File,FreeFileSync.exe,C:\Replay\FreeFileSync.exe,True,
@@ -279,8 +279,6 @@ DR-MFT-RMM-244,COVERAGE-DR-MFT-RMM-244,MFT,File,EricomConnectRemoteHost.exe,C:\R
 DR-MFT-RMM-244,COVERAGE-DR-MFT-RMM-244-Amcache,Amcache,File,EricomConnectRemoteHost.exe,C:\Replay\EricomConnectRemoteHost.exe,True,
 DR-MFT-RMM-245,COVERAGE-DR-MFT-RMM-245,MFT,File,ERAAgent.exe,C:\Replay\ERAAgent.exe,True,
 DR-MFT-RMM-245,COVERAGE-DR-MFT-RMM-245-Amcache,Amcache,File,ERAAgent.exe,C:\Replay\ERAAgent.exe,True,
-DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053,MFT,File,ExtraPuTTY-0.30-2016-01-28-installer.exe,C:\Replay\ExtraPuTTY-0.30-2016-01-28-installer.exe,True,
-DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053-Amcache,Amcache,File,ExtraPuTTY-0.30-2016-01-28-installer.exe,C:\Replay\ExtraPuTTY-0.30-2016-01-28-installer.exe,True,
 DR-MFT-RMM-054,COVERAGE-DR-MFT-RMM-054,MFT,File,ezHelpManager.exe,C:\Replay\ezHelpManager.exe,True,DR-MFT-RMM-245
 DR-MFT-RMM-054,COVERAGE-DR-MFT-RMM-054-Amcache,Amcache,File,ezHelpManager.exe,C:\Replay\ezHelpManager.exe,True,DR-MFT-RMM-245
 DR-MFT-RMM-246,COVERAGE-DR-MFT-RMM-246,MFT,File,CoreAgentService.exe,C:\Replay\CoreAgentService.exe,True,
@@ -712,8 +710,8 @@ DR-MFT-RMM-049,COVERAGE-DR-MFT-RMM-049,MFT,Directory,Encapto,C:\Replay\Encapto,T
 DR-MFT-RMM-058,COVERAGE-DR-MFT-RMM-058,MFT,Directory,Fortra,C:\Replay\Fortra,True,
 DR-MFT-RMM-065,COVERAGE-DR-MFT-RMM-065,MFT,File,GoToAssistService.exe,C:\Replay\GoToAssistService.exe,True,
 DR-MFT-RMM-065,COVERAGE-DR-MFT-RMM-065-Amcache,Amcache,File,GoToAssistService.exe,C:\Replay\GoToAssistService.exe,True,
-DR-MFT-RMM-083,COVERAGE-DR-MFT-RMM-083,MFT,File,http0A0A0A00,C:\Replay\http0A0A0A00,True,
-DR-MFT-RMM-083,COVERAGE-DR-MFT-RMM-083-Amcache,Amcache,File,http0A0A0A00,C:\Replay\http0A0A0A00,True,
+DR-MFT-RMM-083,COVERAGE-DR-MFT-RMM-083,MFT,File,http0.0.0.00,C:\Replay\http0.0.0.00,True,
+DR-MFT-RMM-083,COVERAGE-DR-MFT-RMM-083-Amcache,Amcache,File,http0.0.0.00,C:\Replay\http0.0.0.00,True,
 DR-MFT-RMM-099,COVERAGE-DR-MFT-RMM-099,MFT,File,quickassist.exe,C:\Replay\quickassist.exe,True,
 DR-MFT-RMM-141,COVERAGE-DR-MFT-RMM-141,MFT,Directory,RealONE,C:\Replay\RealONE,True,
 DR-MFT-RMM-143,COVERAGE-DR-MFT-RMM-143,MFT,Directory,RealVNC,C:\Replay\RealVNC,True,DR-MFT-RMM-216
@@ -757,3 +755,5 @@ DR-MFT-RMM-324,COVERAGE-DR-MFT-RMM-324,MFT,File,RemSupp.exe,C:\Replay\RemSupp.ex
 DR-MFT-RMM-324,COVERAGE-DR-MFT-RMM-324-Amcache,Amcache,File,RemSupp.exe,C:\Replay\RemSupp.exe,True,
 DR-MFT-RMM-352,COVERAGE-DR-MFT-RMM-352,MFT,File,installer.exe,C:\Users\A\AppData\Local\remsupp-updater\installer.exe,True,
 DR-MFT-RMM-352,COVERAGE-DR-MFT-RMM-352-Amcache,Amcache,File,installer.exe,C:\Users\A\AppData\Local\remsupp-updater\installer.exe,True,
+DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053,MFT,File,ExtraPuTTY.exe,C:\Replay\ExtraPuTTY.exe,True,
+DR-MFT-RMM-053,COVERAGE-DR-MFT-RMM-053-Amcache,Amcache,File,ExtraPuTTY.exe,C:\Replay\ExtraPuTTY.exe,True,

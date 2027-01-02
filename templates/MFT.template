@@ -49,8 +49,12 @@ sources:
       SELECT OS From info() where OS = 'windows'
 
     query: |
-      -- firstly split IOCs by path or filename focus
-      LET all_the_things <= SELECT * FROM IOCs
+      -- Keep large custom tables in memory. Stored results of more than
+      -- 1,000 rows move to disk by default and can't be sliced into groups.
+      LET VQL_MATERIALIZE_ROW_LIMIT <= 100000
+
+      -- Apply scope and criticality before building either filename filter.
+      LET active_rules <= SELECT * FROM IOCs
         WHERE NOT KeywordRegex = '.'
             AND Criticality =~ CriticalityLevel
             AND Scope =~ '^(MFT|Both)$'
@@ -67,19 +71,45 @@ sources:
 %regex_prefilter%
 
       LET keyword_patterns <= SELECT KeywordRegex
-        FROM all_the_things
+        FROM active_rules
         GROUP BY KeywordRegex
+
+      -- A broad filename rule can cover narrower rules even when its path
+      -- does not match. Only simplify the reader filter, never the rule list.
+      LET Extensions <= 'exe|dll|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|scr|cpl|msi|iso|lnk'
+      LET ExtensionPattern <= '''\.(''' + Extensions + ')$'
+      LET covering_rules <= SELECT KeywordRegex FROM keyword_patterns
+        WHERE KeywordRegex = ExtensionPattern
+
+      -- Match the text of simple ^name\.ext$ choices, allowing escaped
+      -- dots and .* in the name. Every alternative must end in a covered
+      -- extension. Keep mixed alternatives, flags and unfamiliar syntax.
+      LET SimpleChoice <= '''\^(?:[a-zA-Z0-9_ -]|\\\.|\.\*)+\\\.(?:''' + Extensions + ''')\$'''
+      LET CoveredPattern <= '''\A''' + SimpleChoice + '''(?:\|''' + SimpleChoice + ''')*\z'''
+      LET candidate_patterns <= SELECT KeywordRegex FROM keyword_patterns
+        WHERE NOT covering_rules OR NOT KeywordRegex =~ CoveredPattern
 
       LET hits = SELECT EntryNumber,InUse,OSPath,FileName,FileSize,IsDir,
             Created0x10,LastModified0x10,LastRecordChange0x10,LastAccess0x10,
             Created0x30,LastModified0x30,LastRecordChange0x30,LastAccess0x30
         FROM Artifact.Windows.NTFS.MFT(
-                                FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex),
+                                FileRegex=CandidateRegex(Patterns=candidate_patterns.KeywordRegex),
                                 DateBefore=DateBefore,
                                 DateAfter=DateAfter,
                                 AllDrives=AllDrives )
 
-      -- output results and enrich with IOC data
+      -- Compile a filename gate for each group once. Keep all groups that
+      -- match, then check each original expression for exact attribution.
+      LET GroupSize <= 24
+      LET rule_chunks <= SELECT active_rules[_value:(_value + GroupSize)] AS Rules
+        FROM range(start=0, end=len(list=active_rules), step=GroupSize)
+      LET rule_groups <= SELECT Rules,
+          CandidateRegex(Patterns=Rules.KeywordRegex) AS Gate
+        FROM rule_chunks
+      LET MatchName(CandidateName) = SELECT * FROM foreach(
+        row=filter(list=rule_groups, condition="g=>CandidateName =~ g.Gate"),
+        query={ SELECT * FROM Rules WHERE CandidateName =~ KeywordRegex })
+
       LET rule_hits = SELECT * FROM foreach(row=hits,query={
             SELECT
                 RuleID,
@@ -128,9 +158,8 @@ sources:
                 EntryNumber,InUse,OSPath,FileSize,IsDir,
                 dict(Created0x10=Created0x10,LastModified0x10=LastModified0x10,LastRecordChange0x10=LastRecordChange0x10,LastAccess0x10=LastAccess0x10) as SITimestamps,
                 dict(Created0x30=Created0x30,LastModified0x30=LastModified0x30,LastRecordChange0x30=LastRecordChange0x30,LastAccess0x30=LastAccess0x30) as FNTimestamps
-            FROM all_the_things
-            WHERE FileName =~ KeywordRegex
-                AND OSPath =~ PathRegex
+            FROM MatchName(CandidateName=FileName)
+            WHERE OSPath =~ PathRegex
                 AND (EntryType = 'Any'
                     OR (EntryType = 'File' AND NOT IsDir)
                     OR (EntryType = 'Directory' AND IsDir))

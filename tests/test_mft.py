@@ -696,6 +696,7 @@ class MFTDetectionTests(unittest.TestCase):
 
         self.assertRegex("procdump.exe", keyword)
         self.assertRegex("procdump64.exe", keyword)
+        self.assertRegex("procdump64a.exe", keyword)
         self.assertRegex("procdumpdll.dll", keyword)
         self.assertNotRegex("procdump", keyword)
 
@@ -705,7 +706,9 @@ class MFTDetectionTests(unittest.TestCase):
             r"\1.43.0.0\Monitoring\Agent"
             r"\procdump\arm64\procdump64.exe")
         self.assertRegex(azure_path, ignore)
+        self.assertRegex(azure_path.replace("procdump64.exe", "procdump64a.exe"), ignore)
         self.assertNotRegex(r"C:\Tools\procdump64.exe", ignore)
+        self.assertNotRegex(r"C:\Tools\procdump64a.exe", ignore)
 
     def test_mft_detection_output_includes_reference(self):
         template = (
@@ -784,7 +787,9 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertNotIn("LIMIT 1", template)
         self.assertIn("GROUP BY KeywordRegex", template)
         self.assertIn(
-            "FileRegex=CandidateRegex(Patterns=keyword_patterns.KeywordRegex)", template)
+            "FileRegex=CandidateRegex(Patterns=candidate_patterns.KeywordRegex)", template)
+        self.assertIn("filter(list=rule_groups", template)
+        self.assertIn("FROM MatchName(CandidateName=FileName)", template)
         self.assertIn("name: File match summary", template)
         self.assertIn(
             "enumerate(items=Detection.RuleID) as RuleIDs", template)
@@ -901,7 +906,7 @@ class MFTDetectionTests(unittest.TestCase):
         self.assertNotRegex(
             r"C:\Windows\Temp\staging\7za.exe", temp_ignore)
 
-    def test_enumeration_rules_use_exact_filenames(self):
+    def test_enumeration_rules_ignore_supporting_files(self):
         scanner = re.compile(
             self.rules[
                 "Enumeration Tool - Network and AD Scanner"][

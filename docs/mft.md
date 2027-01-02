@@ -15,8 +15,10 @@ view of recorded paths and file metadata. The two artifacts share
 2. Keep `CriticalityLevel=.` for the initial pass. This parameter filters
    rule criticality by regex. A High-only filter drops Medium RMM rules
    even when the filename match has High confidence.
-3. Set `AllDrives` in MFT when additional attached NTFS volumes matter.
-   Review collection duration and volume coverage before widening a hunt.
+3. Leave `AllDrives` unchecked for a single-volume MFT scan. The built-in
+   `Windows.NTFS.MFT` reader defaults to `C:`. Enable it to include all
+   attached NTFS volumes. To compare runtimes, check the saved collection
+   parameters and the client log for each volume's `Processing` message.
 4. Use `DateAfter` and `DateBefore` with care. MFT passes them to
    `Windows.NTFS.MFT`. Amcache applies strict bounds to the registry key's
    `KeyMTime`. Either bound excludes undated keys. Invalid Amcache dates
