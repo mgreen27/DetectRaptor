@@ -105,6 +105,24 @@ rule supplies `Detection`, `Regex.PipeRegex`, `Regex.IgnoreExeRegex` and
 `Reference`. Confirm the context before attributing a tool or actor.
 Check Sysmon coverage and retention if only handle rows are available.
 
+Cobalt Strike profiles reuse pipe names of Windows and common software. The
+`IgnoreExeRegex` column of [NamedPipes.csv](../csv/NamedPipes.csv) holds the
+full path of the programs that own such a name. It applies to that rule only,
+for handles and for Sysmon events.
+
+| Pipe | Program that is skipped |
+| --- | --- |
+| `SearchTextHarvester` | Windows Search, `C:\Windows\System32\SearchIndexer.exe` |
+| `scerpc` | `services.exe`, `svchost.exe` and `CxUIUSvc64.exe` in `C:\Windows\System32` |
+| `DserNamePipe*` | Forcepoint endpoint client in `C:\Program Files\Websense` |
+
+The same name in another program or folder is reported, and so is a row
+without `Exe`. The numbered names of the profiles, such as
+`SearchTextHarvester7a` and `scerpc_7a`, are reported for every program.
+To find other software that is common in your environment, group the rows of
+a hunt by `Detection` and `Exe`. Add its anchored path to the rule, for example
+`^C:\\Program Files\\Vendor\\agent\.exe$`.
+
 ## Network providers
 
 Search for `DetectRaptor.Windows.Registry.NetworkProvider`. The default
