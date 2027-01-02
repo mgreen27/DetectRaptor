@@ -66,19 +66,6 @@ elseif ($Artifact -eq 'Execution') {
         Start-Service SysMain
         Enable-MMAgent -ApplicationLaunchPrefetching
     }
-    function Start-Recorded($Command) {
-        # Windows records no programs that the GitHub runner starts itself, so WMI starts
-        # them. It also skips some that start at the same time.
-        $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = $Command }
-        if ($result.ReturnValue) { throw "$Command did not start, error $($result.ReturnValue)" }
-        Start-Sleep 5
-    }
-    # It can take a minute until Windows writes the first file.
-    for ($try = 0; -not (Test-Path C:\Windows\Prefetch\WHOAMI.EXE-*.pf); $try++) {
-        if ($try -eq 36) { throw 'Windows writes no Prefetch files' }
-        Start-Recorded whoami.exe
-    }
-
     # A second disk
     "create vdisk file=$folder\disk.vhdx maximum=300 type=expandable", "select vdisk file=$folder\disk.vhdx",
         'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=Y' |
@@ -98,7 +85,19 @@ class Tool {
     foreach ($path in "$folder\rclone.exe", "$folder\fscan64.exe", "$folder\GoToResolveExternalModuleHandler.exe",
                       'Y:\ngrok.exe', '\\localhost\C$\ProgramData\DetectRaptorCheck\seatbelt.exe') {
         Copy-Item "$folder\tool.exe" $path
-        Start-Recorded "`"$path`" $folder\mimilib.dll"
+        $name = Split-Path $path -Leaf
+        # Windows records no programs that the GitHub runner starts itself, so WMI starts them.
+        # It skips some others too, for example in the first minute. BAM has none from a share.
+        for ($try = 1; ; $try++) {
+            $result = Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$path`" $folder\mimilib.dll" }
+            if ($result.ReturnValue) { throw "$path did not start, error $($result.ReturnValue)" }
+            Start-Sleep 5
+            $prefetch = Test-Path "C:\Windows\Prefetch\$($name -replace '^(.{29}).*', '$1')-*.pf"
+            $bam = (Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings).Property -like "*\$name"
+            "$name, run $try, in Prefetch: $prefetch, in BAM: $bam"
+            if ($prefetch -and ($bam -or $path -like '\\*')) { break }
+            if ($try -eq 30) { throw "Windows does not record $name" }
+        }
     }
     Remove-Item "$folder\fscan64.exe"
 }
