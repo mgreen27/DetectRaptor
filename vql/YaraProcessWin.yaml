@@ -3682,7 +3682,7 @@ parameters:
         }
 
   - name: NumberOfHits
-    description: Hits to report for each matching rule of a process. Above one, clients up to 0.77.6 only report the first matching rule.
+    description: Hits to report for each matching rule of a process. Above one, clients up to 0.77.6 can miss other matching rules.
     default: 1
     type: int
   - name: ContextBytes
@@ -3715,7 +3715,7 @@ sources:
       -- Report up to NumberOfHits hits for each matching rule. Newer clients
       -- count the hits of all rules together, so read many and keep the first
       -- ones of each rule. Clients up to 0.77.6 report every matching rule at
-      -- one hit, but only the first matching rule above that.
+      -- one hit, but can miss some of them above that.
       LET CountsAllRules <= version(plugin="yara") > 2
       LET HitLimit <= if(condition=NumberOfHits > 0, then=NumberOfHits, else=1)
       LET Scan(Number) = SELECT * FROM yara(

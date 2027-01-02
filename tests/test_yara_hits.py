@@ -77,7 +77,7 @@ class YaraHitTests(unittest.TestCase):
     def test_hit_limit_applies_to_each_rule(self):
         version = query('SELECT version(plugin="yara") AS Version FROM scope()')[0]["Version"]
         if version <= 2:
-            self.skipTest("This client only reports the first matching rule above one hit")
+            self.skipTest("This client can miss matching rules above one hit")
         for name in SCANS:
             for limit, expected in ((2, TWO_HITS), (0, ONE_HIT)):
                 with self.subTest(artifact=name, limit=limit):
