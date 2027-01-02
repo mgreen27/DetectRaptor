@@ -441,6 +441,9 @@ Completed:
   directory.
 - Split RemSupp so its product-specific binaries remain filename-based and
   `installer.exe` requires the upstream `remsupp-updater` path.
+- Require the upstream `RemotePulseAgent` path for `agent.ps1`, `install.cmd`
+  and `install.ps1`. On a clean Windows Server 2022, every `install.ps1` of
+  Visual Studio and its NuGet packages matched as RemotePulse.
 
 These are global rule corrections rather than site allowlists: the generic
 filenames collided with unrelated products, while the retained paths originate

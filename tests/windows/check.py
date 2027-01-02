@@ -55,10 +55,13 @@ EXPECTED = {
     "MFT": [
         ("DR-MFT-CRED-006", "gosecretsdump_win_v0.4.0.exe"),
         ("DR-MFT-DISC-002", "fscan64.exe"),
+        ("DR-MFT-RMM-322", "RemotePulseAgent\\install.ps1"),
         ("DR-MFT-EVA-002", "systeminformer-4.0.0-release-setup.exe"),
         ("DR-MFT-TOOL-007", "DeadPotato-NET4.exe")],
     "HijackLibsMFT": [("DetectRaptorCheck\\version.dll",)],
-    "BinaryRename": [("RUNDLL32.EXE", "DetectRaptorCheck\\net.exe")],
+    "BinaryRename": [
+        ("RUNDLL32.EXE", "DetectRaptorCheck\\net.exe"),
+        ("pythonw.exe", "DetectRaptorCheck\\renamed.exe")],
     # Windows fills the Amcache on its own schedule.
     "Amcache": [],
 }

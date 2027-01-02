@@ -357,6 +357,37 @@ class HijackLibsTests(unittest.TestCase):
                               [(path, path.rsplit("\\", 1)[-1]) for path in retained])
 
     @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
+    def test_container_image_layers_compare_like_the_system_drive(self):
+        feed = hijack_feed(self.row, dict(self.row, Name="vendor.dll", ExpectedLocations=r"C:\Vendor\App"))
+        layer = "C:\\ProgramData\\docker\\windowsfilter\\" + "0a" * 32
+        snapshots = r"\io.containerd.snapshotter.v1.windows\snapshots"
+        excluded = [
+            layer + r"\Files\Windows\System32\demo.dll", layer + r"\Files\Vendor\App\vendor.dll",
+            layer + r"\UtilityVM\Files\Windows\SysWOW64\demo.dll",
+            layer + r"\Files\Windows\System32\forwarders\demo.dll",
+            r"\\.\D:\docker\windowsfilter\%s\Files\Windows\System32\demo.dll" % ("b1" * 32),
+            # The default path exclusions apply to the image as well.
+            layer + r"\Files\Windows\WinSxS\amd64_demo_1.0\demo.dll",
+            rf"C:\ProgramData\containerd\root{snapshots}\78\Files\Windows\System32\demo.dll",
+            rf"C:\var\lib\rancher\rke2\agent\containerd{snapshots}\9\UtilityVM\Files\Windows\System32\demo.dll",
+        ]
+        retained = [
+            layer + r"\Files\app\demo.dll", layer + r"\Files\demo.dll",
+            layer + r"\Files\Users\ContainerUser\AppData\Local\Temp\demo.dll",
+            layer + r"\Files\Windows\System32\Child\demo.dll",
+            layer + r"\Files\forwarders\demo.dll",
+            r"C:\Windows\System32\forwarders\demo.dll",
+            layer + r"\Files\Fixture\Windows\System32\demo.dll",
+            rf"C:\ProgramData\containerd\root{snapshots}\78\Files\app\demo.dll",
+            # Not a layer: the folder names alone don't hide a file.
+            r"C:\Fixture\Files\Windows\System32\demo.dll",
+            r"C:\ProgramData\docker\windowsfilter\fixture\Files\Windows\System32\demo.dll",
+            layer + r"\Windows\System32\demo.dll",
+        ]
+        self.assertCountEqual(self.mft_hits(excluded + retained, feed),
+                              [(path, path.rsplit("\\", 1)[-1]) for path in retained])
+
+    @unittest.skipUnless(BINARY, "Set VELOCIRAPTOR_BIN for native replay")
     def test_legal_suffixes_are_bounded_and_equivalent_across_subject_formats(self):
         feed = hijack_feed(dict(self.row, Vendor="A.B|Qt"))
         excluded = ["A.B, Inc.", r"A.B\, Ltd.", 'O="A.B, Inc.", CN=Release',

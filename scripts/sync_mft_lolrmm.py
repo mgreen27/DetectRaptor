@@ -40,6 +40,9 @@ AMBIGUOUS_FILENAME_PATTERNS = {
 }
 PATH_REQUIRED_FILENAME_PATTERNS = {
     r"^agent\.exe$",
+    r"^agent\.ps1$",
+    r"^install\.cmd$",
+    r"^install\.ps1$",
     r"^svchost\.exe$",
 }
 

@@ -44,17 +44,23 @@ class BinaryRenameTests(unittest.TestCase):
             "rundll32.exe": ("PowerShell.EXE", "POWERSHELL"),
             "powershell.exe": ("rclone.exe", ""),
             "cmd.exe": ("", "PsExec"),
+            # DWAgent ships Python under its own name.
+            "dwagent.exe": ("pythonw.exe", "Python Application"),
             # Usual names, including two builds that share an internal name.
             "7z.exe": ("7z.exe", "7z"),
             "PSEXEC.EXE": ("psexec.c", "PsExec"),
             "PsExec64.exe": ("psexec.exe", "PsExec"),
             "nltest.exe": ("nltestrk.exe", "nltestrk.exe"),
+            "pythonw.exe": ("pythonw.exe", "Python Application"),
+            "pythonw3.12.exe": ("pythonw.exe", "Python Application"),
+            "idle3.12.exe": ("pythonw.exe", "Python Application"),
             # No listed tool.
             "agent.exe": ("agent.exe", "agent"),
             "blank.exe": ("", ""),
         }
         self.assertEqual(self.renamed(files),
-                         ["cmd.exe", "helper.exe", "net.exe", "powershell.exe", "rundll32.exe"])
+                         ["cmd.exe", "dwagent.exe", "helper.exe", "net.exe", "powershell.exe",
+                          "rundll32.exe"])
 
     def test_row_without_a_usual_name_always_reports(self):
         table = "Filename,Internal,Original,Description,Note\nANY,tool,tool.exe,Example,\n,other,,Example,\n"

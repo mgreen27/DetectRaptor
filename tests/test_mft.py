@@ -446,6 +446,21 @@ class MFTDetectionTests(unittest.TestCase):
                     r"C:\Program Files\Monitic\agent.exe",
                 ),
             ),
+            "remotepulse": (
+                (
+                    r"C:\Program Files (x86)\RemotePulseAgent\agent.ps1",
+                    r"C:\Program Files (x86)\RemotePulseAgent\install.cmd",
+                    r"C:\Program Files (x86)\RemotePulseAgent\install.ps1",
+                    r"C:\Temp\defender-exclude.ps1",
+                    r"C:\Temp\InstallCore.exe",
+                ),
+                (
+                    r"C:\Program Files (x86)\Microsoft Visual Studio\Shared\Packages\jQuery.3.7.0\Tools\install.ps1",
+                    r"C:\Program Files\Microsoft SDKs\Azure\.NET SDK\v2.9\bin\plugins\RemoteForwarder\install.cmd",
+                    r"C:\Temp\agent.ps1",
+                    r"C:\Program Files (x86)\RemotePulseAgent\install.ps1.bak",
+                ),
+            ),
         }
         for source_id, (accepted, rejected) in cases.items():
             for artifact in ("MFT", "Amcache"):

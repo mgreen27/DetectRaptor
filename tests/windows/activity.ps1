@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$Artifact)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) {
-    throw 'This clears the System log and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
+    throw 'This clears the System log, restarts the event log service and changes audit, Sysmon and Defender settings. To run it on a disposable test machine, set GITHUB_ACTIONS first.'
 }
 $folder = 'C:\ProgramData\DetectRaptorCheck'
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -16,6 +16,12 @@ function Install-Sysmon($Event) {
 }
 
 if ($Artifact -eq 'Evtx') {
+    # After an update of Defender its log can stay without new events until the event log
+    # service has a new process. Restart-Service ends with a timeout on Server 2022.
+    Stop-Process -Id (Get-CimInstance Win32_Service -Filter "Name='EventLog'").ProcessId -Force
+    Start-Sleep 2
+    Start-Service EventLog
+
     # Windows logs a new service with a delay. Create the one for the shadow copy first.
     sc.exe create DetectRaptorOld binPath= '%COMSPEC% /c echo old'
 
@@ -54,12 +60,16 @@ elseif ($Artifact -eq 'NamedPipes') {
     Install-Sysmon PipeEvent
 }
 else {
-    # A renamed Windows program, an unsigned DLL with the name of a Windows DLL, and tool names.
+    # Two renamed programs, an unsigned DLL with the name of a Windows DLL, and tool names.
     Copy-Item C:\Windows\System32\rundll32.exe "$folder\net.exe"
+    Copy-Item "$(Split-Path (Get-Command python).Source)\pythonw.exe" "$folder\renamed.exe"
     Add-Type -TypeDefinition 'public class DetectRaptorCheck {}' -OutputAssembly "$folder\version.dll"
     foreach ($name in 'gosecretsdump_win_v0.4.0.exe', 'fscan64.exe', 'DeadPotato-NET4.exe', 'systeminformer-4.0.0-release-setup.exe') {
         Set-Content "$folder\$name" 'Empty test file'
     }
+    # A common script name, which only counts in the folder of the tool.
+    New-Item -ItemType Directory -Force "${env:ProgramFiles(x86)}\RemotePulseAgent" | Out-Null
+    Set-Content "${env:ProgramFiles(x86)}\RemotePulseAgent\install.ps1" 'Empty test file'
     # The MFT is read from the disk.
     Write-VolumeCache C
 }

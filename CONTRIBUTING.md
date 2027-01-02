@@ -169,7 +169,7 @@ is missing or if Velociraptor logs an error.
 | NamedPipes | Open pipes with names from the rules, found as open handles and in Sysmon |
 | MFT | Empty files with names of known tools |
 | HijackLibsMFT | An unsigned DLL with the name of a Windows DLL |
-| BinaryRename | A renamed Windows program |
+| BinaryRename | A renamed Windows program and a renamed Python |
 | Amcache | None, because Windows fills the Amcache on its own schedule |
 
 To cover another rule, create its activity in `activity.ps1` and add the
