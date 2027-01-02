@@ -266,12 +266,25 @@ than another recursive catch-all:
   staging. Recycle Bin lifecycle analysis should use a dedicated parser that
   correlates `$I` metadata with the corresponding `$R` content.
 - **NTDS database outside the Windows NTDS tree:** High for the exact
-  `ntds.dit` basename anywhere outside the standard `Windows\NTDS` directory.
-  This includes user profiles, temporary paths, ProgramData, alternate drives,
-  and unexpected Windows directories such as `Windows\Temp` or
-  `Windows\System32`. Generic `.dit` files are not treated as equivalent.
-  Custom configured AD database paths require a site-specific whitelist or
-  correlation with the configured `DSA Database file` registry value.
+  `ntds.dit` basename. This includes user profiles, temporary paths,
+  ProgramData and alternate drives. Generic `.dit` files are not treated as
+  equivalent. These files are normal and not reported:
+  - the database of the host, in `Windows\NTDS` at the root of a drive, in the
+    same folder of `Windows.old`, or at the path in the registry value
+    `DSA Database file`
+  - files of up to 12 MB in any folder. Windows Server creates a database from
+    a template of this size, so a database is always larger. Updates leave
+    copies and compressed parts of the template behind, also as deleted files
+    without a path.
+  - files of up to 40 MB in `Windows\System32` and below `WinSxS`, `servicing`,
+    `SoftwareDistribution` and `CbsTemp` (`DR-MFT-WL-002`). The template of
+    Server 2025 has this size.
+
+  A larger file in these folders is reported, and so is a copy that keeps the
+  original folder names, such as `C:\Temp\Windows\NTDS\ntds.dit`. Files with
+  the size 0 are reported too, because the MFT artifact shows this size for
+  very fragmented files. When you analyze a single MFT file, the registry of
+  its host isn't available. Add a custom database path to the whitelist then.
 
 The higher-specificity rules are ordered before the generic one-letter
 filename rule. This is required while the current artifact returns only the
@@ -571,7 +584,8 @@ avoids implicit use of `/tmp` and supports CSV-based offline analysis.
 Phase 10 adds auditable suppression after rule matching:
 
 - `csv/MFT_Whitelist.csv` stores WhitelistID, RuleID, artifact, filename,
-  path, reason, source, and review date.
+  path, size limit, reason, source, and review date. `MaxFileSize` is optional
+  and only works for MFT. Larger files are still reported.
 - `scripts/validate_mft_whitelist.py` rejects unknown rules, duplicate
   RuleID/artifact policies, broad regexes, invalid scope combinations, and
   unanchored or insufficiently specific paths. Expired review dates fail

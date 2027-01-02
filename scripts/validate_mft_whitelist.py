@@ -20,12 +20,14 @@ EXPECTED_FIELDS = (
     "Artifact",
     "FilenameRegex",
     "PathRegex",
+    "MaxFileSize",
     "Disposition",
     "Reason",
     "Source",
     "ReviewDate",
 )
-REQUIRED_FIELDS = EXPECTED_FIELDS
+REQUIRED_FIELDS = tuple(
+    field for field in EXPECTED_FIELDS if field != "MaxFileSize")
 ALLOWED_ARTIFACTS = {"MFT", "Amcache"}
 ALLOWED_DISPOSITIONS = {"Suppress"}
 WHITELIST_ID_PATTERN = re.compile(r"^DR-MFT-WL-\d{3}$")
@@ -125,6 +127,12 @@ def validate_whitelist(whitelist_path, rules_path=DEFAULT_RULES):
                     f"line {line_number}: RuleID {rule_id!r} with Scope "
                     f"{rules[rule_id]['Scope']!r} does not support "
                     f"Artifact {artifact!r}")
+
+            size = row["MaxFileSize"]
+            if size and (artifact != "MFT" or not re.fullmatch(r"[1-9][0-9]*", size)):
+                issues.append(
+                    f"line {line_number}: MaxFileSize {size!r} must be a "
+                    "number of bytes, and only the MFT has file sizes")
 
             policy_key = (rule_id, artifact)
             if policy_key in seen_keys:

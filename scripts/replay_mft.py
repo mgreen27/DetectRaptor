@@ -125,6 +125,7 @@ def replay(rules, cases):
 
 
 def whitelist_matches(match, whitelist):
+    # Replay cases have no file size, so MaxFileSize is not checked here.
     return (
         whitelist["Disposition"] == "Suppress"
         and whitelist["RuleID"] == match["RuleID"]

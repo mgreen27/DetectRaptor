@@ -75,6 +75,14 @@ sources:
               AND Disposition = 'Suppress'
         }, period=100000)
 
+      -- The Active Directory database can be in any folder. This matches the
+      -- file that the host uses, and the same file in a shadow copy.
+      LET database <= SELECT regex_replace(
+            source=regex_replace(source=Data.value, re='''[\\.+*?()|\[\]{}^$]''', replace='''\$0'''),
+            re='''^[A-Z]:''', replace='''\\($0|HarddiskVolumeShadowCopy[0-9]+)''') + '$' AS PathRegex
+        FROM glob(accessor='registry',
+          globs='HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Services/NTDS/Parameters/DSA Database file')
+
 %regex_prefilter%
 
       LET keyword_patterns <= SELECT KeywordRegex
@@ -184,9 +192,16 @@ sources:
 
       LET classified_hits = SELECT *,
           if(
-            condition=WhitelistCandidate
+            condition=(WhitelistCandidate
               AND FileName =~ WhitelistCandidate.FilenameRegex
-              AND OSPath =~ WhitelistCandidate.PathRegex,
+              AND OSPath =~ WhitelistCandidate.PathRegex
+              AND (NOT WhitelistCandidate.MaxFileSize
+                OR FileSize <= int(int=WhitelistCandidate.MaxFileSize)))
+              -- Windows creates a database from a template of 12 MB, so a real
+              -- one is larger. Very fragmented files have the size 0 in the MFT.
+              OR (RuleID = 'DR-MFT-CRED-007' AND (
+                (FileSize > 0 AND FileSize <= 12582912)
+                OR (database AND OSPath =~ database[0].PathRegex))),
             then='Suppressed',
             else='Retained') AS Disposition
         FROM candidate_hits

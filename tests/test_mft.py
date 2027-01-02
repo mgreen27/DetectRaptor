@@ -59,6 +59,19 @@ class MFTDetectionTests(unittest.TestCase):
             any("specific directory and basename" in issue
                 for issue in issues))
 
+    def test_whitelist_size_limit_is_a_number_of_bytes_in_the_mft(self):
+        with (REPO_ROOT / "csv/MFT_Whitelist.csv").open(newline="", encoding="utf-8") as handle:
+            policy = next(row for row in csv.DictReader(handle) if row["MaxFileSize"])
+        for change in ({"MaxFileSize": "40 MB"}, {"MaxFileSize": "0"}, {"Artifact": "Amcache"}):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder, "whitelist.csv")
+                with path.open("w", newline="", encoding="utf-8") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=policy)
+                    writer.writeheader()
+                    writer.writerow({**policy, **change})
+                issues = validate_mft_whitelist.validate_whitelist(path, self.csv_path)
+                self.assertIn("MaxFileSize", "\n".join(issues))
+
     def test_komari_rule_has_valid_columns_and_does_not_self_suppress(self):
         rule = self.rules["RMM - Komari"]
 
@@ -1300,10 +1313,14 @@ class MFTDetectionTests(unittest.TestCase):
             r"C:\Windows\NTDS\ntds.dit", ignore)
         self.assertRegex(
             r"C:\Windows\NTDS\backup\ntds.dit", ignore)
+        self.assertRegex(
+            r"C:\Windows.old\Windows\NTDS\ntds.dit", ignore)
         self.assertNotRegex(
             r"C:\Windows\Temp\ntds.dit", ignore)
         self.assertNotRegex(
             r"C:\Windows\System32\ntds.dit", ignore)
+        self.assertNotRegex(
+            r"C:\Temp\Windows\NTDS\ntds.dit", ignore)
 
     def test_generic_location_dump_rules_are_medium(self):
         high_rules = (
