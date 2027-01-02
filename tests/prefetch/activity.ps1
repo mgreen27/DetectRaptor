@@ -34,31 +34,17 @@ function Start-Copy($path, $argument = '', [switch]$Tree) {
 }
 "SYSTEM $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
 Show-State 'as delivered'
-if ((Get-Service SysMain).Status -ne 'Running') {
-    # GitHub stops this service on its images. Everything else stays as Windows Server has it.
-    Set-Service SysMain -StartupType Automatic
-    Start-Service SysMain
-    Start-Sleep 3
-    Start-Copy 'C:\Users\Public\onlysysmain.exe'
-    Start-Sleep 16
-    Show-State 'only SysMain started'
-}
 if ((Get-ItemProperty $key).EnablePrefetcher -ne 3) {
     Set-ItemProperty $key EnablePrefetcher 3
+    Set-Service SysMain -StartupType Automatic
+    Start-Service SysMain
     Enable-MMAgent -ApplicationLaunchPrefetching
-    Restart-Service SysMain -Force
-    Start-Sleep 3
     Show-State 'switched on'
 }
 
 "RUNNER $((Get-Process -Id $PID).PriorityClass) priority, parents: $($p = $PID; $n = while ($p) { $c = Get-CimInstance Win32_Process -Filter "ProcessId=$p"; if (-not $c) { break }; "$($c.Name)($($c.Priority))"; $p = $c.ParentProcessId }; $n -join ' < ')"
 # This one still runs when the records are read
 Start-Copy 'C:\Users\Public\stillruns\rclone.exe' 'C:\Windows\win.ini 900000'
-# The same program as SYSTEM
-New-Item -ItemType Directory -Force C:\Users\Public\assystem | Out-Null
-Copy-Item C:\tool.exe C:\Users\Public\assystem\masscan.exe
-schtasks.exe /create /f /tn DetectRaptorTest /ru SYSTEM /sc once /st 23:59 /tr 'C:\Users\Public\assystem\masscan.exe'
-schtasks.exe /run /tn DetectRaptorTest
 # Short programs, in both ways
 foreach ($path in 'C:\PerfLogs\fscan64.exe', 'C:\Users\Public\short\psexec64.exe') {
     New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
@@ -95,6 +81,22 @@ Start-Copy 'Z:\Users\Public\share\seatbelt.exe'
 subst.exe S: C:\Users\Public
 Start-Copy 'S:\share\rubeus.exe'
 Start-Sleep 14
+# Scheduled tasks have the priority 7 by default, which is below normal. 4 is normal.
+foreach ($account in 'system', 'user') {
+    foreach ($priority in 7, 4) {
+        $path = "C:\Users\Public\tasks\$account$priority.exe"
+        New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+        Copy-Item C:\tool.exe $path
+        $who = if ($account -eq 'system') { New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount } else { New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:USERNAME" -LogonType S4U }
+        Register-ScheduledTask -TaskName "Test$account$priority" -Principal $who -Action (New-ScheduledTaskAction -Execute $path) -Settings (New-ScheduledTaskSettingsSet -Priority $priority) | Out-Null
+        Start-ScheduledTask "Test$account$priority"
+        Start-Sleep 1
+        "TASK $path priority $((Get-Process "$account$priority").PriorityClass), $((Get-CimInstance Win32_Process -Filter "Name='$account$priority.exe'").Priority)"
+    }
+}
+Start-Sleep 14
+# The same program twice
+Start-Copy 'C:\Users\Public\short\psexec64.exe'
 # Files that a program opens: a script, a DLL and an archive
 Set-Content C:\Users\Public\Invoke-Mimikatz.ps1 "'hello from a script'; Start-Sleep 11"
 Compress-Archive C:\Users\Public\Invoke-Mimikatz.ps1 C:\Users\Public\mimikatz_trunk.zip -Force

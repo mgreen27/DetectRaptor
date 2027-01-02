@@ -6,24 +6,57 @@ permissions:
   contents: read
 
 jobs:
-  switch:
-    name: ${{ matrix.system }} ${{ matrix.way }} ${{ matrix.try }}
+  check:
+    name: Check on ${{ matrix.system }}
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        system: [windows-2025]
-        way: [A, B, C, D, E, F]
-        try: [1, 2]
-        include:
-          - { system: windows-2022, way: A, try: 1 }
-          - { system: windows-2022, way: B, try: 1 }
-          - { system: windows-2022, way: F, try: 1 }
+        system: [windows-2022, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Switch Prefetch on
+      - name: Install Velociraptor
+        shell: bash
+        run: bash scripts/install_velociraptor.sh ./velociraptor.exe
+      - name: Create test activity
         shell: powershell
-        run: ./tests/prefetch/switch.ps1 ${{ matrix.way }}
+        run: ./tests/windows/activity.ps1 Execution
+      - name: Run the artifact
+        shell: bash
+        run: python -X utf8 tests/windows/check.py Execution master
+  record:
+    name: Record on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-2022, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Velociraptor
+        shell: bash
+        run: bash scripts/install_velociraptor.sh ./velociraptor.exe
+      - name: Run programs
+        shell: powershell
+        run: ./tests/prefetch/activity.ps1
+      - name: Read the records
+        shell: bash
+        run: |
+          export MSYS2_ARG_CONV_EXCL='*'
+          ./velociraptor.exe query --format jsonl "$(cat tests/prefetch/dump.vql)" > raw.jsonl 2> errors.txt || cat errors.txt
+          wc raw.jsonl
+          rm -rf defs && mkdir defs && cp vql/Execution.yaml defs/
+          for opened in N Y; do
+            echo "TEST OpenedFiles=$opened"
+            time ./velociraptor.exe -v --definitions defs artifacts collect DetectRaptor.Windows.Detection.Execution --args OpenedFiles=$opened --args SuppressWhitelisted=N --format jsonl > test$opened.jsonl 2> errors.txt || true
+            grep -i -E 'error|symbol|not found|panic' errors.txt | head -5 || true
+            wc -l test$opened.jsonl
+          done
+          echo "RAW-BEGIN"; gzip -9 < raw.jsonl | base64 -w 3000; echo "RAW-END"
+          echo "ROWS-BEGIN"; cat testN.jsonl testY.jsonl | gzip -9 | base64 -w 3000; echo "ROWS-END"

@@ -61,14 +61,13 @@ elseif ($Artifact -eq 'NamedPipes') {
 }
 elseif ($Artifact -eq 'Execution') {
     # Windows Server writes no Prefetch files by default, and GitHub stops the service.
+    # Without the cmdlet it writes none, and a restart of the service delays the first one.
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters'
     if ((Get-ItemProperty $key).EnablePrefetcher -ne 3) {
+        Set-ItemProperty $key EnablePrefetcher 3
         Set-Service SysMain -StartupType Automatic
         Start-Service SysMain
-        Set-ItemProperty $key EnablePrefetcher 3
         Enable-MMAgent -ApplicationLaunchPrefetching
-        Restart-Service SysMain -Force
-        Start-Sleep 3
     }
 
     # A second disk

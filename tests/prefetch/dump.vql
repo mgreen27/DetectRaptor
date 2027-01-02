@@ -4,7 +4,7 @@ LET Files = SELECT Name, Btime, Mtime, Size, File.Executable AS Executable, File
 FROM foreach(row={ SELECT Name, Btime, Mtime, Size, OSPath FROM glob(globs='C:/Windows/Prefetch/*.pf') },
   query={ SELECT Name, Btime, Mtime, Size, _value AS File FROM foreach(row={ SELECT * FROM prefetch(filename=OSPath) }, query={ SELECT dict(Executable=Executable, Version=Version, Path=get(field='Path'), RunCount=RunCount, LastRunTimes=LastRunTimes, FilesAccessed=FilesAccessed) AS _value FROM scope() }) })
 LET Values = SELECT OSPath.Components AS Components, Name, Mtime, Data.type AS Type,
-   if(condition=Data.type =~ 'BINARY', then=format(format='%x', args=Data.value), else=Data.value) AS Value
+   if(condition=Data.type =~ 'BINARY', then=format(format='%x', args=[Data.value, ]), else=Data.value) AS Value
 FROM glob(accessor='registry', globs='HKEY_LOCAL_MACHINE/SYSTEM/CurrentControlSet/Services/{bam,dam}/**')
 SELECT * FROM chain(
   a={ SELECT 'disk' AS Kind, DeviceID, DriveType, VolumeSerialNumber, FileSystem, VolumeName FROM wmi(query='SELECT DeviceID, VolumeSerialNumber, DriveType, FileSystem, VolumeName FROM Win32_LogicalDisk') },
